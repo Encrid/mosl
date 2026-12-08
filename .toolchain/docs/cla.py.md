@@ -8,8 +8,21 @@ python .toolchain/tools/cla.py
 python .toolchain/tools/cla.py --decide <author> <signed> [<by> <said>]
 ```
 
-The workflow `cla` runs `python project.py cla` when a pull request opens or changes, and when a person writes a comment on a pull request.
+The workflow `cla` runs `python project.py cla` when the workflow `ci` starts on a pull request, and when a person writes a comment on a pull request.
+
+GitHub blocks the event `pull_request_target` on a public repository. So the workflow runs on `workflow_run` of `ci`, and on `issue_comment`.
+Both events run the workflow of the default branch. It has the rights to write a status and a comment, also for a pull request from a fork.
 The workflow uses `cla.py` of the default branch. `cla.py` reads the pull request as data, and runs no code of it.
+
+## The pull request
+
+`pulls` finds the pull request of the event:
+
+- For a comment, it is the pull request of the comment.
+- For a run of `ci`, it is each open pull request of the branch of the run, at the commit of the run.
+  An event of `workflow_run` names no pull request of a fork. So `pulls` asks GitHub for the pull requests of that branch, and keeps those of that commit.
+
+If no open pull request has the commit, `cla.py` writes `no open pull request has this commit`, and sets no status.
 
 ## The decision
 
@@ -94,11 +107,13 @@ With a different number of values, `cla.py` stops: `usage: cla.py --decide <auth
 | `signatures()` | Gives the record, and the version of its file. |
 | `record(user, digest, number)` | Adds the account of the author to the record, with the digest. The first time, it makes the branch. |
 | `asked(number, question)` | Tells if a comment of the pull request holds the question. |
-| `main()` | Reads the event of GitHub, decides, asks or records, and sets the status. |
+| `pulls(event)` | Gives the open pull requests of the event: *The pull request*. |
+| `check(pull, comment, digest, signed)` | Decides for one pull request, asks or records, and sets the status. It writes `#<number>: <reason>`. |
+| `main()` | Reads the event of GitHub, and checks each of its pull requests. |
 
 `call` stops if GitHub answers with an error that is not in `empty`: `<method> <path> answered <code>: <text>`.
 
 ## Limits
 
-No case runs `main`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
+No case runs `main`, `pulls`, `check`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
 The cases run `decide` through `--decide`.

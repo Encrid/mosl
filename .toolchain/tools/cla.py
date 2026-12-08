@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from shared import die
@@ -89,13 +90,17 @@ def asked(number, question):
         page += 1
 
 
-def main():
-    event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
-    pull = event.get('pull_request') or call('GET', '/pulls/%d' % event['issue']['number'])
-    comment = event.get('comment', {})
+def pulls(event):
+    if 'issue' in event:
+        return [call('GET', '/pulls/%d' % event['issue']['number'])]
+    run = event['workflow_run']
+    head = '%s:%s' % (run['head_repository']['owner']['login'], run['head_branch'])
+    found = call('GET', '/pulls?state=open&per_page=%d&head=%s' % (PAGE, urllib.parse.quote(head))) or []
+    return [pull for pull in found if pull['head']['sha'] == run['head_sha']]
+
+
+def check(pull, comment, digest, signed):
     user, number, tip = pull['user'], pull['number'], pull['head']['sha']
-    digest = agreement()
-    signed, _ = signatures()
     names = [user['login']] if any(one.get('id') == user['id'] and one.get('cla') == digest for one in signed) else []
     what, passes, why = decide(user['login'], names, comment.get('user', {}).get('login'), comment.get('body'))
     if what == 'record':
@@ -104,7 +109,18 @@ def main():
     if what == 'ask' and not asked(number, question):
         call('POST', '/issues/%d/comments' % number, {'body': question})
     call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla', 'description': why})
-    print(why)
+    print('#%d: %s' % (number, why))
+
+
+def main():
+    event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
+    found = pulls(event)
+    if not found:
+        print('no open pull request has this commit')
+    digest = agreement()
+    signed, _ = signatures()
+    for pull in found:
+        check(pull, event.get('comment', {}), digest, signed)
 
 
 if __name__ == '__main__':
