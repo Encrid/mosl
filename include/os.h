@@ -28,6 +28,13 @@ typedef struct os_process_start {
     bool ignore_interrupt;
 } os_process_start_t;
 
+typedef struct os_file_info {
+    uint64_t size;
+    int64_t write_seconds;
+    uint32_t write_nanos;
+    uint32_t flags;
+} os_file_info_t;
+
 constexpr uint64_t OS_SECOND = 1'000'000'000;
 constexpr uint64_t OS_FOREVER = UINT64_MAX;
 constexpr int OS_INPUT = 1;
@@ -44,6 +51,11 @@ enum os_file_flag : uint32_t {
 
 enum os_move_flag : uint32_t {
     OS_MOVE_DURABLE = 1,
+};
+
+enum os_info_flag : uint32_t {
+    OS_INFO_FOLDER = 1,
+    OS_INFO_READ_ONLY = 2,
 };
 
 enum os_folder_kind : uint32_t {
@@ -156,6 +168,8 @@ void os_process_free(os_process_t *p);
 [[nodiscard]] int os_link_make(const char *path, const char *target);
 
 [[nodiscard]] int os_file_link(const char *from, const char *to);
+
+[[nodiscard]] int os_get_file_info(const char *path, os_file_info_t *info);
 
 [[nodiscard]] char *os_env_get(const char *name);
 
