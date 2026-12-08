@@ -144,6 +144,7 @@ static int deep(char **argv)
         os_path_entry(moved));
     printf("hard %d, entry %d, ", os_file_link(moved, hard),
         os_path_entry(hard));
+    printf("info %d, ", os_get_file_info(hard, &(os_file_info_t){}));
     printf("link %d, entry %d, ", os_link_make(link, "."),
         os_path_entry(link));
     printf("remove %d, entry %d\n", os_path_remove(first),
@@ -171,6 +172,63 @@ static int file_link(char **)
     free(deep);
     free(away);
     return (printf("folder %d\n", os_file_link(in("d"), in("e"))), 0);
+}
+
+static void set_write_time(const char *path, int64_t seconds,
+    uint32_t nanos)
+{
+#ifdef _WIN32
+    uint64_t ticks = (uint64_t)(seconds + 11'644'473'600) * 10'000'000
+        + nanos / 100;
+    FILETIME time = { (DWORD)ticks, (DWORD)(ticks >> 32) };
+    HANDLE file = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ
+        | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+
+    setup(file == INVALID_HANDLE_VALUE
+        || !SetFileTime(file, nullptr, nullptr, &time));
+    if (file != INVALID_HANDLE_VALUE)
+        CloseHandle(file);
+#else
+    struct timespec times[2] = { {seconds, nanos}, {seconds, nanos} };
+
+    setup(utimensat(AT_FDCWD, path, times, 0));
+#endif
+}
+
+static int info_time(char **argv)
+{
+    char *path = in("f");
+    os_file_info_t info = {};
+    int got = 0;
+
+    setup(os_file_write(path, "hello", 5, 0));
+    set_write_time(path, strtoll(argv[3], nullptr, 10),
+        (uint32_t)strtoul(argv[4], nullptr, 10));
+    got = os_get_file_info(path, &info);
+    printf("info-time: %d, size %llu, flags %u, time %lld.%09u\n", got,
+        (unsigned long long)info.size, info.flags,
+        (long long)info.write_seconds, info.write_nanos);
+    return (0);
+}
+
+static int info_of(char **argv)
+{
+    char *path = in(argv[3]);
+    bool read_only = !strcmp(argv[4], "ro");
+    os_file_info_t info = { 7, 7, 7, 7 };
+    int got = 0;
+
+    setup(os_file_write(in("f"), "hello", 5, 0) | os_folder_make(in("d"))
+        | os_link_make(in("l"), "f") | os_link_make(in("n"), "none"));
+    if (read_only)
+        make_read_only(path);
+    got = os_get_file_info(path, &info);
+    if (read_only)
+        make_writable(path);
+    printf("info-of: %d %llu %u\n", got, (unsigned long long)info.size,
+        info.flags);
+    return (0);
 }
 
 static int locked(char **)
@@ -589,6 +647,13 @@ static bool try_file_link([[maybe_unused]] int attempt)
     return (!os_file_link(in("a"), in("b")));
 }
 
+static bool try_info([[maybe_unused]] int attempt)
+{
+    os_file_info_t info = {};
+
+    return (!os_get_file_info(in("e"), &info));
+}
+
 static bool try_whole([[maybe_unused]] int attempt)
 {
     char *made = os_path_whole(folder);
@@ -608,7 +673,7 @@ static const try_t TRIED[] = {
     {"move", try_move}, {"remove", try_remove}, {"link", try_link},
     {"write-d", try_write_durable}, {"move-d", try_move_durable},
     {"make", try_make}, {"set", try_set}, {"whole", try_whole},
-    {"read", try_read}, {"file-link", try_file_link},
+    {"read", try_read}, {"file-link", try_file_link}, {"info", try_info},
 };
 
 static int again(char **argv)
@@ -731,6 +796,7 @@ static const test_mode_t MODES[] = {
     {"move-d", 5, move_durable}, {"unread-move", 5, unread_move},
     {"write-flags", 4, write_flags}, {"move-flags", 4, move_flags},
     {"held-read", 3, held_read}, {"file-link", 3, file_link},
+    {"info-time", 5, info_time}, {"info-of", 5, info_of},
 };
 
 static int end(int status)

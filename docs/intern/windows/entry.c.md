@@ -7,7 +7,7 @@ Both calls take the whole paths of `os_get_whole`, also past 260 characters: `do
 
 ## The entry
 
-`os_get_whole_info` reads the information of the entry of a whole path. `os_path_entry` and `os_folder_entry_size` of `src/windows/folder_read.c` use it.
+`os_get_whole_info` reads the information of the entry of a whole path. `os_path_entry`, `os_folder_entry_size` of `src/windows/folder_read.c` and `os_get_file_info` of `src/windows/file_info.c` use it.
 
 `CreateFileW` with `FILE_FLAG_BACKUP_SEMANTICS` opens a file or a folder, and follows a link.
 `GetFileInformationByHandle` then gives its attributes and its size, and the call gives 1.

@@ -10,6 +10,7 @@
     #include <pthread.h>
     #include <signal.h>
     #include <stdatomic.h>
+    #include <sys/stat.h>
 
     #include "os.h"
     #include "../common/os_common.h"
@@ -121,5 +122,7 @@ uint32_t os_get_online_count(void);
 int os_remove_entry(int at, const char *name);
 
 char *os_join_base(const char *base, const char *rest);
+
+void os_read_write_time(const struct stat *st, os_file_info_t *info);
 
 #endif

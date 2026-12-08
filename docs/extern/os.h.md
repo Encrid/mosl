@@ -97,6 +97,17 @@ What `os_process_start` needs: `struct os_process_start`.
 | `signals` | `bool` | `true`: `os_process_signal` can reach the process. `false`: each signal to it gives -1. |
 | `ignore_interrupt` | `bool` | `true`: the process starts with the interrupt ignored. `false`: it starts with the default action of the interrupt. |
 
+### os_file_info_t
+
+What `os_get_file_info` tells of a file or a folder: `struct os_file_info`.
+
+| Field | Type | Content |
+| --- | --- | --- |
+| `size` | `uint64_t` | The size of a file in bytes. A folder gives 0. |
+| `write_seconds` | `int64_t` | The time of the last write, in seconds from 1970-01-01 00:00:00 UTC. A time before 1970 gives a negative value. |
+| `write_nanos` | `uint32_t` | The nanoseconds after `write_seconds`, from 0 to 999,999,999. |
+| `flags` | `uint32_t` | The flags of `enum os_info_flag` that apply, or 0. |
+
 ### enum os_file_flag
 
 The flags of `os_file_write`: an `enum os_file_flag : uint32_t` of bits. A call gives their sum, or 0 for none, as `uint32_t flags`.
@@ -115,6 +126,15 @@ The flags of `os_path_move`: an `enum os_move_flag : uint32_t` of bits, given as
 | `OS_MOVE_DURABLE` | 1 | The call waits for the disk before it returns, as *The files* tells. |
 
 A bit that is not a flag of its function gives -1, and the call does nothing. Thus a later flag never has a silent meaning in an older layer.
+
+### enum os_info_flag
+
+The flags of `os_file_info_t`: an `enum os_info_flag : uint32_t` of bits, given as `uint32_t flags`.
+
+| Flag | Value | Meaning |
+| --- | --- | --- |
+| `OS_INFO_FOLDER` | 1 | The entry is a folder. |
+| `OS_INFO_READ_ONLY` | 2 | The entry is read-only, as *The files* tells. |
 
 ### enum os_folder_kind
 
@@ -182,6 +202,7 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 | `os_path_remove` | Removes what is at `path`, as *The files* tells. |
 | `os_link_make` | Makes `path` a symbolic link to `target`, as *The files* tells. Gives 0 on success. |
 | `os_file_link` | Gives the file `from` the second name `to`, a hard link, as *The files* tells. Gives 0 on success, and -1 else. |
+| `os_get_file_info` | Fills `*info` with the size, the time of the last write and the flags of the entry at `path`, as *The files* tells. Gives 0, 1 if nothing is at `path`, or -1. |
 | `os_env_get` | Gives a copy of the value of the variable `name`, as *The environment* tells. |
 | `os_path_find` | Finds the program `name`, as *The environment* tells. |
 | `os_folder_base` | Gives the base folder of the data of the user for `kind`, which the caller frees, as *The base folders* tells. Gives `nullptr` for a kind that is not known, or if the system gives no folder. |
@@ -557,6 +578,26 @@ It also gives -1 if the folder of `to` is not there.
 A write in place through 1 name changes the bytes of the other.
 A move onto 1 name gives that name a new file. The other name keeps the old bytes.
 On Linux and macOS, `linkat` makes the link. On Windows, `CreateHardLinkW` makes it.
+
+`os_get_file_info` follows a link, and fills `*info` for the file or the folder at its end. It opens no file for a read or a write.
+
+| Result of `os_get_file_info` | Meaning |
+| --- | --- |
+| 0 | The call filled `*info`. |
+| 1 | Nothing is at `path`, also for a link with no target, or for a folder of `path` that is not there. `*info` stays as it was. |
+| -1 | The call failed. `*info` stays as it was. |
+
+- The time is the time of the last write of the bytes of a file, or of the entries of a folder. The file system gives its step.
+- On Windows, the step of a time is 100 nanoseconds. On Linux and macOS, `fstatat` gives nanoseconds.
+- On Windows, `OS_INFO_READ_ONLY` is the attribute `FILE_ATTRIBUTE_READONLY` of the entry.
+- On Linux and macOS, `OS_INFO_READ_ONLY` tells that the mode of the entry has no write bit for its owner, `S_IWUSR`. The rights of the caller do not change it.
+
+The sources of the information of a file:
+
+- Unreal Engine 4.27, `FUnixPlatformFile`, `UnixStatToUEFileData`: a stat gives the time of the last write, the size, a folder, and `!(FileInfo.st_mode & S_IWUSR)` as read-only. https://github.com/EpicGames/UnrealEngine/blob/4.27.2-release/Engine/Source/Runtime/Core/Private/Unix/UnixPlatformFile.cpp
+- Microsoft, `BY_HANDLE_FILE_INFORMATION`: `ftLastWriteTime`, `nFileSizeHigh`, `nFileSizeLow` and `dwFileAttributes`. https://learn.microsoft.com/en-us/windows/win32/api/fileapi/ns-fileapi-by_handle_file_information
+- Microsoft, `FILETIME`: "the number of 100-nanosecond intervals since January 1, 1601 (UTC)." https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-filetime
+- POSIX, `sys/stat.h`: `st_mtim`, the "Last data modification timestamp". https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_stat.h.html
 
 ## The environment
 
