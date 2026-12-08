@@ -88,6 +88,8 @@ rows = [
     { name = "os_get_file_info gives 1 when nothing is at the path, and keeps the information", in = "{case}/r79 info-of none -", claims = { line = ["info-of: 1 7 7"] }, false = "{case}/f79 info-of f -" },
     { name = "os_get_file_info gives 1 when the folder of the path is not there", in = "{case}/r80 info-of m/x -", claims = { line = ["info-of: 1 7 7"] }, false = "{case}/f80 info-of d -" },
     { name = "os_get_file_info is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,CreateFileW=1,GetFileInformationByHandle=1,fstatat=1 {case}/r81 again info", claims = { matches = ["info: [1-9] refused, then made"] }, false = "{case}/f81 again info" },
+    { name = "os_get_file_info gives 1 when a file is in the place of a folder of the path", in = "{case}/r82 info-of f/x -", claims = { line = ["info-of: 1 7 7"] }, false = "{case}/f82 info-of f -" },
+    { name = "os_get_file_info gives -1 for a last name past the name limit of the system, and keeps the information", in = "{case}/r83 info-of nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn -", claims = { line = ["info-of: -1 7 7"] }, false = "{case}/f83 info-of none -" },
 ]
 
 [case.files]
@@ -345,6 +347,10 @@ rows = [
 "{case}/f79" = []
 "{case}/r80" = []
 "{case}/f80" = []
+"{case}/r82" = []
+"{case}/f82" = []
+"{case}/r83" = []
+"{case}/f83" = []
 
 [[case]]
 name = "a read holds a file open while another thread moves a file onto it"

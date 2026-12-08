@@ -584,8 +584,8 @@ On Linux and macOS, `linkat` makes the link. On Windows, `CreateHardLinkW` makes
 | Result of `os_get_file_info` | Meaning |
 | --- | --- |
 | 0 | The call filled `*info`. |
-| 1 | Nothing is at `path`, also for a link with no target, or for a folder of `path` that is not there. `*info` stays as it was. |
-| -1 | The call failed. `*info` stays as it was. |
+| 1 | Nothing is at `path`, also for a link with no target, or for a folder of `path` that is not there or is a file. `*info` stays as it was. |
+| -1 | The call failed, for example for a name past the limit of the system. `*info` stays as it was. |
 
 - The time is the time of the last write of the bytes of a file, or of the entries of a folder. The file system gives its step.
 - On Windows, the step of a time is 100 nanoseconds. On Linux and macOS, `fstatat` gives nanoseconds.
