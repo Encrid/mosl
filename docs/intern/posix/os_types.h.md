@@ -1,7 +1,7 @@
 # src/posix/os_types.h
 
 This header gives the thread, the mutex, the event, the open folder and the signal state of `include/os.h` on Linux and macOS.
-It includes `<dirent.h>`, `<pthread.h>`, `<signal.h>`, `<stdatomic.h>`, `include/os.h` and `src/common/os_common.h`. Each other file of `src/posix` includes it, except `env.c`, `lock.c`, `path.c` and `port.c`, which need none of its types.
+It includes `<dirent.h>`, `<pthread.h>`, `<signal.h>`, `<stdatomic.h>`, `<sys/stat.h>` for `struct stat`, `include/os.h` and `src/common/os_common.h`. Each other file of `src/posix` includes it, except `env.c`, `lock.c`, `path.c` and `port.c`, which need none of its types.
 
 ## Types
 
@@ -96,6 +96,8 @@ It also declares `os_open_search` for the walk of a long path. A file of `src/li
 
 `src/posix/folder_sync.c` defines `os_sync_folder`.
 
+A file of `src/linux` and a file of `src/macos` define `os_read_write_time`, because the 2 systems name the time of a stat differently.
+
 A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet_pipe`, `os_watch_exit` and `os_wait_exit`.
 
 `src/posix/process_env.c` defines `os_find_program` and `os_build_env`.
@@ -129,3 +131,4 @@ A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet
 | `os_get_online_count()` | The count of the processors that run. |
 | `os_remove_entry(at, name)` | The remove of the entry `name` of the folder `at`. |
 | `os_join_base(base, rest)` | The base folder of the user, which `src/posix/base_join.c` defines. |
+| `os_read_write_time(st, info)` | Copies the write time of the stat `st` into `info`. |
