@@ -2,7 +2,7 @@
 
 This header gives the calls of the operating system, in the same form on each system.
 That is address space, shared libraries, threads, the clock, a mutex, an event, and folders, watches, paths, locks and signals.
-It also gives processes, files, the environment, the base folders of the user, the output, a free port and the count of the processors.
+It also gives processes, files, the environment, the base folders of the user, the output, a free port, the count of the processors and sockets.
 
 ## The layer
 
@@ -43,6 +43,7 @@ Each constant is a `constexpr` of the type that the table gives.
 | `OS_INTERRUPT` | `int` | 1: the interrupt, as *The signals* tells. |
 | `OS_TERMINATION` | `int` | 2: the termination. |
 | `OS_HANG_UP` | `int` | 3: the hang-up. |
+| `OS_DATAGRAM_MOST` | `size_t` | 65507: the most bytes of one datagram of UDP over IPv4, as *The sockets* tells. |
 
 ## Types
 
@@ -107,6 +108,20 @@ What `os_get_file_info` tells of a file or a folder: `struct os_file_info`.
 | `write_seconds` | `int64_t` | The time of the last write, in seconds from 1970-01-01 00:00:00 UTC. A time before 1970 gives a negative value. |
 | `write_nanos` | `uint32_t` | The nanoseconds after `write_seconds`, from 0 to 999,999,999. |
 | `flags` | `uint32_t` | The flags of `enum os_info_flag` that apply, or 0. |
+
+### os_socket_t
+
+A socket of UDP or of TCP, as *The sockets* tells: `struct os_socket`, which each platform defines.
+
+### os_address_t
+
+`os_address_t` is an address of IPv4 and a port: `struct os_address`.
+
+| Field | Type | Content |
+| --- | --- | --- |
+| `ip` | `uint8_t[4]` | The 4 bytes of the address, the first byte first: `{127, 0, 0, 1}` is the loopback. `{0, 0, 0, 0}` binds each address of the machine. |
+| `port` | `uint16_t` | The port, as a number. 0 at a bind lets the system select a free port. |
+| `pad` | `uint8_t[2]` | Unused. |
 
 ### enum os_file_flag
 
@@ -210,6 +225,18 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 | `os_output_write` | Writes all the `len` bytes to the standard output, as *The output* tells. Gives 0, or -1 if a write fails. |
 | `os_get_free_port` | Gives a port of TCP on `127.0.0.1` that no socket held at the call, or -1. Another program can take the port after the call. On Windows, the layer loads `ws2_32.dll` at the call, so a program that links `os.a` links no other library. |
 | `os_get_processor_count` | Gives the count of the processors that the process can use, or 0 if the system does not tell it. |
+| `os_udp_open` | Opens a socket of UDP bound to `*at`, as *The sockets* tells. Gives the socket, or `nullptr`. |
+| `os_udp_send` | Sends `len` bytes to `*to` as one datagram. Gives `len`, 0 if the system has no room now, or -1. |
+| `os_udp_receive` | Takes one datagram into the `len` bytes at `room`, and writes its sender into `*from` if `from` is not null. Gives its bytes, 0 if no datagram waits, or -1. |
+| `os_tcp_listen` | Opens a socket of TCP bound to `*at`, which waits for connections, at most `backlog` of them. Gives the socket, or `nullptr`. |
+| `os_tcp_accept` | Takes a connection that waits on `listener`, and writes it into `*taken`. Gives 0, 1 if none waits, or -1. `*taken` is `nullptr` but at 0. |
+| `os_tcp_connect` | Starts a connection to `*to`. Gives the socket, or `nullptr`. |
+| `os_tcp_wait_connect` | Waits up to `nanos` nanoseconds for the end of the start of the connection. Gives 0 when it is made, 1 when the time passed, or -1 when it failed. |
+| `os_tcp_read` | Reads at most `len` bytes of a connection into `room`. Gives their count, 0 if none waits, or -1 when the connection ended. |
+| `os_tcp_write` | Writes at most `len` bytes to a connection. Gives the count that the system took, which can be less than `len` or 0, or -1 when the connection ended. |
+| `os_socket_wait` | Waits up to `nanos` nanoseconds until the socket has something to read: a datagram, bytes, a connection, or an end. Gives 0 when it has, 1 when the time passed, or -1. |
+| `os_socket_get_address` | Writes the address and the port that the socket is bound to into `*at`. Gives 0, or -1. |
+| `os_socket_close` | Closes the socket. A null `s` does nothing. |
 
 ## The stack of a thread
 
@@ -654,3 +681,22 @@ The sources of the base folders:
 - The bytes of one call go out with one call of the system when the system takes them all at once.
 
 It gives 0, or -1 if a write fails, for example when the output is closed. A write that fails does not end the caller.
+
+## The sockets
+
+A socket of the layer never waits in a call, but in `os_socket_wait` and `os_tcp_wait_connect`.
+A call that would wait gives 0, and the caller calls it again later.
+Each socket is of IPv4. The layer opens no socket of IPv6.
+
+- `os_udp_send` refuses a datagram of 0 bytes, and one above `OS_DATAGRAM_MOST`. Thus a receive that gives 0 always means that no datagram waits.
+- A datagram longer than the `len` of `os_udp_receive` is lost, and the receive gives -1. Thus a caller gives room for the largest datagram that it reads.
+- On Linux and macOS, `os_udp_open` gives the socket a room of 65536 bytes to send. Thus macOS sends a datagram of up to `OS_DATAGRAM_MOST` bytes.
+- On Windows, a datagram that came back from a port with no socket does not end the reads of the socket.
+- A read of TCP gives -1 when the other end closed the connection, and when the connection failed. The caller closes the socket.
+- A write to a connection that the other end closed gives -1, and sends no signal to the process.
+- `os_tcp_connect` only starts the connection. `os_tcp_wait_connect` tells when it is made. A connection that the system refuses at once gives `nullptr`.
+- The layer sets no option of reuse. A port that a closed connection held can stay taken for a time.
+
+On Windows, each socket loads `ws2_32.dll` and calls `WSAStartup`, and `os_socket_close` gives both back. Thus a program needs no import library of Winsock to link `os.a`.
+`fail.toml` gives -1 for each call of the system that a socket makes, so a case can make each one fail.
+

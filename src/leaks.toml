@@ -14,3 +14,7 @@ os_process_start = "os_process_free"
 [leaks.kinds.os_lock]
 takes = { os_lock = "*2" }
 gives = { os_unlock = "1" }
+
+[leaks.kinds.os_socket]
+takes = { os_udp_open = "result", os_tcp_listen = "result", os_tcp_connect = "result", os_tcp_accept = "*2" }
+gives = { os_socket_close = "1" }

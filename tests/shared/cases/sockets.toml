@@ -1,0 +1,50 @@
+code = ["include/**", "src/common/**", "src/leaks.toml", "src/posix/os_net.h", "src/posix/net_make.c", "src/posix/net_address.c", "src/posix/udp.c", "src/posix/tcp.c", "src/posix/tcp_io.c", "src/posix/socket.c", "src/windows/os_net.h", "src/windows/os_sockets.h", "src/windows/net_calls.c", "src/windows/net_make.c", "src/windows/net_select.c", "src/windows/udp.c", "src/windows/tcp.c", "src/windows/tcp_io.c", "src/windows/socket.c", "tests/sockets/**", ".toolchain/config/**", ".toolchain/project.toml"]
+
+[[case]]
+name = "sockets"
+run = ["{out}/sockets{exe}"]
+sweep = ["calloc", "recvfrom", "recvmsg", "sendto", "select", "poll", "socket", "ioctlsocket", "LoadLibraryW", "bind", "WSAIoctl", "setsockopt", "GetProcAddress", "WSAStartup", "getsockname", "send", "recv", "listen", "accept", "connect", "getsockopt"]
+claims = { status = 0 }
+rows = [
+    { name = "a datagram goes from one socket to another, and tells the socket that sent it", in = "udp", claims = { order = ["send: 5", "wait: 0", "udp: 5 hello from a"] }, false = "+refuse recvfrom=1,recvmsg=1 udp" },
+    { name = "a datagram of 65507 bytes is sent", in = "send 65507", claims = { line = ["send: 65507"] }, false = "send 65508" },
+    { name = "a datagram of 65508 bytes is refused", in = "send 65508", claims = { line = ["send: -1"] }, false = "send 65507" },
+    { name = "a datagram of no bytes is refused", in = "send 0", claims = { line = ["send: -1"] }, false = "send 1" },
+    { name = "a send that the system refuses gives -1", in = "+refuse sendto=1 send 4", claims = { line = ["send: -1"] }, false = "send 4" },
+    { name = "a datagram longer than the room is lost, and the receive gives -1", in = "short 5", claims = { order = ["send: 5", "wait: 0", "receive: -1"] }, false = "short 4" },
+    { name = "a receive with no datagram gives 0, and a wait with none passes its time", in = "none 1", claims = { order = ["receive: 0", "wait: 1"] }, false = "+refuse recvfrom=1,recvmsg=1 none 1" },
+    { name = "a receive that the system refuses gives -1", in = "+refuse recvfrom=1,recvmsg=1 none 1", claims = { line = ["receive: -1"] }, false = "none 1" },
+    { name = "a wait that the system refuses gives -1", in = "+refuse select=1,poll=1 none 1", claims = { line = ["wait: -1"] }, false = "none 1" },
+    { name = "a udp socket is refused when its socket fails", in = "+refuse socket=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a udp socket is refused when its bind fails", in = "+refuse bind=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a udp socket is refused when its option fails", in = "+refuse WSAIoctl=1,setsockopt=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a socket is refused when the library of sockets lacks a call", in = "+refuse GetProcAddress=1,socket=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a socket is refused when the start of the library fails", in = "+refuse WSAStartup=1,socket=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "the address of a socket is refused when the system refuses it", in = "+refuse getsockname=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a socket is refused when its memory is refused", in = "+refuse calloc=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a connection carries bytes both ways, and its end reads as -1", in = "tcp", claims = { order = ["accept none: 1", "connect: 0", "listen wait: 0", "accept: 0", "write: 4", "read wait: 0", "read: 4 ping", "none: 0", "end wait: 0", "end: -1"] }, false = "+refuse send=1 tcp" },
+    { name = "a read that the system refuses gives -1", in = "+refuse recv=1 tcp", claims = { line = ["read: -1"] }, false = "tcp" },
+    { name = "a write that the system refuses gives -1", in = "+refuse send=1 tcp", claims = { line = ["write: -1"] }, false = "tcp" },
+    { name = "a listen is refused when the system refuses it", in = "+refuse listen=1 tcp", claims = { line = ["tcp: listen refused"] }, false = "tcp" },
+    { name = "an accept that the system refuses gives -1", in = "+refuse accept=1 tcp", claims = { line = ["accept none: -1"] }, false = "tcp" },
+    { name = "an accept gives -1 when its memory is refused", in = "+refuse calloc=2 tcp", claims = { line = ["accept none: -1"] }, false = "tcp" },
+    { name = "a connect is refused when the system refuses it", in = "+refuse connect=1 tcp", claims = { line = ["tcp: connect refused"] }, false = "tcp" },
+    { name = "a wait for a connection gives -1 when the system refuses its state", in = "+refuse getsockopt=1 tcp", claims = { line = ["connect: -1"] }, false = "tcp" },
+    { name = "a connect to a port that nobody listens on gives -1", in = "nobody", claims = { line = ["connect: -1"] }, false = "+refuse listen=1 nobody" },
+    { name = "a datagram that fits the room is taken, with no place for the sender", in = "short 4", claims = { order = ["send: 4", "wait: 0", "receive: 4"] }, false = "short 5" },
+    { name = "a listen is refused when its socket fails", in = "+refuse socket=1 tcp", claims = { line = ["tcp: listen refused"] }, false = "tcp" },
+    { name = "a connect is refused when its socket fails", in = "+refuse socket=2 tcp", claims = { line = ["tcp: connect refused"] }, false = "tcp" },
+    { name = "a write to a full connection gives 0", in = "fill", claims = { line = ["fill: 0"] }, false = "+refuse send=1 fill" },
+]
+
+[[case]]
+name = "sockets on Windows"
+systems = ["windows"]
+run = ["{out}/sockets{exe}"]
+sweep = ["calloc", "recvfrom", "recvmsg", "sendto", "select", "poll", "socket", "ioctlsocket", "LoadLibraryW", "bind", "WSAIoctl", "setsockopt", "GetProcAddress", "WSAStartup", "getsockname", "send", "recv", "listen", "accept", "connect", "getsockopt"]
+claims = { status = 0 }
+rows = [
+    { name = "a udp socket is refused when the mode without a wait fails", in = "+refuse ioctlsocket=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "a socket is refused when the library of sockets does not load", in = "+refuse LoadLibraryW=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
+    { name = "an accept gives -1 when the mode of the new socket fails", in = "+refuse ioctlsocket=3 tcp", claims = { line = ["accept: -1"] }, false = "tcp" },
+]
