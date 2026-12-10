@@ -13,6 +13,7 @@ rows = [
     { name = "a send that the system refuses gives -1", in = "+refuse sendto=1 send 4", claims = { line = ["send: -1"] }, false = "send 4" },
     { name = "a datagram longer than the room is lost, and the receive gives -1", in = "short 5", claims = { order = ["send: 5", "wait: 0", "receive: -1"] }, false = "short 4" },
     { name = "a receive with no datagram gives 0, and a wait with none passes its time", in = "none 1", claims = { order = ["receive: 0", "wait: 1"] }, false = "+refuse recvfrom=1,recvmsg=1 none 1" },
+    { name = "a receive that the system refuses gives -1", in = "+refuse recvfrom=1,recvmsg=1 none 1", claims = { line = ["receive: -1"] }, false = "none 1" },
     { name = "a wait that the system refuses gives -1", in = "+refuse select=1,poll=1 none 1", claims = { line = ["wait: -1"] }, false = "none 1" },
     { name = "a udp socket is refused when its socket fails", in = "+refuse socket=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },
     { name = "a udp socket is refused when its bind fails", in = "+refuse bind=1 send 4", claims = { line = ["udp: open refused"] }, false = "send 4" },

@@ -5,7 +5,6 @@
 */
 #include <errno.h>
 #include <stdlib.h>
-#include <unistd.h>
 
 #include "os_net.h"
 
@@ -16,7 +15,7 @@ os_socket_t *os_tcp_listen(const os_address_t *at, uint32_t backlog)
 
     if (s && !listen(s->handle, most))
         return (s);
-    os_socket_close(s);
+    os_net_end(s);
     return (nullptr);
 }
 
@@ -26,8 +25,7 @@ static int take_socket(os_socket_t *listener, os_socket_t *s)
     s->handle = accept(listener->handle, nullptr, nullptr);
     if (s->handle < 0)
         return (os_net_is_waiting() ? 1 : -1);
-    if (!os_net_set_nonblocking(s->handle))
-        return (-1);
+    os_net_set_nonblocking(s->handle);
     return (0);
 }
 
@@ -39,8 +37,6 @@ int os_tcp_accept(os_socket_t *listener, os_socket_t **taken)
     *taken = nullptr;
     if (!result)
         *taken = s;
-    else if (s && s->handle >= 0)
-        os_socket_close(s);
     else
         free(s);
     return (result);
@@ -58,6 +54,6 @@ os_socket_t *os_tcp_connect(const os_address_t *to)
     if (!connect(s->handle, (struct sockaddr *)&in, sizeof(in))
         || errno == EINPROGRESS)
         return (s);
-    os_socket_close(s);
+    os_net_end(s);
     return (nullptr);
 }

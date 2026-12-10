@@ -16,7 +16,7 @@ os_socket_t *os_udp_open(const os_address_t *at)
     if (!s || !setsockopt(s->handle, SOL_SOCKET, SO_SNDBUF, &room,
         sizeof(room)))
         return (s);
-    os_socket_close(s);
+    os_net_end(s);
     return (nullptr);
 }
 

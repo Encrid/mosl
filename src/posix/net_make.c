@@ -10,27 +10,19 @@
 #include <unistd.h>
 
 #include "os_net.h"
+#include "os_types.h"
+
+static_assert(EAGAIN == EWOULDBLOCK);
 
 bool os_net_is_waiting(void)
 {
-    return (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+    return (errno == EAGAIN || errno == EINTR);
 }
 
-static bool hush_pipe(int handle)
-{
-#ifdef SO_NOSIGPIPE
-    int on = 1;
-
-    return (!setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on)));
-#else
-    return (handle >= 0);
-#endif
-}
-
-bool os_net_set_nonblocking(int handle)
+void os_net_set_nonblocking(int handle)
 {
     fcntl(handle, F_SETFL, O_NONBLOCK);
-    return (hush_pipe(handle));
+    os_quiet_pipe(handle);
 }
 
 static bool bind_at(int handle, const os_address_t *at)
@@ -50,8 +42,9 @@ os_socket_t *os_net_make(int type, const os_address_t *at)
     if (!s)
         return (nullptr);
     s->handle = socket(AF_INET, type, 0);
-    if (s->handle >= 0 && os_net_set_nonblocking(s->handle)
-        && bind_at(s->handle, at))
+    if (s->handle >= 0)
+        os_net_set_nonblocking(s->handle);
+    if (s->handle >= 0 && bind_at(s->handle, at))
         return (s);
     if (s->handle >= 0)
         close(s->handle);

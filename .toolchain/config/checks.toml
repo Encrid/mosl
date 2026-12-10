@@ -78,3 +78,27 @@ col = 13
 side = "true"
 system = "windows"
 why = "A send of UDP on Windows takes the datagram or fails; it gives WSAEWOULDBLOCK only when the buffers of the system are full, which the tests do not force."
+
+[[branches.exception]]
+path = "src/posix/net_make.c"
+line = 19
+col = 32
+side = "true"
+system = "posix"
+why = "A socket that never waits gives EINTR only when a signal comes during the call, and no case of the layer sends a signal during a call of a socket."
+
+[[branches.exception]]
+path = "src/posix/tcp.c"
+line = 54
+col = 9
+side = "true"
+system = "posix"
+why = "A connect of a socket with no wait gives EINPROGRESS on Linux and macOS, also on the loopback, so the tests do not see a connect that ends at once."
+
+[[branches.exception]]
+path = "src/posix/udp.c"
+line = 37
+col = 13
+side = "true"
+system = "posix"
+why = "A send of UDP on Linux and macOS takes the datagram or fails; it gives EAGAIN only when the buffers of the system are full, which the tests do not force."
