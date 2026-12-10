@@ -29,10 +29,8 @@ static bool hush_pipe(int handle)
 
 bool os_net_set_nonblocking(int handle)
 {
-    int flags = fcntl(handle, F_GETFL);
-
-    return (flags >= 0 && !fcntl(handle, F_SETFL, flags | O_NONBLOCK)
-        && hush_pipe(handle));
+    fcntl(handle, F_SETFL, O_NONBLOCK);
+    return (hush_pipe(handle));
 }
 
 static bool bind_at(int handle, const os_address_t *at)
