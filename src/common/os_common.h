@@ -30,4 +30,6 @@ void os_set_loopback(void *address);
 
 int os_get_port(const void *port);
 
+void os_set_port(void *port, uint16_t value);
+
 #endif

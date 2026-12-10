@@ -54,3 +54,27 @@ why = "The helper of the case ends with its lock held, because the end of the pr
 case = "a program that the process starts with a call other than os_process_start does not get the file of the lock"
 kind = "memory"
 why = "The helper of the case ends with its lock held, so the handle of the lock stays."
+
+[[branches.exception]]
+path = "src/windows/net_make.c"
+line = 53
+col = 13
+side = "true"
+system = "windows"
+why = "os_net_clamp cuts a length above INT_MAX, and a call with such a length needs a buffer of 2 GiB, which the tests do not take."
+
+[[branches.exception]]
+path = "src/windows/tcp.c"
+line = 57
+col = 9
+side = "true"
+system = "windows"
+why = "A connect of a socket with no wait gives WSAEWOULDBLOCK on Windows, also on the loopback, so the tests do not see a connect that ends at once."
+
+[[branches.exception]]
+path = "src/windows/udp.c"
+line = 36
+col = 13
+side = "true"
+system = "windows"
+why = "A send of UDP on Windows takes the datagram or fails; it gives WSAEWOULDBLOCK only when the buffers of the system are full, which the tests do not force."

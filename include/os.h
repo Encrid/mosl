@@ -16,6 +16,7 @@ typedef struct os_folder os_folder_t;
 typedef struct os_watch os_watch_t;
 typedef struct os_process os_process_t;
 typedef struct os_lock os_lock_t;
+typedef struct os_socket os_socket_t;
 typedef void (*os_thread_fn_t)(void *arg);
 
 typedef struct os_process_start {
@@ -35,6 +36,12 @@ typedef struct os_file_info {
     uint32_t flags;
 } os_file_info_t;
 
+typedef struct os_address {
+    uint8_t ip[4];
+    uint16_t port;
+    uint8_t pad[2];
+} os_address_t;
+
 constexpr uint64_t OS_SECOND = 1'000'000'000;
 constexpr uint64_t OS_FOREVER = UINT64_MAX;
 constexpr int OS_INPUT = 1;
@@ -43,6 +50,7 @@ constexpr int OS_ERRORS = 3;
 constexpr int OS_INTERRUPT = 1;
 constexpr int OS_TERMINATION = 2;
 constexpr int OS_HANG_UP = 3;
+constexpr size_t OS_DATAGRAM_MOST = 65507;
 
 enum os_file_flag : uint32_t {
     OS_FILE_EXECUTABLE = 1,
@@ -182,6 +190,35 @@ void os_process_free(os_process_t *p);
 [[nodiscard]] int os_output_write(const char *bytes, size_t len);
 
 [[nodiscard]] int os_get_free_port(void);
+
+[[nodiscard]] os_socket_t *os_udp_open(const os_address_t *at);
+
+[[nodiscard]] int64_t os_udp_send(os_socket_t *s, const os_address_t *to,
+    const void *bytes, size_t len);
+
+[[nodiscard]] int64_t os_udp_receive(os_socket_t *s, os_address_t *from,
+    void *room, size_t len);
+
+[[nodiscard]] os_socket_t *os_tcp_listen(const os_address_t *at,
+    uint32_t backlog);
+
+[[nodiscard]] int os_tcp_accept(os_socket_t *listener, os_socket_t **taken);
+
+[[nodiscard]] os_socket_t *os_tcp_connect(const os_address_t *to);
+
+[[nodiscard]] int os_tcp_wait_connect(os_socket_t *s, uint64_t nanos);
+
+[[nodiscard]] int64_t os_tcp_read(os_socket_t *s, void *room, size_t len);
+
+[[nodiscard]] int64_t os_tcp_write(os_socket_t *s, const void *bytes,
+    size_t len);
+
+[[nodiscard]] int os_socket_wait(os_socket_t *s, uint64_t nanos);
+
+[[nodiscard]] int os_socket_get_address(const os_socket_t *s,
+    os_address_t *at);
+
+void os_socket_close(os_socket_t *s);
 
 [[nodiscard]] uint32_t os_get_processor_count(void);
 

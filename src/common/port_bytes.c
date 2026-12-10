@@ -20,3 +20,11 @@ int os_get_port(const void *port)
 
     return (bytes[0] << 8 | bytes[1]);
 }
+
+void os_set_port(void *port, uint16_t value)
+{
+    uint8_t *bytes = port;
+
+    bytes[0] = (uint8_t)(value >> 8);
+    bytes[1] = (uint8_t)value;
+}
