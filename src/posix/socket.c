@@ -24,10 +24,15 @@ int os_socket_get_address(const os_socket_t *s, os_address_t *at)
     return (0);
 }
 
-void os_socket_close(os_socket_t *s)
+void os_net_end(os_socket_t *s)
 {
     if (!s)
         return;
     close(s->handle);
     free(s);
+}
+
+void os_socket_close(os_socket_t *s)
+{
+    os_net_end(s);
 }

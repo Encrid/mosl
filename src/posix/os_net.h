@@ -28,7 +28,9 @@ bool os_net_is_waiting(void);
 
 os_socket_t *os_net_make(int type, const os_address_t *at);
 
-bool os_net_set_nonblocking(int handle);
+void os_net_set_nonblocking(int handle);
+
+void os_net_end(os_socket_t *s);
 
 void os_net_put(struct sockaddr_in *in, const os_address_t *at);
 
