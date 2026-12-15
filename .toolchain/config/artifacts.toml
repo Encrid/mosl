@@ -3,7 +3,16 @@ name = "os"
 kind = "archive"
 sources = ["src/{system}/*.c", "{system_sources}"]
 include = ["include"]
-flags = ["{quiet}", "{system_defines}"]
+flags = ["{quiet}", "{hidden}", "{system_defines}"]
+
+[[artifact]]
+name = "exports"
+kind = "library"
+test = true
+sources = ["tests/exports/exports.c"]
+include = ["include"]
+link = ["{out}/os.a"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
 name = "leaks.toml"
