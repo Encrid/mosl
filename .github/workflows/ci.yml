@@ -35,7 +35,8 @@ jobs:
           - target: aarch64-windows-gnu
             runner: windows-11-arm
             architecture: arm64
-        gate: ${{ fromJSON(github.base_ref == 'main' && '[{"name":"test","run":"test"},{"name":"break","run":"test --break"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"}]' || '[{"name":"test","run":"test"}]') }}
+        gate: ${{ fromJSON(github.base_ref == 'main' && '[{"name":"test","run":"test"},{"name":"break","run":"test --break"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"}]' || '[{"name":"test","run":"test"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"}]') }}
+        exclude: ${{ fromJSON(github.base_ref == 'main' && '[]' || '[{"platform":{"target":"x86_64-windows-gnu","runner":"windows-latest","architecture":"x64"},"gate":{"name":"branches","run":"test --branches"}},{"platform":{"target":"x86_64-windows-gnu","runner":"windows-latest","architecture":"x64"},"gate":{"name":"leaks","run":"test --leaks"}},{"platform":{"target":"aarch64-windows-gnu","runner":"windows-11-arm","architecture":"arm64"},"gate":{"name":"branches","run":"test --branches"}},{"platform":{"target":"aarch64-windows-gnu","runner":"windows-11-arm","architecture":"arm64"},"gate":{"name":"leaks","run":"test --leaks"}}]') }}
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 60
     env:

@@ -1,2 +1,3 @@
 [variables]
 quiet = ["-Wno-missing-field-initializers"]
+hidden = ["-fvisibility=hidden"]

@@ -47,8 +47,11 @@ The workflow `release` then makes the release. `.toolchain/docs/workflows.py.md`
 5. Make sure that the documents describe the change, and that a case checks each new behavior.
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
+
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
 It runs `test` only for the groups that `scope.py` gives: `.toolchain/docs/scope.py.md`.
+Into `dev`, it also runs `test --branches` and `test --leaks` for these groups, on the targets of Linux and macOS. The cases of Windows reach their branches on the machine of the author, but the cases of Linux and macOS often do not.
+
 When `dev` goes into `main`, it runs the 4 test commands. They run for the groups of each path that changed since `main`, and for the groups of the whole:
 
 - `python project.py test`;
