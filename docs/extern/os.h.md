@@ -15,6 +15,11 @@ Each project that uses the layer fetches them from the release and links `os.a`.
 A project names the file in `[leaks] with`, so that `test --leaks` counts the resources of the layer that its code takes.
 The linker takes only the functions that the binary calls, so none imports a function it does not use.
 
+The build compiles the archive with `-fvisibility=hidden`. So a shared library that links `os.a` exports no function of the layer, on each system.
+Each binary then keeps its own copy of the layer, and no other binary can bind to it.
+Without this, Linux and macOS would export each function of the layer from each shared library that links it.
+A loader could then bind the calls of one binary to the copy of another, which can be of another release.
+
 `fail.toml` names each function of the layer that can fail: each function that is `[[nodiscard]]`.
 With each name, it gives the value of a failed call: `nullptr` for a pointer, and -1 for a status.
 It gives 0 for `os_thread_stack_left` and for `os_get_processor_count`, whose 0 tells that the system does not know.
