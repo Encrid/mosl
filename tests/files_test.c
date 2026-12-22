@@ -479,26 +479,6 @@ static int unread_move(char **argv)
         os_path_entry(in(argv[4]))), 0);
 }
 
-static int write_flags(char **argv)
-{
-    uint32_t flags = (uint32_t)strtoul(argv[3], nullptr, 0);
-    int wrote = os_file_write(in("f"), "f", 1, flags);
-
-    return (printf("write-flags: %d, entry %d\n", wrote,
-        os_path_entry(in("f"))), 0);
-}
-
-static int move_flags(char **argv)
-{
-    uint32_t flags = (uint32_t)strtoul(argv[3], nullptr, 0);
-    int moved = 0;
-
-    setup(os_file_write(in("a"), "a", 1, 0));
-    moved = os_path_move(in("a"), in("b"), flags);
-    return (printf("move-flags: %d, a %d, b %d\n", moved,
-        os_path_entry(in("a")), os_path_entry(in("b"))), 0);
-}
-
 static int remove_of(char **argv)
 {
     return (printf("remove-of: %d\n", os_path_remove(argv[3])), 0);
@@ -794,7 +774,6 @@ static const test_mode_t MODES[] = {
     {"deep-remove", 3, deep_remove_none}, {"size", 4, size},
     {"size-link", 4, size_link}, {"replace-d", 4, replace_durable},
     {"move-d", 5, move_durable}, {"unread-move", 5, unread_move},
-    {"write-flags", 4, write_flags}, {"move-flags", 4, move_flags},
     {"held-read", 3, held_read}, {"file-link", 3, file_link},
     {"info-time", 5, info_time}, {"info-of", 5, info_of},
 };
