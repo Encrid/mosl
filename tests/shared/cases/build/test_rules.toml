@@ -1,0 +1,21 @@
+code = [".toolchain/tools/test.py", ".toolchain/tools/shared.py", "tests/build/test_rules.py"]
+
+[[case]]
+name = "the rules of the verdicts of the cases: refusals, the masks of a table, and the bound of a false run"
+run = ["{python}", "-I", "{root}/tests/build/test_rules.py", "{root}"]
+claims = { status = 0 }
+rows = [
+    { name = "rules-a-refusal-that-no-claim-names-fails-the-case", in = "unnamed", claims = { line = ["unnamed: fault: refused, and no claim names it: usage: rules <folder> <rule> <seed> <count> [cut]", "refusal of 1 refused: yes"] }, false = "named" },
+    { name = "rules-a-claim-refused-names-a-refusal", in = "named", claims = { line = ["named: pass: as written"] }, false = "unnamed" },
+    { name = "rules-a-claim-whose-match-holds-the-line-names-a-refusal", in = "matched", claims = { line = ["matched: pass: as written"] }, false = "unnamed" },
+    { name = "rules-a-refusal-that-no-claim-names-fails-each-row-of-a-table", in = "table", claims = { line = ["table: fault: is in a run that refused, and no claim names it: usage: rules <folder> <rule> <seed> <count> [cut]"] }, false = "table-named" },
+    { name = "rules-a-claim-refused-of-a-row-names-a-refusal", in = "table-named", claims = { line = ["table-named: pass: as written"] }, false = "table" },
+    { name = "rules-a-refusal-in-the-answer-of-1-false-row-fails-only-that-row", in = "attributed", claims = { line = ["attributed: row 0: fails only by a refusal, not by its claim: usage: rules <folder> <rule> <seed> <count> [cut]", "attributed: row 1: fails, as it must"] }, false = "clean" },
+    { name = "rules-false-rows-with-no-refusal-fail-as-they-must", in = "clean", claims = { line = ["clean: row 0: fails, as it must", "clean: row 1: fails, as it must"] }, false = "attributed" },
+    { name = "rules-a-false-run-that-fails-only-by-a-refusal-is-a-fault", in = "broken", claims = { line = ["broken: fault: fails only by a refusal, not by its claim: usage: rules <folder> <rule> <seed> <count> [cut]"] }, false = "meant" },
+    { name = "rules-a-false-run-that-names-its-refusal-fails-as-it-must", in = "meant", claims = { line = ["meant: pass: fails, as it must"] }, false = "broken" },
+    { name = "rules-a-false-row-that-takes-the-lines-of-another-row-is-named", in = "lost", claims = { line = ["lost: runs of the table of 6 rows with masks of 1: 5", "lost: row 0: loses its true lines in the world where the row \"row 3\" runs its false input", "lost: row 3: fails by its own false input", "lost: worlds of 6 rows with masks of 3: 6", "lost: masks of 0 and of 17 refused: yes"] }, false = "apart" },
+    { name = "rules-each-false-row-that-keeps-the-lines-of-the-others-passes", in = "apart", claims = { line = ["apart: runs of the table of 6 rows with masks of 1: 2", "apart: row 0: fails by its own false input"] }, false = "lost" },
+    { name = "rules-a-false-run-that-ends-by-its-bound-is-a-fault", in = "bound", claims = { line = ["bound: fault: did not end in 1 seconds"] }, false = "ends" },
+    { name = "rules-a-false-run-that-ends-and-fails-its-claim-fails-as-it-must", in = "ends", claims = { line = ["ends: pass: fails, as it must"] }, false = "bound" },
+]
