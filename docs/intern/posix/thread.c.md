@@ -13,7 +13,7 @@ Linux and macOS refuse a stack below `PTHREAD_STACK_MIN`, and macOS also refuses
 A size above `STACK_MOST`, half of `SIZE_MAX`, gives `nullptr` before `malloc`. No system maps such a stack, and a larger size can wrap past the top of `size_t`.
 The rounding up to a page wraps for a size within one page of the top, and gives 0. macOS also adds its guard page and the area of the thread to the size. That sum can wrap to a small size that the system maps, and the thread then faults on its first use of the stack.
 
-The define `MOSL_CUT_WRAP` sets `STACK_MOST` to `SIZE_MAX`, so no size passes the check, and the start allocates first. Only the test build `rules_cut` sets it, as the cut of the rule `wrap` of `docs/tests/rules.md`.
+The define `MOSL_CUT_WRAP` sets `STACK_MOST` to `SIZE_MAX`, so no size passes the check, and the start allocates first. Only the test build `rules_cut` sets it, as the cut of the rule `wrap` of `docs/tests/rules.md`. That build also sets `MOSL_TEST_BUILD`, and a build with the cut and without `MOSL_TEST_BUILD` stops at an `#error`.
 
 ## Limits
 
