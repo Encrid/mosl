@@ -1,0 +1,84 @@
+/*
+** Copyright (C) 2026 Enkrid
+**
+** Under the GNU Affero General Public License, version 3 only: see license.
+*/
+
+#ifndef RULES_H
+    #define RULES_H
+
+    #include <stdint.h>
+
+    #include "os.h"
+
+constexpr size_t RULES_PATH = 1024;
+constexpr size_t RULES_NAME = 512;
+constexpr unsigned RULES_TOLD = 3;
+constexpr size_t RULES_STACK = 1 << 16;
+
+typedef struct {
+    const char *rule;
+    const char *folder;
+    uint64_t seed;
+    uint64_t state;
+    uint64_t digest;
+    unsigned broken;
+    bool cut;
+} rules_run_t;
+
+typedef struct {
+    const char *name;
+    void (*check)(rules_run_t *run);
+    bool digest;
+} rules_rule_t;
+
+typedef struct {
+    os_mutex_t *mutex;
+    uint64_t count;
+    uint64_t rounds;
+    uint64_t reads;
+    bool back;
+    bool cut;
+} rules_shared_t;
+
+typedef struct {
+    rules_shared_t *shared;
+    os_event_t *told;
+    uint64_t id;
+} rules_slot_t;
+
+typedef struct {
+    char name[RULES_NAME];
+    char path[RULES_PATH];
+    char *bytes;
+    size_t len;
+} rules_file_t;
+
+constexpr os_address_t RULES_LOOPBACK = {.ip = {127, 0, 0, 1}};
+
+uint64_t rules_next(rules_run_t *run);
+
+uint64_t rules_below(rules_run_t *run, uint64_t bound);
+
+void rules_mix(rules_run_t *run, int64_t value);
+
+bool rules_expect(rules_run_t *run, const char *what, int64_t got,
+    int64_t want);
+
+void rules_join(char *path, const char *folder, const char *name);
+
+void rules_fill(rules_run_t *run, char *bytes, size_t len);
+
+void rules_check_names(rules_run_t *run);
+
+void rules_check_flags(rules_run_t *run);
+
+void rules_check_sizes(rules_run_t *run);
+
+void rules_check_clock(rules_run_t *run);
+
+void rules_check_order(rules_run_t *run);
+
+void rules_check_scale(rules_run_t *run);
+
+#endif
