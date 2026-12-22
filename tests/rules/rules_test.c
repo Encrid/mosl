@@ -28,6 +28,7 @@ static const rules_rule_t RULES[] = {
     {"order", rules_check_order, true},
     {"scale", rules_check_scale, false},
     {"streams", rules_check_streams, false},
+    {"wrap", rules_check_wrap, false},
 };
 
 uint64_t rules_next(rules_run_t *run)

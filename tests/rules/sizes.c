@@ -92,7 +92,25 @@ static void check_space(rules_run_t *run)
     rules_expect(run, "a run of a refused thread", ran, 0);
 }
 
-static void check_wrap(rules_run_t *run)
+static void check_link(rules_run_t *run)
+{
+    char path[RULES_PATH];
+
+    rules_join(path, run->folder, "l");
+    rules_expect(run, "a link to an empty target", os_link_make(path, ""),
+        -1);
+    rules_expect(run, "the entry of the refused link", os_path_entry(path),
+        0);
+}
+
+void rules_check_sizes(rules_run_t *run)
+{
+    check_datagram(run);
+    check_space(run);
+    check_link(run);
+}
+
+void rules_check_wrap(rules_run_t *run)
 {
     uint64_t over = rules_below(run, 2) ? 0 : rules_below(run, PAGE_LEAST - 1);
     size_t stack = SIZE_MAX - PAGE_LEAST + 2 + over;
@@ -109,26 +127,6 @@ static void check_wrap(rules_run_t *run)
         os_thread_join(t);
     rules_expect(run, "a thread with a stack that wraps past a page",
         t != nullptr, 0);
-    if (ROUNDS)
-        rules_expect(run, "an allocation of a thread with a stack that wraps",
-            allocated, 0);
-}
-
-static void check_link(rules_run_t *run)
-{
-    char path[RULES_PATH];
-
-    rules_join(path, run->folder, "l");
-    rules_expect(run, "a link to an empty target", os_link_make(path, ""),
-        -1);
-    rules_expect(run, "the entry of the refused link", os_path_entry(path),
-        0);
-}
-
-void rules_check_sizes(rules_run_t *run)
-{
-    check_datagram(run);
-    check_space(run);
-    check_wrap(run);
-    check_link(run);
+    rules_expect(run, "an allocation of a thread with a stack that wraps",
+        ROUNDS && allocated, 0);
 }

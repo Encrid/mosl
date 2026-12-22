@@ -193,3 +193,12 @@ test = true
 sources = ["tests/rules/*.c", "src/{system}/*.c", "{system_sources}"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
+name = "rules_cut"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/{system}/*.c", "{system_sources}"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["MOSL_CUT_WRAP"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]

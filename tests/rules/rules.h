@@ -73,6 +73,8 @@ void rules_fill(rules_run_t *run, char *bytes, size_t len);
 
 void rules_check_names(rules_run_t *run);
 
+void rules_check_wrap(rules_run_t *run);
+
 void rules_check_flags(rules_run_t *run);
 
 void rules_check_sizes(rules_run_t *run);
