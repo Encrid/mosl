@@ -32,7 +32,7 @@ ANSWER = re.compile(r'row (\d+):')
 DONE = re.compile(r'row (\d+) done')
 MARK = re.compile(rb'row \d+:')
 SELF = -1
-RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d' % os.getpid()
+RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
 
 def environment(changes, values):
@@ -443,6 +443,8 @@ def answered(config, group, broken, run, rows, order):
     refused = tail + [line for lines in own.values() for line in lines]
     if not why and refused and not broken:
         why = 'is in a run that refused, and no claim names it: %s' % refused[0]
+    tail = [(line, frozenset(at for at, texts in mine[MEANT].items() if any(text in line for text in texts)))
+            for line in tail] if broken is not False else tail
     if why:
         return [(False, why)] * len(rows), [] if stop else tail
     found = [(False, 'has no answer')] * len(rows)
@@ -456,10 +458,13 @@ def answered(config, group, broken, run, rows, order):
     return found, tail
 
 
-def owned(found, line, owner, flipped):
+def owned(found, tail, owner, flipped):
+    line, namers = tail
+    if owner in namers:
+        return found
     if owner == SELF:
         return [(False, UNNAMED % line) if ok else (ok, how) for ok, how in found]
-    blamed = flipped if owner is None else {owner}
+    blamed = flipped - namers if owner is None else {owner} - namers
     return [(False, ONLY % line) if at in blamed and one == (True, 'fails, as it must') else one
             for at, one in enumerate(found)]
 
@@ -503,11 +508,11 @@ def losing(at):
     return lambda result: not result[0][at][0]
 
 
-def tailing(result):
-    return bool(result[2])
+def carrying(line):
+    return lambda result: any(one == line for one, _ in result[2])
 
 
-LOST = ('differs', 'has no answer')
+LOST = ('differs', 'has no answer', 'refused, and no claim names it')
 
 
 def masked(config, values, outputs, group, where, case, copies, counted, failing):
@@ -528,19 +533,20 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
         for at, (ok, how) in enumerate(verdicts):
             if found[at][0] and not ok:
                 shown = shown or ends
-                found[at] = (ok, how) if at not in lost else lost_of(rows, at, guilty, flipped, world)
-        if tail:
+                found[at] = (ok, how) if at not in lost else lost_of(rows, (at, how), guilty, flipped, world)
+        for one in tail:
             shown = shown or ends
-            found = owned(found, tail[0], culprit(world, tailing, flipped), flipped)
+            found = owned(found, one, culprit(world, carrying(one[0]), flipped), flipped)
     return found, shown or next(iter(kept.values()))[1]
 
 
-def lost_of(rows, at, guilty, flipped, world):
+def lost_of(rows, row, guilty, flipped, world):
+    at, how = row
     if guilty is None or not losing(at)(world(frozenset() if guilty == SELF else frozenset([guilty]))):
         guilty = culprit(world, losing(at), flipped)
     if guilty == SELF:
         return world(frozenset())[0][at]
-    return False, 'loses its true lines in the world where %s' % (
+    return False, '%s in the world where %s' % ('refuses' if how.startswith(LOST[2]) else 'loses its true lines',
         'the row "%s" runs its false input' % rows[guilty]['name'] if guilty is not None else
         'the rows %s run their false input' % ', '.join('"%s"' % rows[one]['name'] for one in sorted(flipped)))
 
@@ -714,6 +720,11 @@ def seeded(path, named, ends, broken):
     return [(name, ok, how if ok else how + tail) for name, ok, how in named]
 
 
+def swept(values, wrong):
+    if not wrong:
+        shutil.rmtree(Path(values['build']) / 'tmp' / 'seeds' / RUN, ignore_errors=True)
+
+
 def slow_of(config):
     slow = config.get('test', {}).get('slow', 10)
     if isinstance(slow, bool) or not isinstance(slow, (int, float)) or slow < 0:
@@ -778,6 +789,14 @@ def rowed(case, path):
             die('%s: the row %s claims nothing' % (path, row['name']))
 
 
+def refusals_checked(case, path):
+    uses = [case, case.get('false', {}), case.get('helper', {})] + case.get('rows', [])
+    texts = [text for use in uses for claims in (use, use.get('claims', {})) for text in claims.get('refused', [])]
+    if not all(isinstance(text, str) and text.strip() for text in texts):
+        die('%s: the case %s has a refused text that is empty, and an empty text names each line'
+            % (path, case['name']))
+
+
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
 
 
@@ -817,6 +836,7 @@ def groups_of(config, values, folder):
                 die('%s: the case %s has no false variant' % (path, case['name']))
             if 'seeds' in case:
                 seeds_checked(case, path)
+            refusals_checked(case, path)
             if case.get('process', PROCESS[0]) not in PROCESS:
                 die('%s: the case %s states the process %s, and a process is %s'
                     % (path, case['name'], case['process'], ', '.join(PROCESS)))
@@ -909,7 +929,7 @@ def measured(args):
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
-    test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config))
+    swept(values, test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config)))
     excepted = scoped(args, config.get('branches', {}).get('exception', []), 'path', probes)
     if args.group:
         print('branches: measured the code of the groups %s' % ', '.join(args.group))
@@ -929,7 +949,7 @@ def tallied(args):
     config, values, (files, kinds), outputs, groups = changed(args, 'leaks', leaks.counted)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
-    test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config))
+    swept(values, test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config)))
     cases = [(case['name'], folder / group / ('%d.leaks' % index)) for group, listed in groups
              for index, case in enumerate(listed)]
     excepted = scoped(args, config.get('leaks', {}).get('exception', []), 'case', [name for name, _ in cases])
@@ -996,7 +1016,7 @@ def main():
         if wrong:
             die(('still as written with their claims made false: ' if args.broken else 'not as written: ')
                 + ', '.join(wrong))
-    shutil.rmtree(Path(values['build']) / 'tmp' / 'seeds' / RUN, ignore_errors=True)
+    swept(values, [])
     if own:
         checked(Path(values['root']), Path(values['out']))
 
