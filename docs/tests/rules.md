@@ -6,6 +6,7 @@ This document gives the rules that `tests/rules` checks, and the tables of `test
 ## A seed
 
 A seed is a number. The program makes the inputs of a seed with SplitMix64, from the seed alone.
+The start of the stream is the first output of SplitMix64 for the seed. Thus 2 adjacent seeds give streams that are apart: the rule `streams`.
 Thus a seed gives the same inputs on each run and on each system.
 The table `rules` gets its seeds in a file from `test`. The table `rules: digests` reads the seeds 1 to 16 of `tests/rules/digest.txt`.
 
@@ -19,11 +20,12 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | Rule | The statements | The inputs of a seed | The cut |
 | --- | --- | --- | --- |
 | `names` | `docs/extern/os.h.md`, *The files*, and the rows of `os_folder_read_file`, `os_get_file_info`, `os_folder_entry_size` and `os_path_remove`. | A name of 1 to 400 letters, digits, `-`, `_`, and inner spaces and dots, with 255 and 256 at the edge. Each seed that 4 divides gets a name of 256 to 259 bytes. Or a name of 1 to 60 characters of 1 to 4 bytes of UTF-8. Then 0 to 599 bytes of any value. | A long name is cut to 255 bytes before the write, as a layer that cuts a name in place of a refusal. |
-| `flags` | `docs/extern/os.h.md`, *enum os_move_flag*, and the row of `os_folder_base`. | A word of 32 bits with 1 bit or more that is not a flag, for `os_file_write` and for `os_path_move`. A kind that is 0, or above `OS_FOLDER_LOCAL`. | The call gets only its known bits, as a layer with no check of the bits. The kind is `OS_FOLDER_USER`. |
-| `sizes` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_reserve`, `os_thread_start` and `os_link_make`. | A length of 0, a length above `OS_DATAGRAM_MOST`, or a length near `SIZE_MAX`, on a buffer of 8 bytes. A reservation and a stack near `SIZE_MAX`. | The send gets `OS_DATAGRAM_MOST` bytes from a buffer of that size, as a layer with no check of the length. |
+| `flags` | `docs/extern/os.h.md`, *enum os_move_flag*, and the row of `os_folder_base`. | A word of 32 bits with 1 bit or more that is not a flag, for `os_file_write` and for `os_path_move`. In 1 draw of 4, it is the lowest bit that is not a flag, alone. In 1 more draw of 4, it is bit 31 alone. A kind of 0, `OS_FOLDER_LOCAL` + 1 or `UINT32_MAX`, each in 1 draw of 8, else a kind above `OS_FOLDER_LOCAL`. | The call gets only its known bits, as a layer with no check of the bits. The kind is `OS_FOLDER_USER`. |
+| `sizes` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_reserve`, `os_thread_start` and `os_link_make`. | A length of 0, of `OS_DATAGRAM_MOST` + 1, or above it, each on a buffer of that length. A reservation near `SIZE_MAX`. A stack of `SIZE_MAX` - 4095, - 16383 or - 65535, each in 1 draw of 4, else near `SIZE_MAX`. | The send gets `OS_DATAGRAM_MOST` bytes, as a layer with no check of the length. |
 | `clock` | The rows of `os_get_now` and `os_event_wait`. | 1 to 4 threads, each with 1000 to 20999 reads. 1 to 4 waits of 0 to 3 ms. | A read in 1000 steps back by 1000 ns, as a clock that is not monotonic. |
 | `order` | `docs/extern/os.h.md`, *The locks*, and the rows of `os_get_thread_id`, `os_mutex_lock`, `os_event_set` and `os_event_wait`. | 1 to 3 files, and 8 to 31 steps of a lock or an unlock. 2 to 6 threads, each with 50 to 449 turns. A wait of 1 ns to 3 ms. | The result 1 of `os_lock` becomes 0, as a lock with no check of a held file. |
 | `scale` | The need Scalable of `docs/contributing/needs.md`. | A folder with the file `t` alone, and a folder with `t` and 1 to 64 more files. | Each lookup first visits each entry of the folder, as a lookup that searches the folder. |
+| `streams` | *A seed*: the inputs of 2 seeds are apart. | The first 4 draws of the seed and of the next seed. No draw of 1 seed is a first draw of the other. | The old start, `seed` * the golden ratio + 1, so the draws of a seed are the draws of the seed before it, 1 later. |
 
 ## The scale
 
@@ -37,4 +39,5 @@ A lookup in the folder of `t` alone must make 1 counted call or more. A count th
 ## The limits
 
 - The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
+- `order` waits with no bound after it sets the event, so a set that the event keeps lets the wait end. A lost set stops the run at the bound of the case.
 - The rule `order` finds a mutex that does not keep a turn only if 2 threads run at the same time. The cut of `order` is on the lock of a file. It breaks a seed that takes a held lock again, and almost each seed does.

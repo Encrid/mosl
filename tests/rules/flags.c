@@ -12,8 +12,13 @@ constexpr uint32_t MOVE_KNOWN = OS_MOVE_DURABLE;
 
 static uint32_t make_bad(rules_run_t *run, uint32_t known, uint32_t width)
 {
+    uint64_t edge = rules_below(run, 4);
     uint32_t bits = (uint32_t)rules_next(run);
 
+    if (edge == 0)
+        bits = (uint32_t)1 << width;
+    if (edge == 1)
+        bits = (uint32_t)1 << 31;
     if (!(bits & ~known))
         bits |= (uint32_t)1 << (width + rules_below(run, 32 - width));
     rules_mix(run, bits);
@@ -22,9 +27,14 @@ static uint32_t make_bad(rules_run_t *run, uint32_t known, uint32_t width)
 
 static uint32_t make_kind(rules_run_t *run)
 {
+    uint64_t edge = rules_below(run, 8);
     uint32_t kind = 0;
 
-    if (rules_below(run, 8))
+    if (edge == 1)
+        kind = OS_FOLDER_LOCAL + 1;
+    if (edge == 2)
+        kind = UINT32_MAX;
+    if (edge > 2)
         kind = OS_FOLDER_LOCAL + 1 + rules_below(run, UINT32_MAX - 2);
     rules_mix(run, kind);
     return (kind);

@@ -27,6 +27,7 @@ static const rules_rule_t RULES[] = {
     {"clock", rules_check_clock, false},
     {"order", rules_check_order, true},
     {"scale", rules_check_scale, false},
+    {"streams", rules_check_streams, false},
 };
 
 uint64_t rules_next(rules_run_t *run)
@@ -37,6 +38,34 @@ uint64_t rules_next(rules_run_t *run)
     z = (z ^ (z >> 30)) * 0xBF58'476D'1CE4'E5B9;
     z = (z ^ (z >> 27)) * 0x94D0'49BB'1331'11EB;
     return (z ^ (z >> 31));
+}
+
+uint64_t rules_start(uint64_t seed)
+{
+    rules_run_t run = {.state = seed};
+
+    return (rules_next(&run));
+}
+
+void rules_check_streams(rules_run_t *run)
+{
+    uint64_t next = run->seed + 1;
+    rules_run_t a = {.state = run->cut ? run->seed * GOLDEN + 1
+        : rules_start(run->seed)};
+    rules_run_t b = {.state = run->cut ? next * GOLDEN + 1
+        : rules_start(next)};
+    uint64_t first[4];
+    uint64_t one = 0;
+    int64_t shared = 0;
+
+    for (int i = 0; i < 4; i++)
+        first[i] = rules_next(&a);
+    for (int i = 0; i < 4; i++) {
+        one = rules_next(&b);
+        for (int j = 0; j < 4; j++)
+            shared += one == first[j];
+    }
+    rules_expect(run, "a first draw that the next seed shares", shared, 0);
 }
 
 uint64_t rules_below(rules_run_t *run, uint64_t bound)
@@ -86,7 +115,7 @@ static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
     snprintf(folder, sizeof(folder), "%s/%s_%" PRIu64 "%s", base, rule->name,
         run->seed, mark);
     run->folder = folder;
-    run->state = run->seed * GOLDEN + 1;
+    run->state = rules_start(run->seed);
     run->digest = BASIS;
     if (os_folder_make(folder))
         rules_expect(run, "a folder of the seed", -1, 0);
