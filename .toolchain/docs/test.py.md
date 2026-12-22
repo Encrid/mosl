@@ -43,6 +43,7 @@
 | `flipped_of(broken, at)` | Gives true when the row `at` takes its false input: `broken` is a set of rows, or true for each row. |
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row of `flipped_of` gets its false input. |
 | `worlds_of(count, masks)` | Gives the sets of rows that take their false input in the worlds of `--break`: *The masks of a table*. |
+| `tailed(broken, found, refused, blocks, order)` | Gives each refusal of a run of `--break` to its row: *Refusals*. |
 | `culprit(world, lost, flipped)` | Halves the set `flipped` until 1 row of it alone takes the true lines of the row `lost`. It gives that row, or `None` when no 1 row does. |
 | `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row: *The masks of a table*. |
 | `tried(config, values, outputs, where, case, broken, counted, failing, part, order)` | Runs one case. With `order`, the case is a table, and the command gets the inputs of its rows in that order. With `counted`, it sets the variable `C23_LEAKS` of the case. `failing` gives the variables and the artifacts of the run `fail`, or `None`. `part` is the part of the case, or `False`. |
@@ -303,7 +304,8 @@ With `[test] refusal`, each line of the output that the pattern matches names a 
 A claim names it when the place of one of its texts or matches touches the line: `spans_of`. A claim `refused` names it with a part of the line.
 `judged` fails a case with a refusal that no claim names, and `answered` fails each row of such a table.
 
-With `--break`, `answered` gives a refusal to the false row whose answer holds its line. A line outside each answer goes to each false row.
+With `--break`, `tailed` gives a refusal to the row whose answer holds its line. A true row with such a refusal fails: `refused, and no claim names it`.
+A line outside each answer goes to the false rows with no answer. With no such row, it goes to each false row that failed by its claim.
 
 With `--break`, a false run that fails with a refusal that no claim names fails too: `fails only by a refusal, not by its claim`.
 The true run has no such refusal, so the false input caused it, and the claim may not have decided the verdict.

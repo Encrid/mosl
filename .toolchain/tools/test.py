@@ -344,8 +344,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     cleared(folder)
     folder.mkdir(parents=True, exist_ok=True)
     mine = dict(values, case=folder.as_posix())
-    mine[MEANT] = list(use.get('refused', [])) + [text for at in order or [] if flipped_of(broken, at)
-                                                  for text in use['rows'][at].get('refused', [])]
+    mine[MEANT] = [expand(text, mine) for text in use.get('refused', [])] + [
+        expand(text, mine) for at in order or [] if flipped_of(broken, at) for text in use['rows'][at].get('refused', [])]
     if '{port}' in str(use):
         mine['port'] = free_port()
     counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
@@ -420,11 +420,24 @@ def answered(config, group, broken, run, rows, order):
         held = claimed(rows[at]['claims'], lacks, code, blocks[place], mine)
         found[at] = (not held, 'still as written' if held else 'fails, as it must') if flipped_of(broken, at) \
             else (held, 'as written' if held else 'differs')
+    return tailed(broken, found, refused, blocks, order)
+
+
+def tailed(broken, found, refused, blocks, order):
+    placed = {at: [one for one in refused if one in blocks[place]] for place, at in enumerate(order[:len(blocks)])}
     outside = [one for one in refused if not any(one in block for block in blocks)]
-    own = {at: [one for one in refused if one in blocks[place]] + outside
-           for place, at in enumerate(order[:len(blocks)])}
-    return [(False, 'fails only by a refusal, not by its claim: %s' % own[at][0])
-            if own.get(at) and flipped_of(broken, at) and one[0] else one for at, one in enumerate(found)]
+    stopped = [at for at in order[len(blocks):] if flipped_of(broken, at)]
+    for at in stopped or [at for at, one in enumerate(found) if flipped_of(broken, at) and one[0]]:
+        placed[at] = placed.get(at, []) + outside
+    verdicts = []
+    for at, one in enumerate(found):
+        own = placed.get(at, [])
+        if own and flipped_of(broken, at) and one[0]:
+            one = (False, 'fails only by a refusal, not by its claim: %s' % own[0])
+        elif own and not flipped_of(broken, at):
+            one = (False, 'refused, and no claim names it: %s' % own[0])
+        verdicts.append(one)
+    return verdicts
 
 
 def joined(founds, count):
