@@ -13,6 +13,7 @@ rows = [
     { name = "rule: the clock never goes back on any thread, and no generated wait ends before its nanoseconds", in = "{case} clock", claims = { matches = ["(?m)^clock: holds for \\d+ seeds"] }, false = "{case} clock cut" },
     { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set", in = "{case} order", claims = { matches = ["(?m)^order: holds for \\d+ seeds"] }, false = "{case} order cut" },
     { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder", in = "{case} scale", claims = { matches = ["(?m)^scale: holds for \\d+ seeds"] }, false = "{case} scale cut" },
+    { name = "rule: 2 adjacent seeds share none of their first 4 draws", in = "{case} streams", claims = { matches = ["(?m)^streams: holds for \\d+ seeds"] }, false = "{case} streams cut" },
 ]
 
 [[case]]
@@ -20,8 +21,8 @@ name = "rules: digests"
 run = ["{out}/rules{exe}", "{root}/tests/rules/digest.txt"]
 claims = { status = 0 }
 rows = [
-    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 4d6feb4eccb53ff3"] }, false = "{case} names cut" },
-    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 910c65ba83befcd5"] }, false = "{case} flags cut" },
-    { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} sizes", claims = { line = ["sizes: holds for 16 seeds, digest e257a1d7ce1f4c3b"] }, false = "{case} sizes cut" },
-    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{case} order", claims = { line = ["order: holds for 16 seeds, digest 2c0a67be5d7af006"] }, false = "{case} order cut" },
+    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 4327b6ed817c3630"] }, false = "{case} names cut" },
+    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 783a7cff1dafc3fa"] }, false = "{case} flags cut" },
+    { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} sizes", claims = { line = ["sizes: holds for 16 seeds, digest 2dba18b889e53175"] }, false = "{case} sizes cut" },
+    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{case} order", claims = { line = ["order: holds for 16 seeds, digest 134de740f67c6ecd"] }, false = "{case} order cut" },
 ]

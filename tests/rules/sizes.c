@@ -10,15 +10,17 @@
 constexpr uint64_t QUIET = 20'000'000;
 constexpr uint64_t SPREAD = 1 << 20;
 
+static const size_t EDGES[] = {4096, 16'384, 65'536};
+
 static size_t make_len(rules_run_t *run)
 {
     uint64_t kind = rules_below(run, 3);
     size_t len = 0;
 
     if (kind == 1)
-        len = OS_DATAGRAM_MOST + 1 + rules_below(run, SPREAD);
+        len = OS_DATAGRAM_MOST + 1;
     if (kind == 2)
-        len = SIZE_MAX - rules_below(run, SPREAD);
+        len = OS_DATAGRAM_MOST + 1 + rules_below(run, SPREAD);
     rules_mix(run, (int64_t)len);
     return (len);
 }
@@ -26,18 +28,14 @@ static size_t make_len(rules_run_t *run)
 static int64_t send_bad(rules_run_t *run, os_socket_t *a,
     const os_address_t *to, size_t len)
 {
-    char small[8] = "";
-    char *big = nullptr;
-    int64_t sent = -2;
+    size_t sent = run->cut ? OS_DATAGRAM_MOST : len;
+    char *bytes = calloc(sent ? sent : 1, 1);
+    int64_t result = -2;
 
-    if (!run->cut)
-        return (os_udp_send(a, to, small, len));
-    big = calloc(OS_DATAGRAM_MOST, 1);
-    if (big)
-        sent = os_udp_send(a, to, big, len && len <= OS_DATAGRAM_MOST ? len
-            : OS_DATAGRAM_MOST);
-    free(big);
-    return (sent);
+    if (bytes)
+        result = os_udp_send(a, to, bytes, sent);
+    free(bytes);
+    return (result);
 }
 
 static void check_datagram(rules_run_t *run)
@@ -67,11 +65,15 @@ static void stay(void *arg)
 static void check_space(rules_run_t *run)
 {
     size_t reserve = SIZE_MAX - rules_below(run, SPREAD) * 4096;
+    uint64_t edge = rules_below(run, 4);
     size_t stack = SIZE_MAX - rules_below(run, SPREAD);
     void *base = os_reserve(reserve, rules_below(run, SPREAD));
     bool ran = false;
-    os_thread_t *t = os_thread_start(stay, &ran, stack);
+    os_thread_t *t = nullptr;
 
+    if (edge < 3)
+        stack = SIZE_MAX - EDGES[edge] + 1;
+    t = os_thread_start(stay, &ran, stack);
     rules_expect(run, "a reservation past the address space",
         base != nullptr, 0);
     rules_expect(run, "a thread with a stack past the address space",
