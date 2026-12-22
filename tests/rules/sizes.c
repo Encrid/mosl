@@ -5,12 +5,19 @@
 */
 #include <stdlib.h>
 
+#include "sweep.h"
 #include "rules.h"
 
 constexpr uint64_t QUIET = 20'000'000;
 constexpr uint64_t SPREAD = 1 << 20;
 
 static const size_t EDGES[] = {4096, 16'384, 65'536};
+#ifdef _WIN32
+constexpr bool ROUNDS = false;
+#else
+constexpr bool ROUNDS = true;
+#endif
+constexpr size_t PAGE_LEAST = 4096;
 
 static size_t make_len(rules_run_t *run)
 {
@@ -85,6 +92,28 @@ static void check_space(rules_run_t *run)
     rules_expect(run, "a run of a refused thread", ran, 0);
 }
 
+static void check_wrap(rules_run_t *run)
+{
+    uint64_t over = rules_below(run, 2) ? 0 : rules_below(run, PAGE_LEAST - 1);
+    size_t stack = SIZE_MAX - PAGE_LEAST + 2 + over;
+    bool ran = false;
+    os_thread_t *t = nullptr;
+    bool allocated = false;
+
+    rules_mix(run, (int64_t)stack);
+    sweep_refuse("malloc", 1);
+    t = os_thread_start(stay, &ran, stack);
+    allocated = sweep_is_refused();
+    sweep_plan("");
+    if (t)
+        os_thread_join(t);
+    rules_expect(run, "a thread with a stack that wraps past a page",
+        t != nullptr, 0);
+    if (ROUNDS)
+        rules_expect(run, "an allocation of a thread with a stack that wraps",
+            allocated, 0);
+}
+
 static void check_link(rules_run_t *run)
 {
     char path[RULES_PATH];
@@ -100,5 +129,6 @@ void rules_check_sizes(rules_run_t *run)
 {
     check_datagram(run);
     check_space(run);
+    check_wrap(run);
     check_link(run);
 }
