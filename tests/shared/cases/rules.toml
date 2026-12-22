@@ -2,20 +2,26 @@ code = ["include/**", "src/**", "tests/rules/**", ".toolchain/config/**", ".tool
 
 [[case]]
 name = "rules"
-run = ["{out}/rules{exe}"]
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir"]
 claims = { status = 0 }
 rows = [
-    { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing, for the fixed seeds", in = "{case} names 1 16", claims = { line = ["names: holds for 16 seeds from 1, digest 4d6feb4eccb53ff3"] }, false = "{case} names 1 16 cut" },
-    { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing, for the seeds of the run", in = "{case} names 17 {seeds}", claims = { matches = ["(?m)^names: holds for \\d+ seeds from 17"] }, false = "{case} names 17 {seeds} cut" },
-    { name = "rule: any generated bit that is no flag makes os_file_write and os_path_move give -1 and do nothing, and any kind that is not known gives no base folder, for the fixed seeds", in = "{case} flags 1 16", claims = { line = ["flags: holds for 16 seeds from 1, digest 910c65ba83befcd5"] }, false = "{case} flags 1 16 cut" },
-    { name = "rule: any generated bit that is no flag makes os_file_write and os_path_move give -1 and do nothing, and any kind that is not known gives no base folder, for the seeds of the run", in = "{case} flags 17 {seeds}", claims = { matches = ["(?m)^flags: holds for \\d+ seeds from 17"] }, false = "{case} flags 17 {seeds} cut" },
-    { name = "rule: any generated bad size is refused before a byte is read: a datagram of 0 or past the most bytes, a reservation or a stack past the address space, and an empty target of a link, for the fixed seeds", in = "{case} sizes 1 16", claims = { line = ["sizes: holds for 16 seeds from 1, digest e257a1d7ce1f4c3b"] }, false = "{case} sizes 1 16 cut" },
-    { name = "rule: any generated bad size is refused before a byte is read: a datagram of 0 or past the most bytes, a reservation or a stack past the address space, and an empty target of a link, for the seeds of the run", in = "{case} sizes 17 {seeds}", claims = { matches = ["(?m)^sizes: holds for \\d+ seeds from 17"] }, false = "{case} sizes 17 {seeds} cut" },
-    { name = "rule: the clock never goes back on any thread, and no generated wait ends before its nanoseconds, for the fixed seeds", in = "{case} clock 1 16", claims = { line = ["clock: holds for 16 seeds from 1"] }, false = "{case} clock 1 16 cut" },
-    { name = "rule: the clock never goes back on any thread, and no generated wait ends before its nanoseconds, for the seeds of the run", in = "{case} clock 17 {seeds}", claims = { matches = ["(?m)^clock: holds for \\d+ seeds from 17"] }, false = "{case} clock 17 {seeds} cut" },
-    { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set, for the fixed seeds", in = "{case} order 1 16", claims = { line = ["order: holds for 16 seeds from 1, digest 2c0a67be5d7af006"] }, false = "{case} order 1 16 cut" },
-    { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set, for the seeds of the run", in = "{case} order 17 {seeds}", claims = { matches = ["(?m)^order: holds for \\d+ seeds from 17"] }, false = "{case} order 17 {seeds} cut" },
-    { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder, for the fixed seeds", in = "{case} scale 1 16", claims = { line = ["scale: holds for 16 seeds from 1"] }, false = "{case} scale 1 16 cut" },
-    { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder, for the seeds of the run", in = "{case} scale 17 {seeds}", claims = { matches = ["(?m)^scale: holds for \\d+ seeds from 17"] }, false = "{case} scale 17 {seeds} cut" },
+    { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing", in = "{case} names", claims = { matches = ["(?m)^names: holds for \\d+ seeds"] }, false = "{case} names cut" },
+    { name = "rule: any generated bit that is no flag makes os_file_write and os_path_move give -1 and do nothing, and any kind that is not known gives no base folder", in = "{case} flags", claims = { matches = ["(?m)^flags: holds for \\d+ seeds"] }, false = "{case} flags cut" },
+    { name = "rule: any generated bad size is refused before a byte is read: a datagram of 0 or past the most bytes, a reservation or a stack past the address space, and an empty target of a link", in = "{case} sizes", claims = { matches = ["(?m)^sizes: holds for \\d+ seeds"] }, false = "{case} sizes cut" },
+    { name = "rule: the clock never goes back on any thread, and no generated wait ends before its nanoseconds", in = "{case} clock", claims = { matches = ["(?m)^clock: holds for \\d+ seeds"] }, false = "{case} clock cut" },
+    { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set", in = "{case} order", claims = { matches = ["(?m)^order: holds for \\d+ seeds"] }, false = "{case} order cut" },
+    { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder", in = "{case} scale", claims = { matches = ["(?m)^scale: holds for \\d+ seeds"] }, false = "{case} scale cut" },
+]
+
+[[case]]
+name = "rules: digests"
+run = ["{out}/rules{exe}", "{root}/tests/rules/digest.txt"]
+claims = { status = 0 }
+rows = [
+    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 4d6feb4eccb53ff3"] }, false = "{case} names cut" },
+    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 910c65ba83befcd5"] }, false = "{case} flags cut" },
+    { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} sizes", claims = { line = ["sizes: holds for 16 seeds, digest e257a1d7ce1f4c3b"] }, false = "{case} sizes cut" },
+    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{case} order", claims = { line = ["order: holds for 16 seeds, digest 2c0a67be5d7af006"] }, false = "{case} order cut" },
 ]

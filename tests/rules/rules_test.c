@@ -15,6 +15,11 @@ constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
 constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
 
+static const char USAGE[] = "usage: rules <seeds>, and each row is "
+    "<folder> <rule> [cut]\n";
+
+static const char *seeds;
+
 static const rules_rule_t RULES[] = {
     {"names", rules_check_names, true},
     {"flags", rules_check_flags, true},
@@ -57,8 +62,8 @@ bool rules_expect(rules_run_t *run, const char *what, int64_t got,
         return (true);
     run->broken++;
     if (run->broken <= RULES_TOLD)
-        printf("%s: seed %" PRIu64 ": %s: %" PRId64 ", and the rule gives %"
-            PRId64 "\n", run->rule, run->seed, what, got, want);
+        printf("seed %" PRIu64 ": %s: %s: %" PRId64 ", and the rule gives %"
+            PRId64 "\n", run->seed, run->rule, what, got, want);
     return (false);
 }
 
@@ -104,52 +109,57 @@ static bool check_seed(const rules_rule_t *rule, rules_run_t *run,
     return (run->broken == 0);
 }
 
-static void tell(const rules_rule_t *rule, uint64_t *seeds, uint64_t broken,
+static void tell(const rules_rule_t *rule, const uint64_t *counts,
     uint64_t total)
 {
-    if (broken)
-        printf("%s: broken in %" PRIu64 " of %" PRIu64 " seeds from %" PRIu64
-            "\n", rule->name, broken, seeds[1], seeds[0]);
+    if (counts[1])
+        printf("%s: broken in %" PRIu64 " of %" PRIu64 " seeds\n",
+            rule->name, counts[1], counts[0]);
     else if (rule->digest)
-        printf("%s: holds for %" PRIu64 " seeds from %" PRIu64 ", digest %016"
-            PRIx64 "\n", rule->name, seeds[1], seeds[0], total);
+        printf("%s: holds for %" PRIu64 " seeds, digest %016" PRIx64 "\n",
+            rule->name, counts[0], total);
     else
-        printf("%s: holds for %" PRIu64 " seeds from %" PRIu64 "\n",
-            rule->name, seeds[1], seeds[0]);
+        printf("%s: holds for %" PRIu64 " seeds\n", rule->name, counts[0]);
 }
 
-static int check_rule(const rules_rule_t *rule, char **words, bool cut)
+static int check_rule(const rules_rule_t *rule, char *folder, bool cut)
 {
-    uint64_t seeds[2] = {strtoull(words[3], nullptr, 10),
-        strtoull(words[4], nullptr, 10)};
+    FILE *file = fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
     uint64_t total = BASIS;
-    uint64_t broken = 0;
+    uint64_t counts[2] = {0, 0};
 
-    for (uint64_t seed = seeds[0]; seed < seeds[0] + seeds[1]; seed++) {
-        run.seed = seed;
-        broken += !check_seed(rule, &run, words[1]);
+    if (!file)
+        return (printf("%s", USAGE), 2);
+    while (fscanf(file, "%" SCNu64, &run.seed) == 1) {
+        counts[0]++;
+        counts[1] += !check_seed(rule, &run, folder);
         total = (total ^ run.digest) * PRIME;
     }
-    tell(rule, seeds, broken, total);
+    fclose(file);
+    if (!counts[0])
+        return (printf("%s", USAGE), 2);
+    tell(rule, counts, total);
     return (0);
 }
 
 static int run(int argc, char **argv)
 {
-    bool cut = argc == 6 && !strcmp(argv[5], "cut");
+    bool cut = argc == 4 && !strcmp(argv[3], "cut");
 
-    if (argc != 5 && !cut)
-        return (printf("usage: rules <folder> <rule> <seed> <count> [cut]\n"),
-            2);
+    if (argc != 3 && !cut)
+        return (printf("%s", USAGE), 2);
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
         if (!strcmp(argv[2], RULES[i].name))
-            return (check_rule(&RULES[i], argv, cut));
+            return (check_rule(&RULES[i], argv[1], cut));
     }
-    return (printf("usage: rules <folder> <rule> <seed> <count> [cut]\n"), 2);
+    return (printf("%s", USAGE), 2);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc != 2)
+        return (printf("%s", USAGE), 2);
+    seeds = argv[1];
     return (rows_run(run));
 }
