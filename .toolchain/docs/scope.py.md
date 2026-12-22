@@ -29,7 +29,7 @@ A config file belongs to the part whose table `[parts.<part>]` it states alone.
 
 A group tests the project as a whole if its file states `whole = true`. Such a group has no code by default, so it does not run for a changed source.
 
-A pull request into `main` runs the groups of each changed path, and the groups of the whole. A pull request into `dev` runs only `test` of its groups, so the other test commands of a changed piece run there.
+A pull request into `main` runs the groups of each changed path, and the groups of the whole. A pull request into `dev` runs only the groups of each changed path.
 `check` and the package proof of `pack` still run.
 
 ## The scope
