@@ -1,0 +1,155 @@
+/*
+** Copyright (C) 2026 Enkrid
+**
+** Under the GNU Affero General Public License, version 3 only: see license.
+*/
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "rows.h"
+#include "rules.h"
+
+constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
+constexpr uint64_t PRIME = 0x100'0000'01B3;
+constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
+
+static const rules_rule_t RULES[] = {
+    {"names", rules_check_names, true},
+    {"flags", rules_check_flags, true},
+    {"sizes", rules_check_sizes, true},
+    {"clock", rules_check_clock, false},
+    {"order", rules_check_order, true},
+    {"scale", rules_check_scale, false},
+};
+
+uint64_t rules_next(rules_run_t *run)
+{
+    uint64_t z = run->state + GOLDEN;
+
+    run->state = z;
+    z = (z ^ (z >> 30)) * 0xBF58'476D'1CE4'E5B9;
+    z = (z ^ (z >> 27)) * 0x94D0'49BB'1331'11EB;
+    return (z ^ (z >> 31));
+}
+
+uint64_t rules_below(rules_run_t *run, uint64_t bound)
+{
+    return (rules_next(run) % bound);
+}
+
+void rules_mix(rules_run_t *run, int64_t value)
+{
+    uint64_t bits = (uint64_t)value;
+
+    for (int i = 0; i < 8; i++) {
+        run->digest = (run->digest ^ (bits & 0xFF)) * PRIME;
+        bits >>= 8;
+    }
+}
+
+bool rules_expect(rules_run_t *run, const char *what, int64_t got,
+    int64_t want)
+{
+    rules_mix(run, got);
+    if (got == want)
+        return (true);
+    run->broken++;
+    if (run->broken <= RULES_TOLD)
+        printf("%s: seed %" PRIu64 ": %s: %" PRId64 ", and the rule gives %"
+            PRId64 "\n", run->rule, run->seed, what, got, want);
+    return (false);
+}
+
+void rules_join(char *path, const char *folder, const char *name)
+{
+    snprintf(path, RULES_PATH, "%s/%s", folder, name);
+}
+
+void rules_fill(rules_run_t *run, char *bytes, size_t len)
+{
+    for (size_t i = 0; i < len; i++)
+        bytes[i] = (char)rules_next(run);
+}
+
+static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
+    const char *base, const char *mark)
+{
+    char folder[RULES_PATH];
+
+    snprintf(folder, sizeof(folder), "%s/%s_%" PRIu64 "%s", base, rule->name,
+        run->seed, mark);
+    run->folder = folder;
+    run->state = run->seed * GOLDEN + 1;
+    run->digest = BASIS;
+    if (os_folder_make(folder))
+        rules_expect(run, "a folder of the seed", -1, 0);
+    else
+        rule->check(run);
+    run->folder = nullptr;
+    return (run->digest);
+}
+
+static bool check_seed(const rules_rule_t *rule, rules_run_t *run,
+    const char *base)
+{
+    uint64_t first;
+
+    run->broken = 0;
+    first = check_once(rule, run, base, "");
+    if (rule->digest && !run->broken
+        && check_once(rule, run, base, "_again") != first)
+        rules_expect(run, "a second run of the seed gives its digest", 0, 1);
+    return (run->broken == 0);
+}
+
+static void tell(const rules_rule_t *rule, uint64_t *seeds, uint64_t broken,
+    uint64_t total)
+{
+    if (broken)
+        printf("%s: broken in %" PRIu64 " of %" PRIu64 " seeds from %" PRIu64
+            "\n", rule->name, broken, seeds[1], seeds[0]);
+    else if (rule->digest)
+        printf("%s: holds for %" PRIu64 " seeds from %" PRIu64 ", digest %016"
+            PRIx64 "\n", rule->name, seeds[1], seeds[0], total);
+    else
+        printf("%s: holds for %" PRIu64 " seeds from %" PRIu64 "\n",
+            rule->name, seeds[1], seeds[0]);
+}
+
+static int check_rule(const rules_rule_t *rule, char **words, bool cut)
+{
+    uint64_t seeds[2] = {strtoull(words[3], nullptr, 10),
+        strtoull(words[4], nullptr, 10)};
+    rules_run_t run = {.rule = rule->name, .cut = cut};
+    uint64_t total = BASIS;
+    uint64_t broken = 0;
+
+    for (uint64_t seed = seeds[0]; seed < seeds[0] + seeds[1]; seed++) {
+        run.seed = seed;
+        broken += !check_seed(rule, &run, words[1]);
+        total = (total ^ run.digest) * PRIME;
+    }
+    tell(rule, seeds, broken, total);
+    return (0);
+}
+
+static int run(int argc, char **argv)
+{
+    bool cut = argc == 6 && !strcmp(argv[5], "cut");
+
+    if (argc != 5 && !cut)
+        return (printf("usage: rules <folder> <rule> <seed> <count> [cut]\n"),
+            2);
+    for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
+        if (!strcmp(argv[2], RULES[i].name))
+            return (check_rule(&RULES[i], argv, cut));
+    }
+    return (printf("usage: rules <folder> <rule> <seed> <count> [cut]\n"), 2);
+}
+
+int main(void)
+{
+    return (rows_run(run));
+}
