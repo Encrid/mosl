@@ -1,12 +1,13 @@
 # The rules of the os layer
 
-This document gives the rules that `tests/rules` checks, and the table `tests/shared/cases/rules.toml` that runs them.
+This document gives the rules that `tests/rules` checks, and the tables of `tests/shared/cases/rules.toml` that run them.
 `docs/contributing/tests.md`, *The method*, tells how a rule test works.
 
 ## A seed
 
 A seed is a number. The program makes the inputs of a seed with SplitMix64, from the seed alone.
 Thus a seed gives the same inputs on each run and on each system.
+The table `rules` gets its seeds in a file from `test`. The table `rules: digests` reads the seeds 1 to 16 of `tests/rules/digest.txt`.
 
 Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
 The digest is FNV-1a over the result of each check, and over the lengths, bits and kinds that the rule makes. It holds no time, no address and no id of a thread.
@@ -22,7 +23,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `sizes` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_reserve`, `os_thread_start` and `os_link_make`. | A length of 0, a length above `OS_DATAGRAM_MOST`, or a length near `SIZE_MAX`, on a buffer of 8 bytes. A reservation and a stack near `SIZE_MAX`. | The send gets `OS_DATAGRAM_MOST` bytes from a buffer of that size, as a layer with no check of the length. |
 | `clock` | The rows of `os_get_now` and `os_event_wait`. | 1 to 4 threads, each with 1000 to 20999 reads. 1 to 4 waits of 0 to 3 ms. | A read in 1000 steps back by 1000 ns, as a clock that is not monotonic. |
 | `order` | `docs/extern/os.h.md`, *The locks*, and the rows of `os_get_thread_id`, `os_mutex_lock`, `os_event_set` and `os_event_wait`. | 1 to 3 files, and 8 to 31 steps of a lock or an unlock. 2 to 6 threads, each with 50 to 449 turns. A wait of 1 ns to 3 ms. | The result 1 of `os_lock` becomes 0, as a lock with no check of a held file. |
-| `scale` | The need Scalable of `docs/contributing/needs.md`. | A folder with the file `t` alone, and a folder with `t` and 1 to 200 more files. | Each lookup first visits each entry of the folder, as a lookup that searches the folder. |
+| `scale` | The need Scalable of `docs/contributing/needs.md`. | A folder with the file `t` alone, and a folder with `t` and 1 to 64 more files. | Each lookup first visits each entry of the folder, as a lookup that searches the folder. |
 
 ## The scale
 

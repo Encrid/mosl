@@ -12,7 +12,7 @@ A rule is a statement of a document that holds for each input of a class.
 For example, each word of flags with an unknown bit is refused, and the refused call changes no file.
 
 1. A test program makes the inputs of a rule from a seed, and checks the rule on each input: *Rules*.
-2. Each line of a fault names its rule and its seed. A seed that fails becomes a fixed case: a row with that seed, so that the fault stays found.
+2. Each line of a fault names its seed and its rule. A seed that fails becomes a fixed seed of the case, so that the fault stays found.
 3. Write an outcome only for an exact contract, such as a format or a message. A few cases from end to end are outcomes too.
 4. The false variant of a rule breaks the rule on purpose: it removes one check. The claims must then fail by the rule, not by a timeout.
 5. Each need of `docs/contributing/needs.md` that a rule can show has a rule: *The needs*.
@@ -28,16 +28,20 @@ The pull request that removes it names the case and the rule.
 
 ### Rules
 
-`tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` is its table. A row is `<folder> <rule> <seed> <count> [cut]`.
-The program checks the rule for each seed from `<seed>`, `<count>` seeds in all. `docs/tests/rules.md` gives each rule, its inputs and its cut.
+`tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` holds its 2 tables.
+The program gets a file of seeds, 1 seed on each line. A row is `<folder> <rule> [cut]`.
+The program checks the rule for each seed of the file. `docs/tests/rules.md` gives each rule, its inputs and its cut.
 
-- For each fault, the program writes `<rule>: seed <seed>: <what>: <value>, and the rule gives <value>`. It writes at most 3 such lines for a seed.
-- At the end, it writes `<rule>: holds for <count> seeds from <seed>`, or `<rule>: broken in <number> of <count> seeds from <seed>`.
+- For each fault, the program writes `seed <seed>: <rule>: <what>: <value>, and the rule gives <value>`. It writes at most 3 such lines for a seed.
+- At the end, it writes `<rule>: holds for <count> seeds`, or `<rule>: broken in <number> of <count> seeds`.
 - A rule whose results are the same on each system also writes `, digest <digest>`: a hash of its inputs and of its results.
 - With `cut`, the program removes one check of the rule, as `docs/tests/rules.md` tells. This is the false input of the row. The rule must then be broken.
 
-Each rule has 2 rows. The first checks the fixed seeds, 1 to 16. For a rule with a digest, it claims the digest. The second checks `{seeds}` more seeds, from 17.
-`{seeds}` is a key of `[variables]` in `.toolchain/config/variables.toml`, 16 by default. `python project.py test --group rules --set seeds=<count>` checks more seeds.
+The table `rules` is a rule case: its key `seeds` holds the fixed seeds, and its run gets them in `{seeds}`.
+`python project.py test --group rules --seeds <count>` adds that count of random seeds.
+When the case fails, its verdict names the seeds that fail: write them in `seeds`. `.toolchain/docs/test.py.md`, *Rule cases*, tells the rest.
+
+The table `rules: digests` checks the seeds 1 to 16 of `tests/rules/digest.txt`, and claims the digest of each rule that has one.
 
 ### The needs
 
@@ -109,7 +113,8 @@ rows = [
 - A row can also have `refused`: the refusals that its false input causes, as *Refusals* tells.
 - `test` writes the input of each row on one line of the standard input of the command, in the order of the table. Thus an input is one line.
 - `test` reads the answers while it writes the inputs. Thus a table can be longer than a pipe holds.
-- The program answers each line with one line or more, and then writes one empty line. Thus an answer holds no empty line. The program ends when its input ends.
+- Before it answers a line, the program writes `row <n>:`, with the number of the line from 1. After the answer, it writes `row <n> done`. `rows.h` does it: `.toolchain/docs/rows.h.md`.
+- An answer is the text between these 2 lines. An answer with no end line is no answer. So a row whose program crashes has no answer, and fails. The program ends when its input ends.
 - `test` judges the claims of a row on the answer to that row. A row claims `line`, `has`, `lacks`, `matches`, `matches_not`, `order`, `output` or `refused`.
 - For a row, `output` claims that the lines of the answer are the same as the text of the file.
 - The claims of the case are for the whole run. A table needs them, as each case does.
@@ -213,13 +218,15 @@ The output is the text that the command writes to its output and to its errors.
 A program that refuses its input before the code runs fails no claim by itself, for example with `usage: files <folder> <mode> [arguments]`.
 A false variant that the program refuses that way does not run the code of the rule. A case that claims no line of it would pass with the code gone.
 So `[test] refusal` of `.toolchain/project.toml` is a pattern of the lines that name a refusal.
-It holds `usage:`, `setup: a call failed`, `FAIL:`, `no mode`, `no start` and `a row is too long`. It also holds a trace of Python and an error of a sanitizer.
+It holds `usage:`, `setup: a call failed`, `FAIL:`, `no mode`, `no start` and `a row is too long`. It also holds a trace of Python, an error of a sanitizer and a failed assertion.
 
 A case whose output has such a line fails: `refused, and no claim names it`.
 
-A claim names the refusal when its text or its match holds a part of the line. A claim `refused` names it with a part of the line.
+Only a claim `refused` names the refusal, with a part of the line. A claim `line`, `has` or `matches` does not name it.
 With `--break`, a false run with a refusal that no claim names fails: `fails only by a refusal, not by its claim`.
 A false input that is meant to cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row.
+The `refused` of a row names a refusal only in the answer of that row.
+A refusal outside each answer, for example at the exit of the program, goes to the false row that causes it: `.toolchain/docs/test.py.md`, *Refusals*.
 
 ## Variables
 
@@ -416,7 +423,7 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | --- | --- |
 | `python project.py test` | Runs each case. |
 | `python project.py test --break` | Runs the false variant of each case. Each case must fail. `--masks all` checks each 2 rows of a table apart, as the gate does. |
-| `python project.py test --set seeds=<count>` | Checks each rule on this count of seeds more: *Rules*. |
+| `python project.py test --seeds <count>` | Adds this count of random seeds to each rule case: *Rules*. |
 | `python project.py test --branches` | Runs each case one time on a build with probes. Each branch must run. |
 | `python project.py test --leaks` | Runs each case one time on a build with counts. Each case must give back what the code takes. |
 | `python project.py test -k <text>` | Runs only the cases whose name contains `<text>`. |
