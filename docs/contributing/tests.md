@@ -212,7 +212,9 @@ The output is the text that the command writes to its output and to its errors.
 
 A program that refuses its input before the code runs fails no claim by itself, for example with `usage: files <folder> <mode> [arguments]`.
 A false variant that the program refuses that way does not run the code of the rule. A case that claims no line of it would pass with the code gone.
-So `[test] refusal` of `.toolchain/project.toml` is a pattern of the lines that name a refusal: `usage:`, `setup: a call failed`, `FAIL:`, `no mode`, `no start` and `a row is too long`.
+So `[test] refusal` of `.toolchain/project.toml` is a pattern of the lines that name a refusal.
+It holds `usage:`, `setup: a call failed`, `FAIL:`, `no mode`, `no start` and `a row is too long`. It also holds a trace of Python and an error of a sanitizer.
+
 A case whose output has such a line fails: `refused, and no claim names it`.
 
 A claim names the refusal when its text or its match holds a part of the line. A claim `refused` names it with a part of the line.
