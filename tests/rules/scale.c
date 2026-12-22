@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "rows.h"
+#include "sweep.h"
 #include "rules.h"
 
 constexpr uint64_t ENTRIES_MOST = 64;
@@ -96,7 +96,8 @@ static void check_op(rules_run_t *run, size_t op, const char *alone,
 
     for (size_t i = 0; i < calls; i++) {
         count = count_calls(run, op, alone, CALLS[i]);
-        counted += count;
+        counted += count > 0 ? count : 0;
+        rules_expect(run, "a count of calls below the cap", count >= 0, 1);
         rules_expect(run, CALLS[i], count_calls(run, op, crowd, CALLS[i]),
             count);
     }

@@ -136,6 +136,8 @@ static int check_rule(const rules_rule_t *rule, char *folder, bool cut)
         counts[1] += !check_seed(rule, &run, folder);
         total = (total ^ run.digest) * PRIME;
     }
+    if (!feof(file))
+        counts[0] = 0;
     fclose(file);
     if (!counts[0])
         return (printf("%s", USAGE), 2);
