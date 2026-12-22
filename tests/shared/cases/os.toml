@@ -241,12 +241,12 @@ rows = [
 [[case]]
 name = "refuse"
 run = ["{out}/refuse{exe}"]
-sweep = ["CreateEventA", "malloc", "pthread_cond_init", "pthread_create", "pthread_mutex_init"]
+sweep = ["CreateEventA", "malloc", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init"]
 claims = { status = 0 }
 rows = [
     { name = "an event is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_mutex_init=1,pthread_cond_init=1,CreateEventA=1 event", claims = { matches = ["event: [1-9] refused, then made"] }, false = "event" },
     { name = "a mutex is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_mutex_init=1 mutex", claims = { matches = ["mutex: [1-9] refused, then made"] }, false = "mutex" },
-    { name = "a thread is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_create=1 thread", claims = { matches = ["thread: [1-9] refused, then made"] }, false = "thread" },
+    { name = "a thread is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_attr_setstacksize=1,pthread_create=1 thread", claims = { matches = ["thread: [1-9] refused, then made"] }, false = "thread" },
 ]
 
 [[case]]
