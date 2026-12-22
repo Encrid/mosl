@@ -136,7 +136,8 @@ def kinds_of(config):
     short = dict(config, test=dict(config['test'], timeout=1))
     one, two = frozenset({0}), frozenset({1})
     return {
-        'unnamed': lambda: judged(config, False, SAID, CLAIMS, []),
+        'unnamed': lambda: judged(config, False, SAID, CLAIMS, []) + [
+            'refusal of 1 refused: %s' % ('yes' if refused('test.refusal_of({"test": {"refusal": 1}})') else 'no')],
         'named': lambda: judged(config, False, SAID, NAMED, []),
         'matched': lambda: judged(config, False, SAID, MATCHED, []),
         'table': lambda: table(config, block(1, SAID), False, 1),
@@ -186,7 +187,6 @@ def main():
         kind = line.strip()
         print('row %d:' % number, flush=True)
         print('\n'.join(kinds[kind]()))
-        print('refusal of 1 refused: %s' % ('yes' if refused('test.refusal_of({"test": {"refusal": 1}})') else 'no'))
         print('row %d done' % number, flush=True)
 
 
