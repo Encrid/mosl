@@ -60,7 +60,7 @@ static inline void rows_refuse(char *calls, bool on)
     sweep_plan(on ? calls : "");
 }
 
-static inline int rows_mark(char **words, int count, bool on)
+static inline int rows_mark(char **words, int count, bool on, char **given)
 {
     int at = 0;
 
@@ -71,7 +71,11 @@ static inline int rows_mark(char **words, int count, bool on)
             rows_env(words[at + 1], on);
         at += 2;
     }
-    return (at);
+    for (int i = at; given && i < count; i++)
+        given[i - at + 1] = words[i];
+    if (given)
+        given[count - at + 1] = nullptr;
+    return (count - at + 1);
 }
 
 static inline int rows_run(rows_run_fn_t run)
@@ -81,18 +85,17 @@ static inline int rows_run(rows_run_fn_t run)
     char *words[ROWS_WORDS];
     char *given[ROWS_WORDS] = { name };
     int count;
-    int first;
+    int row = 0;
 
     while (fgets(line, sizeof(line), stdin)) {
+        printf("row %d:\n", ++row);
+        fflush(stdout);
         if (!strchr(line, '\n') && !feof(stdin))
             return (printf("a row is too long\n"), 1);
         count = rows_split(line, words);
-        first = rows_mark(words, count, true);
-        for (int i = first; i < count; i++)
-            given[i - first + 1] = words[i];
-        given[count - first + 1] = nullptr;
-        printf("status %d\n\n", run(count - first + 1, given));
-        (void)rows_mark(words, count, false);
+        printf("status %d\n", run(rows_mark(words, count, true, given), given));
+        printf("row %d done\n", row);
+        (void)rows_mark(words, count, false, nullptr);
         fflush(stdout);
     }
     return (0);
