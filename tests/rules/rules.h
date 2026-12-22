@@ -56,6 +56,8 @@ typedef struct {
 
 constexpr os_address_t RULES_LOOPBACK = {.ip = {127, 0, 0, 1}};
 
+uint64_t rules_start(uint64_t seed);
+
 uint64_t rules_next(rules_run_t *run);
 
 uint64_t rules_below(rules_run_t *run, uint64_t bound);
@@ -80,5 +82,7 @@ void rules_check_clock(rules_run_t *run);
 void rules_check_order(rules_run_t *run);
 
 void rules_check_scale(rules_run_t *run);
+
+void rules_check_streams(rules_run_t *run);
 
 #endif

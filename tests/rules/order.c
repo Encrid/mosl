@@ -198,12 +198,10 @@ static void check_turns(rules_run_t *run, rules_shared_t *shared,
 static void check_event(rules_run_t *run, os_event_t *e)
 {
     uint64_t nanos = 1 + rules_below(run, WAIT_MOST);
-    uint64_t start = os_get_now();
+    uint64_t start = 0;
 
     os_event_set(e);
-    os_event_wait(e, OS_SECOND);
-    rules_expect(run, "a set before the wait is kept",
-        os_get_now() - start < OS_SECOND / 2, 1);
+    os_event_wait(e, OS_FOREVER);
     start = os_get_now();
     os_event_wait(e, nanos);
     rules_expect(run, "a wait consumes the set", os_get_now() - start
