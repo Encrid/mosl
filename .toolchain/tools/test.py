@@ -141,7 +141,7 @@ def holds(claims, lacks, code, said, values):
     known(claims, 'claims', 'a case')
     return all([code == claims.get('status', code), code != claims.get('status_not', None),
                 all(expand(line, values) in lines for line in claims.get('line', [])),
-                all(expand(text, values) in said for text in claims.get('has', [])),
+                all(expand(text, values) in said for text in claims.get('has', []) + claims.get('refused', [])),
                 all(expand(text, values) not in said for text in claims.get('lacks', []) + lacks),
                 all(re.search(expand(text, values), said, re.S) for text in claims.get('matches', [])),
                 not any(re.search(expand(text, values), said, re.S) for text in claims.get('matches_not', [])),
@@ -155,6 +155,44 @@ def claimed(claims, lacks, code, answer, values):
     rest = {key: claim for key, claim in claims.items() if key != 'output'}
     return holds(rest, lacks, code, answer, values) \
         and ('output' not in claims or same(located(claims['output'], values), answer + '\n'))
+
+
+def refusal_of(config):
+    found = config.get('test', {}).get('refusal', '')
+    if not isinstance(found, str):
+        die('[test] refusal is a pattern of a line of output that names a refusal')
+    try:
+        return re.compile(found) if found else None
+    except re.error:
+        return die('[test] refusal is a pattern of a line of output that names a refusal')
+
+
+def texts_in(value):
+    if isinstance(value, str):
+        return [value]
+    items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
+    return [text for item in items for text in texts_in(item)]
+
+
+def spans_of(claims, text, values, at=0):
+    found = [(at, at + len(text))] if 'output' in claims else []
+    for key in ('line', 'has', 'order', 'refused'):
+        wanted = [expand(item, values).strip() if key == 'order' else expand(item, values) for item in claims.get(key, [])]
+        found += [(at + one.start(), at + one.end()) for item in wanted if item for one in re.finditer(re.escape(item), text)]
+    found += [(at + one.start(), at + one.end()) for item in claims.get('matches', [])
+              for one in re.finditer(expand(item, values), text, re.S)]
+    return found
+
+
+def unclaimed(config, said, spans, meant):
+    pattern, told, start = refusal_of(config), [], 0
+    for line in said.split('\n'):
+        end = start + len(line)
+        if pattern and pattern.search(line) and not any(text in line for text in meant) \
+                and not any(low < end and high > start for low, high in spans):
+            told.append(line.strip())
+        start = end + 1
+    return list(dict.fromkeys(told))
 
 
 def source_of(item, outputs, values):
@@ -290,8 +328,13 @@ def made_false(case):
     return merged
 
 
+def flipped_of(broken, at):
+    return at in broken if isinstance(broken, frozenset) else bool(broken)
+
+
 def typed_rows(use, broken, order, values):
-    return ''.join(expand(use['rows'][at]['false' if broken else 'in'], values) + '\n' for at in order)
+    return ''.join(expand(use['rows'][at]['false' if flipped_of(broken, at) else 'in'], values) + '\n'
+                   for at in order)
 
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
@@ -301,6 +344,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     cleared(folder)
     folder.mkdir(parents=True, exist_ok=True)
     mine = dict(values, case=folder.as_posix())
+    mine[MEANT] = list(use.get('refused', [])) + [text for at in order or [] if flipped_of(broken, at)
+                                                  for text in use['rows'][at].get('refused', [])]
     if '{port}' in str(use):
         mine['port'] = free_port()
     counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
@@ -334,8 +379,14 @@ def judged(config, group, broken, run):
     if any(code is None for code, _ in ends):
         return False, 'did not end in %d seconds' % config['test']['timeout'], ends
     held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
+    refused = [one for claim, (_, said) in zip(claims, ends)
+               for one in unclaimed(config, said, spans_of(claim, said, mine), mine.get(MEANT, []))]
+    if broken and refused and not held:
+        return False, 'fails only by a refusal, not by its claim: %s' % refused[0], ends
     if broken:
         return not held, 'still as written' if held else 'fails, as it must', ends
+    if refused:
+        return False, 'refused, and no claim names it: %s' % refused[0], ends
     return held, 'as written' if held else 'differs', ends
 
 
@@ -352,15 +403,28 @@ def answered(config, group, broken, run, rows, order):
         return [(False, 'is one of %d rows, and the command gave %d answers' % (len(rows), len(blocks)))] * len(rows)
     if not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
         return [(False, 'is in a run that differs')] * len(rows)
+    starts = [sum(len(block) + 2 for block in blocks[:place]) for place in range(len(blocks))]
+    spans = spans_of(claims[0], said, mine) + [span for place, at in enumerate(order[:len(blocks)])
+                                               for span in spans_of(rows[at]['claims'], blocks[place], mine,
+                                                                    starts[place])]
+    refused = unclaimed(config, said, spans, mine.get(MEANT, [])) + [
+        one for claim, (_, text) in zip(claims[1:], ends[1:])
+        for one in unclaimed(config, text, spans_of(claim, text, mine), mine.get(MEANT, []))]
+    if refused and not broken:
+        return [(False, 'is in a run that refused, and no claim names it: %s' % refused[0])] * len(rows)
     found = [(False, 'has no answer')] * len(rows)
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
             found[at] = (False, 'has no answer: the command ended at this row')
             continue
         held = claimed(rows[at]['claims'], lacks, code, blocks[place], mine)
-        found[at] = (not held, 'still as written' if held else 'fails, as it must') if broken \
+        found[at] = (not held, 'still as written' if held else 'fails, as it must') if flipped_of(broken, at) \
             else (held, 'as written' if held else 'differs')
-    return found
+    outside = [one for one in refused if not any(one in block for block in blocks)]
+    own = {at: [one for one in refused if one in blocks[place]] + outside
+           for place, at in enumerate(order[:len(blocks)])}
+    return [(False, 'fails only by a refusal, not by its claim: %s' % own[at][0])
+            if own.get(at) and flipped_of(broken, at) and one[0] else one for at, one in enumerate(found)]
 
 
 def joined(founds, count):
@@ -382,9 +446,49 @@ def raced(config, values, outputs, group, where, case, broken, count, counted, f
     return joined(founds, count), (failed or runs)[0][0]
 
 
+def worlds_of(count, masks):
+    bits = min(masks, (count - 1).bit_length())
+    return [frozenset(at for at in range(count) if (at >> bit) & 1 == side)
+            for bit in range(bits) for side in (0, 1)] or [frozenset(range(count))]
+
+
+def culprit(world, lost, flipped):
+    while len(flipped) > 1:
+        half = frozenset(sorted(flipped)[:len(flipped) // 2])
+        flipped = half if not world(half)[0][lost][0] else flipped - half
+    return min(flipped) if world(flipped)[0][lost][0] is False else None
+
+
+def masked(config, values, outputs, group, where, case, copies, counted, failing):
+    rows, forward, kept = case['rows'], list(range(len(case['rows']))), []
+    count = 1 if case.get('alone') else copies
+
+    def world(flipped):
+        kept.append(raced(config, values, outputs, group, '%s/world_%d' % (where, len(kept)), case, flipped, count,
+                          counted, failing, forward))
+        return kept[-1]
+
+    found = [(True, 'fails, as it must')] * len(rows)
+    for flipped in worlds_of(len(rows), masks_of(config)):
+        verdicts, _ = world(flipped)
+        for at, (ok, how) in enumerate(verdicts):
+            if found[at][0] and not ok and at in flipped:
+                found[at] = (ok, how)
+            elif found[at][0] and not ok and how in ('differs', 'has no answer'):
+                guilty = culprit(world, at, flipped)
+                found[at] = (False, 'loses its true lines in the world where %s' % (
+                    'the row "%s" runs its false input' % rows[guilty]['name'] if guilty is not None else
+                    'the rows %s run their false input' % ', '.join('"%s"' % rows[one]['name'] for one in sorted(flipped))))
+            elif found[at][0] and not ok:
+                found[at] = (ok, how)
+    return found, [end for _, ends in kept for end in ends]
+
+
 def tabled(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
     where, forward = '%s/%d' % (group, index), list(range(len(case['rows'])))
     count = 1 if case.get('alone') else copies
+    if broken:
+        return masked(config, values, outputs, group, where, case, copies, counted, failing)
     found, ends = raced(config, values, outputs, group, where, case, broken, count, counted, failing, forward)
     if broken or counted or len(forward) < 2 or not all(ok for ok, _ in found):
         return found, ends
@@ -411,6 +515,7 @@ def verdict(config, values, outputs, group, index, case, broken, copies, counted
 
 
 WROTE = 'the outputs that a case wrote'
+MEANT = 'the refusals that the false inputs of a run cause'
 USE = re.compile(r'[A-Za-z0-9_-]+')
 
 
@@ -487,6 +592,20 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
     if said:
         (Path(values['out']) / 'said.txt').write_text('\n'.join(texts), encoding='utf-8', newline='\n')
     return wrong
+
+
+MASKS = {}
+
+
+def masks_of(config):
+    masks = MASKS.get('given') or config.get('test', {}).get('masks', 1)
+    if masks == 'all':
+        return 16
+    if isinstance(masks, str) and masks.isdigit():
+        masks = int(masks)
+    if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
+        die('[test] masks is a count from 1 to 16, or all')
+    return masks
 
 
 def slow_of(config):
@@ -707,8 +826,12 @@ def tallied(args):
 
 
 def main():
-    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), broken='--break', toolchain='--toolchain',
+    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), ('--masks', str),
+                            broken='--break', toolchain='--toolchain',
                             branches='--branches', leaks='--leaks', built='--build')
+    if args.masks and not args.broken:
+        die('--masks sets the worlds of the tables of --break: give --break too')
+    MASKS['given'] = args.masks
     if args.built and (args.toolchain or args.branches or args.leaks or args.broken):
         die('--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break')
     if args.leaks:
