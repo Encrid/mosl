@@ -90,7 +90,7 @@ def seeds_file():
     if path is None:
         return ['no file']
     at = CASE / 'tmp' / 'seeds' / test.RUN / 'group' / '0.txt'
-    return ['lines %s; at <build>/tmp/seeds/<run>/group/0.txt: %s; in {seeds}: %s' % (
+    return ['lines %s; at <build>/tmp/seeds/<run>/group/0.txt: %s; in the variable seeds: %s' % (
         ', '.join(path.read_text(encoding='utf-8').split()), 'yes' if path == at else 'no',
         'yes' if values['seeds'] == at.as_posix() else 'no')]
 
