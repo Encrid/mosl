@@ -5,6 +5,49 @@ A case runs a command, and makes claims about its exit status, its output and it
 `python project.py test --break` runs the false variant of each case. Each case must then fail.
 `tests` can also hold other files, for example the data that the cases read. No check reads `tests`.
 
+## The method
+
+The cases test the rules of the code, not a list of outcomes.
+A rule is a statement of a document that holds for each input of a class.
+For example, each word of flags with an unknown bit is refused, and the refused call changes no file.
+
+1. A test program makes the inputs of a rule from a seed, and checks the rule on each input: *Rules*.
+2. Each line of a fault names its rule and its seed. A seed that fails becomes a fixed case: a row with that seed, so that the fault stays found.
+3. Write an outcome only for an exact contract, such as a format or a message. A few cases from end to end are outcomes too.
+4. The false variant of a rule breaks the rule on purpose: it removes one check. The claims must then fail by the rule, not by a timeout.
+5. Each need of `docs/contributing/needs.md` that a rule can show has a rule: *The needs*.
+
+`test` keeps 3 guards on each verdict:
+
+1. A refusal that no claim names fails the case: *Refusals*.
+2. With `--break`, a false row of a table must fail by its own false input. Each other row must keep its true lines: *Tables*.
+3. A false variant must fail by its claims, not by its bound: *The break run*.
+
+An outcome case goes only after a rule fails when the fix of that case is cut out of the code.
+The pull request that removes it names the case and the rule.
+
+### Rules
+
+`tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` is its table. A row is `<folder> <rule> <seed> <count> [cut]`.
+The program checks the rule for each seed from `<seed>`, `<count>` seeds in all. `docs/tests/rules.md` gives each rule, its inputs and its cut.
+
+- For each fault, the program writes `<rule>: seed <seed>: <what>: <value>, and the rule gives <value>`. It writes at most 3 such lines for a seed.
+- At the end, it writes `<rule>: holds for <count> seeds from <seed>`, or `<rule>: broken in <number> of <count> seeds from <seed>`.
+- A rule whose results are the same on each system also writes `, digest <digest>`: a hash of its inputs and of its results.
+- With `cut`, the program removes one check of the rule, as `docs/tests/rules.md` tells. This is the false input of the row. The rule must then be broken.
+
+Each rule has 2 rows. The first checks the fixed seeds, 1 to 16. For a rule with a digest, it claims the digest. The second checks `{seeds}` more seeds, from 17.
+`{seeds}` is a key of `[variables]` in `.toolchain/config/variables.toml`, 16 by default. `python project.py test --group rules --set seeds=<count>` checks more seeds.
+
+### The needs
+
+| Need | The rule that shows it |
+| --- | --- |
+| Portable | A digest is a fixed text of the claims, and each target runs the same claims. So the same seeds give the same results on each system of the CI. |
+| Deterministic | A rule with a digest runs each seed 2 times, each in a new folder. The 2 runs must give the same digest. `test` also runs the table in the reverse order. |
+| Scalable | The rule `scale`: the calls of a lookup of a name do not grow with the count of the entries of its folder. |
+| Explicit | The rules `flags` and `sizes`: each refused input gives its stated value, and the call does nothing. |
+
 ## Test a part
 
 A test is for a part, and it can reach each outcome of the part. Do not write a test for each outcome.
@@ -63,13 +106,15 @@ rows = [
 ```
 
 - A row has a name, its input `in`, its claims, and its false input `false`. A row needs each one.
+- A row can also have `refused`: the refusals that its false input causes, as *Refusals* tells.
 - `test` writes the input of each row on one line of the standard input of the command, in the order of the table. Thus an input is one line.
 - `test` reads the answers while it writes the inputs. Thus a table can be longer than a pipe holds.
 - The program answers each line with one line or more, and then writes one empty line. Thus an answer holds no empty line. The program ends when its input ends.
-- `test` judges the claims of a row on the answer to that row. A row claims `line`, `has`, `lacks`, `matches`, `matches_not`, `order` or `output`.
+- `test` judges the claims of a row on the answer to that row. A row claims `line`, `has`, `lacks`, `matches`, `matches_not`, `order`, `output` or `refused`.
 - For a row, `output` claims that the lines of the answer are the same as the text of the file.
 - The claims of the case are for the whole run. A table needs them, as each case does.
-- `test --break` starts the command 1 time with the false input of each row. Each row must then fail.
+- `test --break` starts the command in 1 world or more, each with the false input of some rows: `.toolchain/docs/test.py.md`, *The masks of a table*.
+- In each world, each such row must fail, and each other row must give its true lines. The gate checks each 2 rows apart, with `--masks all`.
 - `test` then runs the table in the reverse order. A row must answer the same in each order. A row that needs the state that a different row left fails: `differs in the reverse order`.
 - If the program ends before it answers each row, the first row with no answer fails, and each row after it. `test` names that first row.
 - The time of `[test] timeout` is for one row: it starts again when the program answers a row. If a row does not answer in time, each row of the table fails.
@@ -159,8 +204,20 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 | `order` | The output has each text of the list as a line, in this order. The spaces at the start and at the end of a line do not count. |
 | `output` | The output is the same as the text of this file of the project. |
 | `files` | After the command ends, each file contains its text. The key is the path, and the value is the text. |
+| `refused` | The output contains each text of the list, and each names a refusal that the case expects: *Refusals*. |
 
 The output is the text that the command writes to its output and to its errors.
+
+### Refusals
+
+A program that refuses its input before the code runs fails no claim by itself, for example with `usage: files <folder> <mode> [arguments]`.
+A false variant that the program refuses that way does not run the code of the rule. A case that claims no line of it would pass with the code gone.
+So `[test] refusal` of `.toolchain/project.toml` is a pattern of the lines that name a refusal: `usage:`, `setup: a call failed`, `FAIL:`, `no mode`, `no start` and `a row is too long`.
+A case whose output has such a line fails: `refused, and no claim names it`.
+
+A claim names the refusal when its text or its match holds a part of the line. A claim `refused` names it with a part of the line.
+With `--break`, a false run with a refusal that no claim names fails: `fails only by a refusal, not by its claim`.
+A false input that is meant to cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row.
 
 ## Variables
 
@@ -220,6 +277,9 @@ The keys of `false` replace the keys of the case.
 Each path of `false.files` and of `false.folders` replaces only that path.
 The claims of the case must then be false. A case that passes makes the break run fail.
 Thus the break run shows that each case can fail.
+
+A false variant that does not end in the time of `[test] timeout` fails the break run too.
+It must fail by its claims, not by its bound.
 
 `test` refuses a case that has no false variant, also without `--break`.
 
@@ -353,7 +413,8 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | Command | Result |
 | --- | --- |
 | `python project.py test` | Runs each case. |
-| `python project.py test --break` | Runs the false variant of each case. Each case must fail. |
+| `python project.py test --break` | Runs the false variant of each case. Each case must fail. `--masks all` checks each 2 rows of a table apart, as the gate does. |
+| `python project.py test --set seeds=<count>` | Checks each rule on this count of seeds more: *Rules*. |
 | `python project.py test --branches` | Runs each case one time on a build with probes. Each branch must run. |
 | `python project.py test --leaks` | Runs each case one time on a build with counts. Each case must give back what the code takes. |
 | `python project.py test -k <text>` | Runs only the cases whose name contains `<text>`. |
@@ -381,6 +442,8 @@ A case that fails in some copies writes the number of these copies, for example 
 | `slow` | Optional. The seconds above which a case is slow, and `test` writes its line. The default is 10: `.toolchain/docs/test.py.md`, *The times*. |
 | `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
 | `writers` | The functions that write the messages of the code, for example `fprintf`. |
+| `masks` | Optional. The count of bits that split the rows of a table into the worlds of `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: `.toolchain/docs/test.py.md`, *The masks of a table*. |
+| `refusal` | Optional. The pattern of a line of output that names a refusal. A case with such a line fails, unless a claim names the refusal: *Refusals*. The default is none. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
 
