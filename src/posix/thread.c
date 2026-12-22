@@ -10,6 +10,10 @@
 
 #include "os_types.h"
 
+#if defined(MOSL_CUT_WRAP) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_WRAP cuts a check of the layer: only a test build sets it"
+#endif
+
 #ifdef MOSL_CUT_WRAP
 constexpr size_t STACK_MOST = SIZE_MAX;
 #else

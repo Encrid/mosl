@@ -28,6 +28,14 @@ claims = { status = 0, matches = ["(?m)^wrap: holds for \\d+ seeds$"] }
 false = { run = ["{out}/rules_cut{exe}", "{seeds}"] }
 
 [[case]]
+name = "a build of the layer that sets MOSL_CUT_WRAP with no MOSL_TEST_BUILD stops at the guard of the cut"
+run = ["{zig}", "cc", "-target", "x86_64-linux-gnu", "-std=c23", "-c", "-o", "{case}/thread.o", "-D_GNU_SOURCE", "-DMOSL_CUT_WRAP", "-I{root}/include", "-I{root}/src/posix", "{root}/src/posix/thread.c"]
+env = { ZIG_GLOBAL_CACHE_DIR = "{case}/zig-cache", ZIG_LOCAL_CACHE_DIR = "{case}/zig-cache" }
+process = "command"
+claims = { status_not = 0, has = ["MOSL_CUT_WRAP cuts a check of the layer: only a test build sets it"] }
+false = { run = ["{zig}", "cc", "-target", "x86_64-linux-gnu", "-std=c23", "-c", "-o", "{case}/thread.o", "-D_GNU_SOURCE", "-DMOSL_CUT_WRAP", "-DMOSL_TEST_BUILD", "-I{root}/include", "-I{root}/src/posix", "{root}/src/posix/thread.c"] }
+
+[[case]]
 name = "rules: digests"
 run = ["{out}/rules{exe}", "{root}/tests/rules/digest.txt"]
 claims = { status = 0 }
