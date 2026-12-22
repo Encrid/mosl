@@ -8,6 +8,7 @@ This document gives the rules that `tests/rules` checks, and the tables of `test
 A seed is a number. The program makes the inputs of a seed with SplitMix64, from the seed alone.
 The start of the stream is the first output of SplitMix64 for the seed. Thus 2 adjacent seeds give streams that are apart: the rule `streams`.
 Thus a seed gives the same inputs on each run and on each system.
+
 The table `rules` gets its seeds in a file from `test`. The table `rules: digests` reads the seeds 1 to 16 of `tests/rules/digest.txt`.
 
 Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
