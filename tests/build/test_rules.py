@@ -185,7 +185,7 @@ def main():
     for number, line in enumerate(sys.stdin, 1):
         kind = line.strip()
         print('row %d:' % number, flush=True)
-        print('\n'.join('%s: %s' % (kind, text) for text in kinds[kind]()))
+        print('\n'.join(kinds[kind]()))
         print('refusal of 1 refused: %s' % ('yes' if refused('test.refusal_of({"test": {"refusal": 1}})') else 'no'))
         print('row %d done' % number, flush=True)
 

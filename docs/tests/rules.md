@@ -37,4 +37,4 @@ A lookup in the folder of `t` alone must make 1 counted call or more. A count th
 ## The limits
 
 - The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
-- The rule `order` finds a mutex that does not keep a turn only if 2 threads run at the same time. The cut of `order` is on the lock of a file, which fails each time.
+- The rule `order` finds a mutex that does not keep a turn only if 2 threads run at the same time. The cut of `order` is on the lock of a file. It breaks a seed that takes a held lock again, and almost each seed does.

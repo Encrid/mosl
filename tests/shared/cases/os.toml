@@ -5,7 +5,7 @@ name = "the os layer runs every call and its error paths"
 process = "state"
 run = ["{out}/os{exe}", "{case}"]
 claims = { matches = ["os ok"] }
-false = { run = ["{out}/os{exe}", "{case}/none"] }
+false = { run = ["{out}/os{exe}", "{case}/none"], refused = ["FAIL: lock"] }
 
 [[case]]
 name = "a shared library that links os.a exports its own entry and no function of the layer"
