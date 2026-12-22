@@ -10,6 +10,12 @@
 
 #include "os_types.h"
 
+#ifdef MOSL_CUT_WRAP
+constexpr size_t WRAP_CHECK = 0;
+#else
+constexpr size_t WRAP_CHECK = 1;
+#endif
+
 static void *run_thread(void *p)
 {
     os_thread_t *t = p;
@@ -22,7 +28,7 @@ os_thread_t *os_thread_start(os_thread_fn_t fn, void *arg, size_t stack)
 {
     size_t page = (size_t)sysconf(_SC_PAGESIZE);
     size_t least = stack < PTHREAD_STACK_MIN ? PTHREAD_STACK_MIN : stack;
-    os_thread_t *t = least > SIZE_MAX - (page - 1) ? nullptr
+    os_thread_t *t = least > SIZE_MAX - (page - 1) * WRAP_CHECK ? nullptr
         : malloc(sizeof(*t));
     pthread_attr_t attr;
     int failed;
