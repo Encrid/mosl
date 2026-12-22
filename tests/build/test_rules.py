@@ -74,6 +74,13 @@ def attributed(config, refusing):
     return ['%s: %s' % (row['name'], how) for row, (_, how) in zip(rows, found)]
 
 
+def worlded(config, said, flipped):
+    rows = [{'name': 'row %d' % at, 'claims': CLAIMS} for at in range(2)]
+    found = test.answered(config, 'group', frozenset(flipped), ([(0, said)], [{'status': 0}], {test.WROTE: []}),
+                          rows, [0, 1])
+    return ['%s: %s' % (row['name'], how) for row, (_, how) in zip(rows, found)]
+
+
 def answer(config, kind):
     kinds = {
         'unnamed': lambda: judged(config, False, SAID, CLAIMS, []),
@@ -83,6 +90,10 @@ def answer(config, kind):
         'table-named': lambda: tabled(config, NAMED),
         'attributed': lambda: attributed(config, True),
         'clean': lambda: attributed(config, False),
+        'true-refused': lambda: worlded(config, SAID + '\nthe rows: none\n\n', [1]),
+        'true-clean': lambda: worlded(config, 'the rows: done\n\nthe rows: none\n\n', [1]),
+        'stopped': lambda: worlded(config, 'the rows: none\n\n%s\n' % REFUSAL, [0, 1]),
+        'unstopped': lambda: worlded(config, 'the rows: none\n\nthe rows: none\n\n%s\n' % REFUSAL, [0, 1]),
         'broken': lambda: judged(config, True, LOST, CLAIMS, []),
         'meant': lambda: judged(config, True, LOST, CLAIMS, [REFUSAL]),
         'lost': lambda: masks(config, False),
