@@ -12,6 +12,7 @@ import shared
 import test
 
 REFUSAL = 'usage: rules <seeds>, and each row is <folder> <rule> [cut]'
+AGAIN = 'usage: rules <seeds>, and again'
 SAID = 'the rows: done\n%s' % REFUSAL
 LOST = 'the rows: none\n%s' % REFUSAL
 CLAIMS = {'status': 0, 'line': ['the rows: done']}
@@ -31,11 +32,18 @@ def raced(config, values, outputs, group, where, case, broken, count, counted, f
     STATE['runs'].append(broken)
     found = []
     for at in order:
-        lost = at == 0 and (mode == 'self' or mode == 'lost' and 3 in broken)
+        lost = at == 0 and (mode == 'self' or mode in ('lost', 'refuses') and 3 in broken)
         found.append((True, 'fails, as it must') if at in broken else
-                     (False, 'differs') if lost else (True, 'as written'))
-    tail = mode == 'tail-own' and 3 in broken or mode == 'tail-self' or mode == 'tail-none' and {1, 3} <= broken
-    return found, [(0, where)], [REFUSAL] if tail else []
+                     (False, 'refused, and no claim names it: ' + REFUSAL if mode == 'refuses' else 'differs') if lost
+                     else (True, 'as written'))
+    return found, [(0, where)], tail_of(mode, broken)
+
+
+def tail_of(mode, broken):
+    tail = mode in ('tail-own', 'tail-named', 'tail-two') and 3 in broken or mode == 'tail-self' \
+        or mode == 'tail-none' and {1, 3} <= broken
+    lines = [(REFUSAL, frozenset({3}) if mode == 'tail-named' else frozenset())] if tail else []
+    return lines + ([(AGAIN, frozenset())] if mode == 'tail-two' and 5 in broken else [])
 
 
 def refused(code):
@@ -76,7 +84,9 @@ def table(config, said, broken, count, claims=None, code=0, meant=None):
     rows = [{'name': 'row %d' % at, 'claims': claims or CLAIMS} for at in range(count)]
     run = [(code, said)], [{'status': code}], {test.WROTE: [], test.MEANT: meant or {}}
     found, tail = test.answered(config, 'group', broken, run, rows, list(range(count)))
-    return ['%s: %s' % (row['name'], how) for row, (_, how) in zip(rows, found)] + ['tail: %d' % len(tail)]
+    named = sorted(at for _, namers in tail if isinstance(namers, frozenset) for at in namers)
+    return ['%s: %s' % (row['name'], how) for row, (_, how) in zip(rows, found)] + ['tail: %d' % len(tail), (
+        'tail named by rows: %s' % (', '.join(str(at) for at in named) or 'none'))]
 
 
 def answers(said, code):
@@ -128,6 +138,11 @@ def seeds_added():
             % ('yes' if none else 'no', 'yes' if grown else 'no', 'yes' if 'seeds' not in plain else 'no')]
 
 
+def refusals_checked(texts):
+    code = 'test.refusals_checked({"name": "c", "rows": [{"refused": %s}]}, "p")'
+    return ['a refused text of %s refused: %s' % (texts, 'yes' if refused(code % texts) else 'no')]
+
+
 def asserted(config, lines):
     return ['refusals %d' % len(test.unclaimed(config, '\n'.join(lines), []))]
 
@@ -150,6 +165,8 @@ def kinds_of(config):
                                      meant={1: [REFUSAL]}),
         'meant-own': lambda: table(config, block(1, 'the rows: done') + block(2, LOST), two, 2, meant={1: [REFUSAL]}),
         'stopped': lambda: table(config, block(1, 'the rows: none') + REFUSAL + '\n', True, 2),
+        'stopped-named': lambda: table(config, block(1, 'the rows: none') + REFUSAL + '\n', True, 2,
+                                       meant={1: [REFUSAL]}),
         'timed-out': lambda: table(short, block(1, 'the rows: none') + REFUSAL + '\n', True, 2, code=None),
         'crash-silent': lambda: table(config, 'row 1:\n', one, 1, code=CRASH),
         'crash-last': lambda: table(config, block(1, 'the rows: none'), one, 1, code=CRASH),
@@ -163,6 +180,11 @@ def kinds_of(config):
         'lost': lambda: masks(config, 'lost'),
         'apart': lambda: masks(config, 'apart'),
         'self': lambda: masks(config, 'self'),
+        'refuses': lambda: masks(config, 'refuses'),
+        'tail-named': lambda: masks(config, 'tail-named'),
+        'tail-two': lambda: masks(config, 'tail-two'),
+        'refused-empty': lambda: refusals_checked('[""]') + refusals_checked('[" "]'),
+        'refused-text': lambda: refusals_checked('["x"]'),
         'tail-own': lambda: masks(config, 'tail-own'),
         'tail-self': lambda: masks(config, 'tail-self'),
         'tail-none': lambda: masks(config, 'tail-none'),
