@@ -79,9 +79,7 @@ The command `build` and the command `pack` build only the shippable artifacts. S
 
 The caches of zig are the variables `ZIG_GLOBAL_CACHE_DIR` and `ZIG_LOCAL_CACHE_DIR` of the environment.
 The commands of the steps and of the cases get them too.
-When the cache is in the folder of the project, each variable is a path from that folder, since each step runs there.
-Thus an archive that zig makes names its members with no folder of the machine. Else each variable is a whole path.
-A step with `cwd` gets whole paths: *Steps*.
+Each variable is a whole path, so a zig that runs in another folder, as a step with `cwd` does, writes no cache there.
 
 `tools` stops if a program is not there: `the tool <name> is not at <path>`.
 
@@ -219,7 +217,7 @@ Its value is the output path of the artifact. An artifact's `defines` splices `{
 
 With the runner `mpbt`, `compiled` runs the step `each` of the kind once for each source, in the order of `{sources}`.
 `{object}` is `{work}/<number>.o`, and `{deps}` is the same path with `.d` in place of `.o`. `<number>` is the place of the source, from 0.
-Each of these paths is from the root when `{out}` is in the root, as the caches of zig are. Thus an archive names its members with no folder of the machine.
+Each of these paths is from the root when `{out}` is in the root. Thus an archive names its members with no folder of the machine.
 `{objects}` then gives the objects in the same order.
 
 ## Steps
@@ -229,7 +227,7 @@ A step with a key that `KEYS['step']` does not have stops the tool.
 `copy` and `rename` take their paths from the root.
 
 With `cwd`, `run` runs in that folder, with the whole paths of `.toolchain/docs/project.toml.md`, *[kinds.\<kind\>]*.
-It also gives the command the caches of zig as whole paths, because a path from the root names a different folder in `cwd`.
+`graphed` gives `zig build` the caches of zig, which are whole paths, so each step gets them.
 `do` stops if the folder is not there: `<folder> is not there, and a step of <name> runs in it`.
 
 A `section` step adds a custom section of WebAssembly to the end of the output.
