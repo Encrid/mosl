@@ -197,7 +197,7 @@ static uint64_t told_reach(const rules_rule_t *rule, const uint64_t *reached,
     return (none);
 }
 
-static void tell(const rules_rule_t *rule, const uint64_t *counts,
+static void tell_counts(const rules_rule_t *rule, const uint64_t *counts,
     uint64_t total, uint64_t none)
 {
     if (none && !counts[1])
@@ -235,7 +235,7 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
     fclose(file);
     if (!counts[0])
         return (printf("%s", USAGE), 2);
-    tell(rule, counts, total, told_reach(rule, reached, counts[0]));
+    tell_counts(rule, counts, total, told_reach(rule, reached, counts[0]));
     return (0);
 }
 
