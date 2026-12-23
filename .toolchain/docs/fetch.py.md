@@ -35,7 +35,7 @@ Then it takes the dependencies with `take.py`.
 1. It reads the options and the configuration. With `--toolchain`, it fetches for each target of the toolchain: `.toolchain/docs/project.toml.md`, *[project]*.
 2. It stops if no target of the project runs on this machine: `fetch runs on a machine of a target`.
 3. If the pinned zig is not there, it downloads zig. Then it writes the path of zig.
-4. It makes the variables, with the target of this machine.
+4. It makes the variables, with the target of `--target`, or of this machine. It stops for a target that the project does not have: `no target <target>; the targets: <targets>`.
 5. It fetches each source.
 6. It takes the dependencies with `take.py`.
 
@@ -135,13 +135,13 @@ The stamp of a source is the digest of its archive, then the digest of each patc
 3. If it does not fetch, it stops: `<name> is not fetched as project.toml states: run fetch`.
 4. It fetches the archive into the `into` folder.
 5. It applies each patch to the `top` folder.
-6. It writes the stamp into `fetched.txt`.
+6. It writes the stamp into `fetched.txt`. If the source has patches and its `top` holds a variable, the stamp also holds the `top`.
 
 If the address has no `://`, it is a file of the project, and `sources` makes a `file:` address from it.
 
 `top` can hold variables, for example `{target}`. Then one archive, with one digest, holds the files of each target in a folder of its own.
 The command `fetch` fetches it one time. Each build sets `{<name>}` to the folder of its own target.
-`fetch` applies the patches only to the `top` folder of the target of this machine.
+`fetch` applies the patches only to the `top` folder of the target of `--target`, or of this machine.
 
 ## Limits
 

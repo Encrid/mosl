@@ -1034,7 +1034,7 @@ def main():
         made = []
     else:
         start = time.monotonic()
-        config, values = build.ready(args, True)
+        config, values = build.ready(args, not args.built)
         made = build.made(config if args.built else needed_only(config, values, cases_of(config, values, args), True), values)
         print('the build took %.1f s' % (time.monotonic() - start))
     unlinked = [name for name, paths in made if not paths]
