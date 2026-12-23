@@ -13,6 +13,7 @@ rows = [
     { name = "rule: the clock never goes back on any thread, and no generated wait ends before its nanoseconds", in = "{case} clock", claims = { matches = ["(?m)^clock: holds for \\d+ seeds"] }, false = "{case} clock cut" },
     { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set", in = "{case} order", claims = { matches = ["(?m)^order: holds for \\d+ seeds"] }, false = "{case} order cut" },
     { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder", in = "{case} scale", claims = { matches = ["(?m)^scale: holds for \\d+ seeds"] }, false = "{case} scale cut" },
+    { name = "rule: after any generated set or removal of a variable, os_env_get gives a new copy of the value of the model, or nullptr for a variable that is not set", in = "{case} environment", claims = { matches = ["(?m)^environment: holds for \d+ seeds"] }, false = "{case} environment cut" },
     { name = "rule: 2 adjacent seeds share none of their first 4 draws", in = "{case} streams", claims = { matches = ["(?m)^streams: holds for \\d+ seeds"] }, false = "{case} streams cut" },
 ]
 
