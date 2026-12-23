@@ -219,7 +219,8 @@ def system_names(zig):
 def names_kept(lib):
     kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
     if kept.is_file():
-        return kept.read_bytes()
+        with contextlib.suppress(OSError):
+            return kept.read_bytes()
     words = set()
     for top in (lib / 'include', lib / 'libc' / 'include'):
         for path in top.rglob('*') if top.is_dir() else []:
