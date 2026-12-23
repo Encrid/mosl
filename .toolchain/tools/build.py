@@ -611,7 +611,7 @@ def prepared(args, here=False):
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
-    cache = (shared.HERE / config['build']['cache']).resolve()
+    cache = Path(os.path.abspath(shared.HERE / config['build']['cache']))
     os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
     zig = fetch.zig_found(config['zig']) or die('zig %s is neither fetched nor on the path' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)
