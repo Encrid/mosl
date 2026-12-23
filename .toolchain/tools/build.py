@@ -20,6 +20,7 @@ CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 RUNNERS = ('mpbt', 'zig')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
+SYSTEM_READ = ('NDEBUG',)
 
 
 def tools(config, values):
@@ -90,9 +91,11 @@ def planned(config, values, artifact, tree=None):
         die('no file matches the sources of %s' % name)
     output = Path(values['out']) / artifact.get('folder', '') / expand(kind['output'], mine)
     work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
+    included = expanded(artifact.get('include', []), mine)
     mine.update(sources=[moved(source, tree) for source in sources], output=output.as_posix(), work=work.as_posix(),
+                plain=sources, plain_include=['-I' + folder for folder in included],
                 defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
-                include=['-I' + moved(folder, tree) for folder in expanded(artifact.get('include', []), mine)],
+                include=['-I' + moved(folder, tree) for folder in included],
                 link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
@@ -177,8 +180,50 @@ def arg(kind, value, prefix=''):
     return {'kind': kind, 'prefix': prefix, 'value': str(value)}
 
 
-def marked(item, source, number):
-    for mark, kind, value in (('source', 'file', source), ('object', 'output', '%d.o' % number), ('deps', 'deps', '%d.d' % number)):
+def changed_in(root, tree, memo):
+    known = ('changed', tree)
+    if known not in memo:
+        memo[known] = {path for path in tree.rglob('*') if path.is_file()
+                       and not ((root / path.relative_to(tree)).is_file()
+                                and (root / path.relative_to(tree)).read_bytes() == path.read_bytes())}
+    return memo[known]
+
+
+def reach(root, source, flags, memo):
+    import rewrite
+    dirs, _, forced = rewrite.split(root, flags)
+    if not all(path.is_file() for path in forced):
+        return None
+    found = [rewrite.reached(one, dirs, memo) for one in [rewrite.full(root / source)] + forced]
+    return None if None in found else tuple(sorted({path for one in found for path in one}))
+
+
+def system_read(flag):
+    name = flag[2:].split('=', 1)[0]
+    return name.startswith('_') or name in SYSTEM_READ
+
+
+def shaped(mine, number, memo):
+    import rewrite
+    root, source, plain = rewrite.full(mine['root']), mine['sources'][number], mine['plain'][number]
+    include = mine['include']
+    reached = reach(root, source, include + mine['flags'], memo)
+    if (source, include) != (plain, mine['plain_include']) and not mine['inputs'] and reached is not None:
+        changed = changed_in(root, rewrite.full(root / mine['tree']), memo)
+        if not changed.intersection(reached):
+            source, include = plain, mine['plain_include']
+            reached = reach(root, source, include + mine['flags'], memo)
+    defines = [one for one in mine['defines'] if reached is None or system_read(one) or rewrite.used(one, reached, memo)]
+    return source, include, defines
+
+
+def object_names(sources):
+    names = [Path(source).name for source in sources]
+    return [name if names.count(name) == 1 else '%d_%s' % (number, name) for number, name in enumerate(names)]
+
+
+def marked(item, source, name):
+    for mark, kind, value in (('source', 'file', source), ('object', 'output', name + '.o'), ('deps', 'deps', name + '.d')):
         if item.endswith(MARKS[mark]):
             return arg(kind, value, item[:-len(MARKS[mark])])
     if INPUT in item:
@@ -202,7 +247,7 @@ def graphed(config, values, chosen, tree=None):
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
-    steps, done = [], []
+    steps, done, memo = [], [], {}
     for index, (artifact, kind, mine, spec) in enumerate(plans):
         name = mine['name']
         links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
@@ -214,10 +259,12 @@ def graphed(config, values, chosen, tree=None):
             print('compiled, not linked: %s: %s is not there' % (name, missing[0]))
         objects, inputs = [], makers_of(artifact, mine, makers, index)
         marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
-        for number, source in enumerate(mine['sources'] if 'each' in kind else []):
-            argv = expanded(kind['each']['run'], marks)
+        names = object_names(mine['plain'])
+        for number in range(len(mine['sources']) if 'each' in kind else 0):
+            source, include, defines = shaped(mine, number, memo)
+            argv = expanded(kind['each']['run'], dict(marks, include=include, defines=defines))
             steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
-                          'args': [marked(item, source, number) for item in argv[1:]]})
+                          'args': [marked(item, source, names[number]) for item in argv[1:]]})
             objects.append(arg('made', 'c%d_%d' % (index, number)))
         args = [arg('text', Path(__file__).resolve().as_posix()), arg('text', '--one'), arg('file', spec.resolve().as_posix())]
         args += objects
