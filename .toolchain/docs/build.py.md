@@ -32,7 +32,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `own_modules()` | Gives `reached_modules` of `build.py`. |
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
-| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the program before it fills the items, so an unset variable in the program drops no argument. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
+| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the first filled item of the program, so an unset variable in the program drops no argument. The other items of a list variable in the program stay. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
 | `artifact_step(plan, index, makers, values, memo)` | Gives the steps of the graph for one artifact, and the files that it links and that are not there: *The runner zig*. |
 | `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with the runner `zig`: *The runner zig*. It gives the name and the files of each artifact. |
 | `one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
@@ -148,6 +148,7 @@ The content of an input only tells if a step of the same key is still good. So 2
 
 - A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
   `reach` finds these files with `reached` of `scan.py`, and `used` of `scan.py` reads the names.
+  `reach` gets the `-D` flags of `defines` too, so a `-D` of the macro of an `#include` keeps the whole command.
   `.toolchain/docs/scan.py.md`, *The scan*, tells both.
   Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
 - `system_read` of `scan.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
