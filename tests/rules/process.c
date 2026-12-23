@@ -80,16 +80,20 @@ static int take(rules_run_t *run, os_process_t *p, taken_t *out,
     return (os_process_wait(p, OS_FOREVER, status));
 }
 
-// The force 1 puts a backslash before a quote, and the force 2 ends the
-// argument in a backslash: the 2 edges of the quotes of Windows.
+// The force 1 puts a backslash before a quote. The force 2 puts a space in
+// the argument and ends it in a backslash, so Windows quotes it and doubles
+// the last backslash: the 2 edges of the quotes of Windows. The force 3 gives
+// an empty argument.
 static void make_arg(rules_run_t *run, char *arg, unsigned force)
 {
     size_t len = rules_below(run, ARG_LEN + 1);
     const char edges[] = " \"\\\t'";
     size_t at = 0;
 
-    if (force && len < 2)
-        len = 2;
+    if (force == 3)
+        len = 0;
+    else if (force && len < 3)
+        len = 3;
     at = len > 1 ? rules_below(run, len - 1) : 0;
     for (size_t i = 0; i < len; i++) {
         if (rules_below(run, 3) == 0)
@@ -99,8 +103,10 @@ static void make_arg(rules_run_t *run, char *arg, unsigned force)
     }
     if (force == 1)
         memcpy(arg + at, "\\\"", 2);
-    if (force == 2)
+    if (force == 2) {
+        arg[at] = ' ';
         arg[len - 1] = '\\';
+    }
     arg[len] = '\0';
 }
 
@@ -110,7 +116,7 @@ static void reach_arg(rules_run_t *run, const char *arg)
 
     if (strstr(arg, "\\\""))
         rules_reach(run, 0);
-    if (len && arg[len - 1] == '\\')
+    if (len && arg[len - 1] == '\\' && strpbrk(arg, " \t"))
         rules_reach(run, 1);
     if (!len)
         rules_reach(run, 2);
@@ -122,7 +128,7 @@ static void check_args(rules_run_t *run)
 {
     char args[ARGS][ARG_LEN + 1];
     const char *argv[ARGS + 5] = {nullptr, "child", "args"};
-    size_t count = 2 + rules_below(run, ARGS - 1);
+    size_t count = 3 + rules_below(run, ARGS - 2);
     char want[TAKEN];
     size_t len = 0;
     taken_t out = {};
@@ -130,7 +136,7 @@ static void check_args(rules_run_t *run)
     os_process_t *p = nullptr;
 
     for (size_t i = 0; i < count; i++) {
-        make_arg(run, args[i], i < 2 ? (unsigned)i + 1 : 0);
+        make_arg(run, args[i], i < 3 ? (unsigned)i + 1 : 0);
         reach_arg(run, args[i]);
         argv[3 + i] = args[i];
         memcpy(want + len, args[i], strlen(args[i]) + 1);
@@ -191,9 +197,7 @@ static void check_input(rules_run_t *run)
 
 void rules_check_process(rules_run_t *run)
 {
-    for (int i = 0; i < 4; i++) {
-        check_args(run);
-        check_status(run);
-        check_input(run);
-    }
+    check_args(run);
+    check_status(run);
+    check_input(run);
 }

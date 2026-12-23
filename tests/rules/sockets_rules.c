@@ -101,8 +101,14 @@ static void carry(rules_run_t *run, os_socket_t *client, os_socket_t *server,
     if (bytes && room) {
         rules_fill(run, bytes, len);
         while (sent < len && got > 0 && taken == sent) {
-            got = os_tcp_write(client, bytes + sent, 1 + rules_below(run,
-                len - sent < CHUNK_MOST ? len - sent : CHUNK_MOST));
+            size_t chunk = 1 + rules_below(run,
+                len - sent < CHUNK_MOST ? len - sent : CHUNK_MOST);
+
+            if (!sent)
+                chunk = 1;
+            if (chunk == 1)
+                rules_reach(run, 0);
+            got = os_tcp_write(client, bytes + sent, chunk);
             sent += got > 0 ? (size_t)got : 0;
             taken = read_all(run, server, room, taken, sent);
         }
@@ -126,7 +132,13 @@ static void talk(rules_run_t *run, os_socket_t *client, os_socket_t *listener)
         0);
     rules_expect(run, "an accept", os_tcp_accept(listener, &server), 0);
     if (server) {
-        carry(run, client, server, 1 + rules_below(run, STREAM_MOST));
+        size_t len = 1 + rules_below(run, STREAM_MOST);
+
+        if (run->seed % 4 == 0)
+            len = STREAM_MOST;
+        if (len == STREAM_MOST)
+            rules_reach(run, 1);
+        carry(run, client, server, len);
         rules_expect(run, "a read of none", os_tcp_read(server, room, 4), 0);
         os_socket_close(client);
         client = nullptr;
