@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   warm:
@@ -51,7 +51,10 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ matrix.target }}
+          key: zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
+            zig-${{ matrix.target }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build

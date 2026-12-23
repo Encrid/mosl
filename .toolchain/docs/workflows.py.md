@@ -45,7 +45,14 @@ A hosted runner of GitHub starts each job with an empty workspace, so it keeps n
 
 The jobs of `ci.yml`, `release.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
-The key is the digest of `.toolchain/toolchain.toml`, which pins the version of zig, and the target. A job that fails saves no cache.
+The key is the target, then the digest of the files of `.toolchain` that the workflow names. A job that fails saves no cache.
+
+The key of `warm.yml` also holds the commit, so each run of `dev` saves an entry.
+A job takes the entry of its key. Else it takes the newest entry of its target and digest, then the newest entry of its target.
+zig keys each object by the digest of its inputs, so an older entry gives the same result as a new one.
+
+A push to `dev` does not stop a run of `warm.yml`, so each run of `dev` ends and saves its entry.
+A new run of a pull request stops the older run of that pull request.
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
 
