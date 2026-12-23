@@ -141,18 +141,27 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - no `-I` folder, unless a file of the job names `__has_include` or `include_next`, `PROBES`;
 - each `-I`, `-isystem` and `-iquote` folder in its order, `FOLDERS`, when an `#include` finds 2 files or more;
 - the path and the SHA-256 of each file that the job includes;
+- each name that the scan looks for, with the paths of the files that it finds, also when it finds none;
 - the SHA-256 of `rewrite.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
-`reached` finds the included files by a scan of each `#include`, in the folder of the file, then in each `-I`, `-isystem` and `-iquote` folder.
+`reached` finds the included files by a scan of each `#include` and `#include_next`.
+It looks in the folder of the file, then in each `-I`, `-isystem` and `-iquote` folder.
+It also looks for each name of `__has_include` and `__has_include_next`, but it does not read the files that it finds.
 It takes each file of that name in each folder. Thus the key holds the file that the compile reads, also when clang searches the folders in another order.
 When 1 name finds 2 files, the order of the folders selects the file, so the key also holds the folders in their order.
 
-The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile, but never fewer.
+The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile.
+Before the scan, it joins each line that ends with a backslash to the next line. It also reads `%:` as `#`.
+The scan does not read a comment inside the line of an `#include`. Such a line hides its file from the key, so do not write one.
+
 An `#include` that is not found is a header of zig or of the system. The path of zig and the target stay in the key.
+
+The key holds the found paths of each name of the scan. So a new file that a name finds changes the key.
+Thus a file that appears in a folder of `-I`, for an `#include` or for `__has_include`, makes the tree again.
 A `-I` folder changes a tree only by the files that it gives, and the key holds the path and the digest of each one.
 Thus the library, the archive and a test program that compile 1 source share 1 tree.
 
-An `#include` of a macro gives no file name. Then the key is the whole command with no output and the SHA-256 of the source, after `UNSCANNED`.
+An `#include` or a `__has_include` of a macro gives no file name. Then the key is the whole command with no output and the SHA-256 of the source, after `UNSCANNED`.
 Such a key holds no digest of the included files, so `kept_tree` makes its tree again in each run.
 
 A `##` can make a name from 2 parts, so `pastes` reads each one.
@@ -160,8 +169,11 @@ With a fixed part on its left, the made name starts with that part. With a fixed
 If both parts are parameters of the macro, any name can come out, and the file keeps each `-D` and `-U`.
 
 `kept_tree` keeps the tree of each key, after `parsed`, in `<build>/trees/<key>.json`. A later run with the same key reads it, and dumps nothing.
-A file that changes changes the key, so a stale tree is never read. `clean` removes the folder with the rest of `<build>`.
-It writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
+A file of the scan that changes, or a new file that a name of the scan finds, changes the key.
+Thus `kept_tree` reads a kept tree only when the source, each file of the scan and each counted flag are the same.
+`clean` removes the folder with the rest of `<build>`.
+
+`kept_tree` writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
 
 ## The dump phase
 
@@ -202,7 +214,7 @@ Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long ph
 | `pastes(text)` | Gives the fixed starts and ends of the names that each `##` of a file can make, or `None` if a `##` joins 2 parameters. |
 | `facts(path, memo)` | Gives the bytes, the SHA-256, the names and the `pastes` of a file, read 1 time for each run. |
 | `reached(source, dirs, memo)` | Gives each file that a source includes, from `scanned`, 1 time for each source and folders. |
-| `scanned(source, dirs, memo)` | Gives each file that a source includes, by a scan of each `#include`, or `None` for an `#include` of a macro. |
+| `scanned(source, dirs, memo)` | Gives each file that a source includes, by a scan of each `#include` and `#include_next`. It gives `None` for an `#include` or a `__has_include` of a macro. It keeps each name that it looks for, with the files that the name finds, in `memo`. |
 | `located_in(name, places, memo)` | Gives each file `name` in the places, and keeps the answer for the run. |
 | `used(flag, files, memo)` | Gives `named_in` 1 time for each flag and files. |
 | `named_in(flag, files, memo)` | Tells if a file of the job names the macro of a `-D` or `-U`, or can make it with `##`. |
