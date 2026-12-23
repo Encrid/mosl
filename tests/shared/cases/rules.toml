@@ -14,6 +14,10 @@ rows = [
     { name = "rule: generated locks give 0 or 1 by the locks that the process holds, live threads have apart ids, a mutex keeps each turn, and an event keeps a set", in = "{case} order", claims = { matches = ["(?m)^order: holds for \\d+ seeds"] }, false = "{case} order cut" },
     { name = "rule: the calls of a lookup of a name do not grow with a generated count of the entries of the folder", in = "{case} scale", claims = { matches = ["(?m)^scale: holds for \\d+ seeds"] }, false = "{case} scale cut" },
     { name = "rule: after any generated set or removal of a variable, os_env_get gives a new copy of the value of the model, or nullptr for a variable that is not set", in = "{case} environment", claims = { matches = ["(?m)^environment: holds for \d+ seeds"] }, false = "{case} environment cut" },
+    { name = "rule: any generated reservation and commits make the committed bytes zero and writable, and a later commit keeps the bytes before it", in = "{case} memory", claims = { matches = ["(?m)^memory: holds for \d+ seeds"] }, false = "{case} memory cut" },
+    { name = "rule: any generated datagram of 1 to OS_DATAGRAM_MOST bytes goes over loopback whole, and names the socket that sent it", in = "{case} datagrams", claims = { matches = ["(?m)^datagrams: holds for \d+ seeds"] }, false = "{case} datagrams cut" },
+    { name = "rule: any generated stream of bytes in generated chunks goes over a loopback connection whole, and its end reads as -1", in = "{case} connections", claims = { matches = ["(?m)^connections: holds for \d+ seeds"] }, false = "{case} connections cut" },
+    { name = "rule: any generated arguments, exit status and input bytes come back from a child process as they went", in = "{case} process", claims = { matches = ["(?m)^process: holds for \d+ seeds"] }, false = "{case} process cut" },
     { name = "rule: 2 adjacent seeds share none of their first 4 draws", in = "{case} streams", claims = { matches = ["(?m)^streams: holds for \\d+ seeds"] }, false = "{case} streams cut" },
 ]
 
