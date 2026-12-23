@@ -1,4 +1,4 @@
-code = ["tests/build/shape_rule.py", ".toolchain/tools/build.py", ".toolchain/tools/rewrite.py"]
+code = ["tests/build/shape_rule.py", ".toolchain/tools/build.py", ".toolchain/tools/scan.py"]
 
 # The shape rule: the command that shaped gives each source of a drawn project and tree preprocesses to the text of
 # the whole command. Each cut of shaped is a row of its own, and each row claims its reach.

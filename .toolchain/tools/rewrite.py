@@ -16,6 +16,7 @@ from pathlib import Path
 
 import build
 import locks
+import scan
 from shared import HERE, die, expanded
 
 TOPS = ('src/', 'include/')
@@ -29,16 +30,10 @@ WHEN = 30
 CODE_ONLY = ('-fvisibility=', '-falign-functions', '-falign-loops')
 MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
           '-fPIE': ('__PIE__', '__pie__', '__PIC__', '__pic__'), '-fpie': ('__PIE__', '__pie__', '__PIC__', '__pic__')}
-OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
-PROBES = ('__has_include', '__has_include_next', 'include_next')
+OWN = hashlib.sha256(Path(__file__).read_bytes() + scan.OWN).digest()
+PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
 SLOTS = [1]
-INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
-SPLICE = re.compile(rb'\\\r?\n')
-PROBED = re.compile(rb'\b__has_include(?:_next)?[ \t]*\([ \t]*(?:([<"])([^>"\n]+)[>"])?')
-WORD = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*')
-PASTE = re.compile(rb'([A-Za-z0-9_]*)[ \t]*##[ \t]*([A-Za-z0-9_]*)')
-DEFINE = re.compile(rb'[ \t]*#[ \t]*define[ \t]+[A-Za-z0-9_]+\(([^)]*)\)')
 OPENS = ('if', 'ifdef', 'ifndef')
 BETWEEN = re.compile(r'[\s,]*')
 DIRECTIVE = re.compile(rb'[ \t]*#[ \t]*(\w+)')
@@ -227,131 +222,34 @@ def sources(config, values, tests=False):
     return jobs
 
 
-def full(path):
-    return Path(os.path.normpath(os.path.abspath(path)))
-
-
-def split(root, flags):
-    dirs, kept, forced, at = [], [], [], 0
-    while at < len(flags):
-        one = flags[at]
-        if one in ('-I', '-D', '-U', '-include', '-isystem', '-iquote') and at + 1 < len(flags):
-            one, at = one + ('' if one in ('-I', '-D', '-U') else ' ') + flags[at + 1], at + 1
-        if one.startswith('-I'):
-            dirs.append(full(root / one[2:]))
-        if one.startswith(('-isystem', '-iquote')):
-            dirs.append(full(root / one.removeprefix('-isystem').removeprefix('-iquote').strip()))
-        if one.startswith('-include '):
-            forced.append(full(root / one[len('-include '):]))
-        if not one.startswith('--embed-dir='):
-            kept.append(one)
-        at += 1
-    return dirs, kept, forced
-
-
-def pastes(text):
-    starts, ends = set(), set()
-    for line in text.replace(b'\\\n', b' ').splitlines():
-        if b'##' not in line:
-            continue
-        head = DEFINE.match(line)
-        names = {one.strip() for one in head.group(1).split(b',')} | {b'__VA_ARGS__'} if head else set()
-        for left, right in PASTE.findall(line):
-            if not left or not right or (left in names and right in names):
-                return None
-            starts |= {left} - names
-            ends |= {right} - names
-    return starts, ends
-
-
-def facts(path, memo):
-    if path not in memo:
-        text = path.read_bytes()
-        memo[path] = text, hashlib.sha256(text).digest(), set(WORD.findall(text)), pastes(text)
-    return memo[path]
-
-
-def reached(source, dirs, memo):
-    known = ('reached', source, tuple(dirs))
-    if known not in memo:
-        memo[known] = scanned(source, dirs, memo)
-    return memo[known]
-
-
-def scanned(source, dirs, memo):
-    seen, todo, looked = set(), [source], set()
-    while todo:
-        one = todo.pop()
-        if one in seen:
-            continue
-        seen.add(one)
-        text = SPLICE.sub(b'', facts(one, memo)[0])
-        for match, read in [(hit, True) for hit in INCLUDE.finditer(text)] + \
-                [(hit, False) for hit in PROBED.finditer(text)]:
-            if not match.group(1):
-                return None
-            name = match.group(2).decode('utf-8', 'replace')
-            places = ([one.parent] if match.group(1) == b'"' else []) + dirs
-            files = located_in(name, places, memo)
-            looked.add((name, tuple(files)))
-            if read:
-                todo += files
-    memo[('looked', source, tuple(dirs))] = looked
-    return seen
-
-
-def located_in(name, places, memo):
-    found = []
-    for place in places:
-        known = ('file', place, name)
-        if known not in memo:
-            memo[known] = full(place / name) if (place / name).is_file() else None
-        if memo[known]:
-            found.append(memo[known])
-    return found
-
-
-def used(flag, files, memo):
-    known = ('used', flag, files)
-    if known not in memo:
-        memo[known] = named_in(flag, files, memo)
-    return memo[known]
-
-
-def named_in(flag, files, memo):
-    name = flag[2:].split('=', 1)[0].encode()
-    for path in files:
-        _, _, words, made = facts(path, memo)
-        if name in words or made is None or any(name.startswith(one) for one in made[0]) \
-                or any(name.endswith(one) for one in made[1]):
-            return True
-    return False
-
-
-def counted(flag, files, memo):
+def counted(flag, files, memo, zig=None):
     if flag.startswith(CODE_ONLY):
         return False
     if flag.startswith('-I'):
-        return any(used('-D' + name, files, memo) for name in PROBES)
+        return any(scan.used('-D' + name, files, memo) for name in PROBES)
     if flag in MACROS:
-        return any(used('-D' + name, files, memo) for name in MACROS[flag])
-    return not flag.startswith(('-D', '-U')) or used(flag, files, memo)
+        return any(scan.used('-D' + name, files, memo) for name in MACROS[flag])
+    return not flag.startswith(('-D', '-U')) or scan.used(flag, files, memo) or scan.system_read(flag, zig)
 
 
 def key_of(root, command, memo):
     at = command.index('-o')
-    dirs, flags, forced = split(root, command[:at])
-    found = [reached(one, dirs, memo) for one in [full(root / command[-1])] + forced]
+    dirs, flags, forced, embeds = scan.split(root, command[:at])
+    starts = [scan.full(root / command[-1])] + forced
+    missing = [one for one in starts if not one.is_file()]
+    if missing:
+        die('the dump of %s needs %s, and it is not there' % (command[-1], missing[0].as_posix()))
+    found = [scan.reached(one, dirs, memo, embeds) for one in starts]
     if None in found:
-        text = facts(full(root / command[-1]), memo)[1]
+        text = scan.facts(starts[0], memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
     files = tuple(sorted({path for one in found for path in one}))
-    named = [one for one in flags if counted(one, files, memo)]
+    named = [one for one in flags if counted(one, files, memo, command[0])]
     whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
     for path in files:
-        whole.update(b'\0' + path.as_posix().encode() + b'\0' + facts(path, memo)[1])
-    for name, paths in sorted({pair for one in [full(root / command[-1])] + forced
-                               for pair in memo.get(('looked', one, tuple(dirs)), ())}):
+        whole.update(b'\0' + path.as_posix().encode() + b'\0' + scan.facts(path, memo)[1])
+    for name, paths in sorted({pair for one in starts
+                               for pair in memo.get(('looked', one, tuple(dirs), tuple(embeds)), ())}):
         whole.update(b'\1' + '\0'.join([name] + [path.as_posix() for path in paths]).encode())
     return whole.hexdigest()
 
