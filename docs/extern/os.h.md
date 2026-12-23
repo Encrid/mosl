@@ -173,8 +173,8 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 
 | Function | Result |
 | --- | --- |
-| `os_reserve` | Reserves `reserve` bytes of address space, and makes the first `commit` bytes readable, writable and zero. The system rounds `commit` up to whole pages. The rest, from the next page on, faults when touched, which a caller can use as a guard after a block. Gives `nullptr` on failure. |
-| `os_commit` | Makes the first `bytes` of a reservation readable and writable. A byte that no earlier commit gave is zero. The system rounds `bytes` up to whole pages. Thus a caller grows its memory, up to the reservation. Gives 0 on success. |
+| `os_reserve` | Reserves `reserve` bytes of address space, and makes the first `commit` bytes readable, writable and zero. The system rounds `commit` up to whole pages. A `commit` of 0 commits no page. The rest, from the next page on, faults when touched, which a caller can use as a guard after a block. Gives `nullptr` on failure. |
+| `os_commit` | Makes the first `bytes` of a reservation readable and writable. A byte that no earlier commit gave is zero. The system rounds `bytes` up to whole pages. 0 `bytes` commit no page and give 0. Thus a caller grows its memory, up to the reservation. Gives 0 on success. |
 | `os_release` | Gives back all of a reservation. Each caller passes a base that `os_reserve` gave. |
 | `os_lib_open` | Opens a shared library, or gives `nullptr`. For a path, the loader opens the library at that path. For a bare name, the loader uses the search of the operating system. *The libraries* tells where the loader looks for what the library needs. |
 | `os_lib_get_symbol` | Gives where a library has what it exports as `name`, or `nullptr`. |
@@ -559,6 +559,7 @@ The sources of a durable write:
 | -1 | The call failed. |
 
 `os_path_move` gives the file or the folder `from` the path `to`, and replaces a file at `to`.
+After the move, `from` names nothing and `to` names the file, on each system. This is also true when `from` and `to` are 2 hard links of one file.
 The two paths must be on one volume, else the move fails.
 
 The move also replaces a file at `to` that another program holds open:
