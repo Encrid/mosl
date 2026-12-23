@@ -15,6 +15,7 @@ constexpr size_t RULES_PATH = 1024;
 constexpr size_t RULES_NAME = 512;
 constexpr unsigned RULES_TOLD = 3;
 constexpr size_t RULES_STACK = 1 << 16;
+constexpr unsigned RULES_REACH = 8;
 
 typedef struct {
     const char *rule;
@@ -23,13 +24,16 @@ typedef struct {
     uint64_t state;
     uint64_t digest;
     unsigned broken;
-    bool cut;
+    unsigned cut;
+    unsigned hits;
 } rules_run_t;
 
 typedef struct {
     const char *name;
     void (*check)(rules_run_t *run);
     bool digest;
+    unsigned cuts;
+    const char *reach[RULES_REACH];
 } rules_rule_t;
 
 typedef struct {
@@ -61,6 +65,8 @@ uint64_t rules_start(uint64_t seed);
 uint64_t rules_next(rules_run_t *run);
 
 uint64_t rules_below(rules_run_t *run, uint64_t bound);
+
+void rules_reach(rules_run_t *run, unsigned kind);
 
 void rules_mix(rules_run_t *run, int64_t value);
 

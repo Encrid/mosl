@@ -82,6 +82,9 @@ static void check_grow(rules_run_t *run, char *base, size_t commit,
         (reserve - commit) / PAGE + 1);
     size_t kept = 0;
 
+    if (run->seed % 4 == 1)
+        more = commit;
+    rules_reach(run, more == commit ? 1 : 2);
     rules_expect(run, "an os_commit inside the reservation",
         os_commit(base, more), 0);
     if (!rules_expect(run, "the open pages of the new commit",
@@ -100,12 +103,15 @@ static void check_grow(rules_run_t *run, char *base, size_t commit,
 void rules_check_memory(rules_run_t *run)
 {
     size_t reserve = PAGE * (1 + rules_below(run, PAGES_MOST));
-    size_t commit = PAGE * (1 + rules_below(run, reserve / PAGE));
+    size_t drawn = PAGE * (1 + rules_below(run, reserve / PAGE));
+    size_t commit = run->seed % 4 == 0 ? reserve : drawn;
     uint64_t salt = rules_next(run);
     char *base = os_reserve(reserve, commit);
 
     rules_mix(run, (int64_t)reserve);
     rules_mix(run, (int64_t)commit);
+    if (commit == reserve)
+        rules_reach(run, 0);
     if (!rules_expect(run, "a reservation", base != nullptr, 1))
         return;
     if (!rules_expect(run, "the open pages of the first commit",

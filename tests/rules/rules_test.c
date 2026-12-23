@@ -16,24 +16,39 @@ constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
 
 static const char USAGE[] = "usage: rules <seeds>, and each row is "
-    "<folder> <rule> [cut]\n";
+    "<folder> <rule> [cut | cut<n>]\n";
 
 static const char *seeds;
 
 static const rules_rule_t RULES[] = {
-    {"names", rules_check_names, true},
-    {"flags", rules_check_flags, true},
-    {"sizes", rules_check_sizes, true},
-    {"clock", rules_check_clock, false},
-    {"order", rules_check_order, true},
-    {"scale", rules_check_scale, false},
-    {"streams", rules_check_streams, false},
-    {"wrap", rules_check_wrap, false},
-    {"environment", rules_check_environment, true},
-    {"datagrams", rules_check_datagrams, false},
-    {"connections", rules_check_connections, false},
-    {"process", rules_check_process, true},
-    {"memory", rules_check_memory, true},
+    {"names", rules_check_names, true, 1,
+        {"a name of 255 bytes", "a name past 255 bytes",
+        "a name of UTF-8"}},
+    {"flags", rules_check_flags, true, 1,
+        {"the lowest bit that is no flag", "bit 31",
+        "other bits", "the kind 0", "the kind after OS_FOLDER_LOCAL",
+        "the kind UINT32_MAX", "other kinds"}},
+    {"sizes", rules_check_sizes, true, 1,
+        {"a datagram of 0", "a datagram of 1 past the most",
+        "a datagram far past the most", "the stack edge of 4096",
+        "the stack edge of 16384", "the stack edge of 65536", "other stacks"}},
+    {"clock", rules_check_clock, false, 1, {}},
+    {"order", rules_check_order, true, 1, {}},
+    {"scale", rules_check_scale, false, 1, {}},
+    {"streams", rules_check_streams, false, 1, {}},
+    {"wrap", rules_check_wrap, false, 1,
+        {"the first size that wraps", "a size above it"}},
+    {"environment", rules_check_environment, true, 1,
+        {"a backslash before a quote",
+        "a value with a space", "a removal"}},
+    {"datagrams", rules_check_datagrams, false, 1,
+        {"a datagram of the most bytes", "a shorter datagram"}},
+    {"connections", rules_check_connections, false, 1, {}},
+    {"process", rules_check_process, true, 3, {"a backslash before a quote",
+        "an end in a backslash", "an empty argument", "a space or a tab"}},
+    {"memory", rules_check_memory, true, 1,
+        {"a commit of each page", "a second commit of no page",
+        "a second commit of more pages"}},
 };
 
 uint64_t rules_next(rules_run_t *run)
@@ -72,6 +87,11 @@ void rules_check_streams(rules_run_t *run)
             shared += one == first[j];
     }
     rules_expect(run, "a first draw that the next seed shares", shared, 0);
+}
+
+void rules_reach(rules_run_t *run, unsigned kind)
+{
+    run->hits |= 1U << kind;
 }
 
 uint64_t rules_below(rules_run_t *run, uint64_t bound)
@@ -123,6 +143,7 @@ static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
     run->folder = folder;
     run->state = rules_start(run->seed);
     run->digest = BASIS;
+    run->hits = 0;
     if (os_folder_make(folder))
         rules_expect(run, "a folder of the seed", -1, 0);
     else
@@ -135,19 +156,38 @@ static bool check_seed(const rules_rule_t *rule, rules_run_t *run,
     const char *base)
 {
     uint64_t first;
+    unsigned hits = 0;
 
     run->broken = 0;
     first = check_once(rule, run, base, "");
+    hits = run->hits;
     if (rule->digest && !run->broken
         && check_once(rule, run, base, "_again") != first)
         rules_expect(run, "a second run of the seed gives its digest", 0, 1);
+    run->hits = hits;
     return (run->broken == 0);
 }
 
-static void tell(const rules_rule_t *rule, const uint64_t *counts,
-    uint64_t total)
+static uint64_t told_reach(const rules_rule_t *rule, const uint64_t *reached,
+    uint64_t count)
 {
-    if (counts[1])
+    uint64_t none = 0;
+
+    for (unsigned k = 0; k < RULES_REACH && rule->reach[k]; k++) {
+        printf("%s: reach of %s in %" PRIu64 " of %" PRIu64 " seeds\n",
+            rule->name, rule->reach[k], reached[k], count);
+        none += !reached[k];
+    }
+    return (none);
+}
+
+static void tell(const rules_rule_t *rule, const uint64_t *counts,
+    uint64_t total, uint64_t none)
+{
+    if (none && !counts[1])
+        printf("%s: broken in its reach, %" PRIu64 " kinds in no seed\n",
+            rule->name, none);
+    else if (counts[1])
         printf("%s: broken in %" PRIu64 " of %" PRIu64 " seeds\n",
             rule->name, counts[1], counts[0]);
     else if (rule->digest)
@@ -157,12 +197,13 @@ static void tell(const rules_rule_t *rule, const uint64_t *counts,
         printf("%s: holds for %" PRIu64 " seeds\n", rule->name, counts[0]);
 }
 
-static int check_rule(const rules_rule_t *rule, char *folder, bool cut)
+static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
 {
     FILE *file = fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
     uint64_t total = BASIS;
     uint64_t counts[2] = {0, 0};
+    uint64_t reached[RULES_REACH] = {};
 
     if (!file)
         return (printf("%s", USAGE), 2);
@@ -170,25 +211,44 @@ static int check_rule(const rules_rule_t *rule, char *folder, bool cut)
         counts[0]++;
         counts[1] += !check_seed(rule, &run, folder);
         total = (total ^ run.digest) * PRIME;
+        for (unsigned k = 0; k < RULES_REACH; k++)
+            reached[k] += (run.hits >> k) & 1;
     }
     if (!feof(file))
         counts[0] = 0;
     fclose(file);
     if (!counts[0])
         return (printf("%s", USAGE), 2);
-    tell(rule, counts, total);
+    tell(rule, counts, total, told_reach(rule, reached, counts[0]));
     return (0);
+}
+
+static unsigned cut_of(const char *word, unsigned cuts)
+{
+    char *end = nullptr;
+    unsigned long number = 0;
+
+    if (!strcmp(word, "cut"))
+        return (cuts ? 1 : 0);
+    if (strncmp(word, "cut", 3) || !word[3])
+        return (0);
+    number = strtoul(word + 3, &end, 10);
+    return (*end || number < 1 || number > cuts ? 0 : (unsigned)number);
 }
 
 static int run(int argc, char **argv)
 {
-    bool cut = argc == 4 && !strcmp(argv[3], "cut");
+    unsigned cut = 0;
 
-    if (argc != 3 && !cut)
+    if (argc != 3 && argc != 4)
         return (printf("%s", USAGE), 2);
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
-        if (!strcmp(argv[2], RULES[i].name))
-            return (check_rule(&RULES[i], argv[1], cut));
+        if (strcmp(argv[2], RULES[i].name))
+            continue;
+        cut = argc == 4 ? cut_of(argv[3], RULES[i].cuts) : 0;
+        if (argc == 4 && !cut)
+            break;
+        return (check_rule(&RULES[i], argv[1], cut));
     }
     return (printf("%s", USAGE), 2);
 }

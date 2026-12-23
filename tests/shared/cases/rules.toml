@@ -17,7 +17,9 @@ rows = [
     { name = "rule: any generated reservation and commits make the committed bytes zero and writable, and a later commit keeps the bytes before it", in = "{case} memory", claims = { matches = ["(?m)^memory: holds for \\d+ seeds"] }, false = "{case} memory cut" },
     { name = "rule: any generated datagram of 1 to OS_DATAGRAM_MOST bytes goes over loopback whole, and names the socket that sent it", in = "{case} datagrams", claims = { matches = ["(?m)^datagrams: holds for \\d+ seeds"] }, false = "{case} datagrams cut" },
     { name = "rule: any generated stream of bytes in generated chunks goes over a loopback connection whole, and its end reads as -1", in = "{case} connections", claims = { matches = ["(?m)^connections: holds for \\d+ seeds"] }, false = "{case} connections cut" },
-    { name = "rule: any generated arguments, exit status and input bytes come back from a child process as they went", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut" },
+    { name = "rule: any generated arguments come back from a child process as they went, with a backslash before a quote and a backslash at the end in each seed", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut1" },
+    { name = "rule: any generated exit status comes back from a child process", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut2" },
+    { name = "rule: any generated input bytes come back from a child process as they went", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut3" },
     { name = "rule: 2 adjacent seeds share none of their first 4 draws", in = "{case} streams", claims = { matches = ["(?m)^streams: holds for \\d+ seeds"] }, false = "{case} streams cut" },
 ]
 
@@ -45,8 +47,8 @@ name = "rules: digests"
 run = ["{out}/rules{exe}", "{root}/tests/rules/digest.txt"]
 claims = { status = 0 }
 rows = [
-    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 4327b6ed817c3630"] }, false = "{case} names cut" },
-    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 783a7cff1dafc3fa"] }, false = "{case} flags cut" },
+    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 39b478ce8b464575"] }, false = "{case} names cut" },
+    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 81581f804c96d7b9"] }, false = "{case} flags cut" },
     { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} sizes", claims = { line = ["sizes: holds for 16 seeds, digest 2dba18b889e53175"] }, false = "{case} sizes cut" },
     { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{case} order", claims = { line = ["order: holds for 16 seeds, digest 134de740f67c6ecd"] }, false = "{case} order cut" },
 ]

@@ -67,6 +67,12 @@ static void env_step(rules_run_t *run, env_slot_t *slot, size_t step,
 
     if (set)
         env_value(run, slot->value, step == 0);
+    if (set && strchr(slot->value, ' '))
+        rules_reach(run, 1);
+    if (!set)
+        rules_reach(run, 2);
+    if (set && step == 0 && strstr(slot->value, "\\\""))
+        rules_reach(run, 0);
     *skipped = *skipped || skip;
     if (!skip)
         env_put(slot->name, set ? slot->value : nullptr);
