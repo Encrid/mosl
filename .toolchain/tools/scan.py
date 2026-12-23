@@ -12,7 +12,10 @@ from pathlib import Path
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 EMBED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*embed\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 SPLICE = re.compile(rb'\\\r?\n')
-PROBED = re.compile(rb'\b__has_(?:include(?:_next)?|embed)[ \t]*\([ \t]*(?:([<"])([^>"\n]+)[>"])?')
+PROBED = re.compile(rb'\b__has_(include(?:_next)?|embed)[ \t]*\([ \t]*(?:([<"])([^>"\n]+)[>"])?')
+COMMENT = re.compile(rb'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|/\*.*?\*/|//[^\n]*', re.S)
+LITERAL = re.compile(rb'"[^"\n]+"|<[^>\n]+>')
+DEFINED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b[ \t]*(.*?)[ \t\r]*$', re.M)
 WORD = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*')
 PASTE = re.compile(rb'([A-Za-z0-9_]*)[ \t]*##[ \t]*([A-Za-z0-9_]*)')
 DEFINE = re.compile(rb'[ \t]*#[ \t]*define[ \t]+[A-Za-z0-9_]+\(([^)]*)\)')
@@ -91,7 +94,7 @@ def reached(source, dirs, memo, embeds=()):
 
 
 def scanned(source, dirs, memo, embeds=()):
-    seen, todo, looked, embedded = set(), [source], set(), set()
+    seen, todo, looked, embedded, macros = set(), [source], set(), set(), {}
     dirs_key = (source, tuple(dirs), tuple(embeds))
     while todo:
         one = todo.pop()
@@ -99,22 +102,67 @@ def scanned(source, dirs, memo, embeds=()):
             continue
         seen.add(one)
         text = SPLICE.sub(b'', facts(one, memo)[0])
-        found = [(hit, 'read') for hit in INCLUDE.finditer(text)] + [(hit, 'embed') for hit in EMBED.finditer(text)]
-        for match, how in found + [(hit, 'probe') for hit in PROBED.finditer(text)]:
-            if not match.group(1):
+        found = [(hit, 'read', 1) for hit in INCLUDE.finditer(text)] + \
+            [(hit, 'embed', 1) for hit in EMBED.finditer(text)]
+        for match, how, at in found + [(hit, 'probe', 2) for hit in PROBED.finditer(text)]:
+            spelled = [match.group(at, at + 1)] if match.group(at) else macro_files(one, text, match, how, macros, memo)
+            if spelled is None:
                 return None
-            name = match.group(2).decode('utf-8', 'replace')
-            embed = how == 'embed' or b'embed' in match.group(0)
-            places = ([one.parent] if match.group(1) == b'"' else []) + (list(embeds) if embed else []) + dirs
-            files = located_in(name, places, memo)
-            looked.add((name, tuple(files)))
-            if how == 'read':
-                todo += files
-            elif embed:
-                embedded.update(files)
+            embed = how == 'embed' or how == 'probe' and match.group(1) == b'embed'
+            for mark, raw in spelled:
+                name = raw.decode('utf-8', 'replace')
+                places = ([one.parent] if mark == b'"' else []) + (list(embeds) if embed else []) + dirs
+                files = located_in(name, places, memo)
+                looked.add((name, tuple(files)))
+                if how == 'read':
+                    todo += files
+                elif embed:
+                    embedded.update(files)
     memo[('looked',) + dirs_key] = looked
+    memo[('macros',) + dirs_key] = macros
     memo[('read',) + dirs_key] = seen
     return seen | embedded
+
+
+def macro_files(one, text, match, how, macros, memo):
+    name = WORD.match(text, match.end()) if how == 'read' else None
+    if name is None:
+        return None
+    values = {value for value in values_of(name.group(), one, memo) if LITERAL.fullmatch(value)}
+    macros.setdefault(name.group(), set()).update(values)
+    return [(value[:1], value[1:-1]) for value in sorted(values)]
+
+
+def values_of(name, path, memo):
+    known = ('defines', path)
+    if known not in memo:
+        bare = COMMENT.sub(lambda match: match.group(1) or b' ', SPLICE.sub(b'', facts(path, memo)[0]))
+        found = {}
+        for match in DEFINED.finditer(bare):
+            found.setdefault(match.group(1), []).append(match.group(2))
+        memo[known] = found
+    return memo[known].get(name, [])
+
+
+def unscannable(starts, dirs, flags, memo, embeds=()):
+    known = ('unscannable', tuple(starts), tuple(dirs), tuple(flags), tuple(embeds))
+    if known not in memo:
+        memo[known] = unscannable_now(starts, dirs, flags, memo, embeds)
+    return memo[known]
+
+
+def unscannable_now(starts, dirs, flags, memo, embeds=()):
+    if any(flag.startswith(PRECOMPILED) for flag in flags):
+        return True
+    names = {}
+    for one in starts:
+        for name, values in memo.get(('macros', one, tuple(dirs), tuple(embeds)), {}).items():
+            names.setdefault(name, set()).update(values)
+    given = [WORD.match(flag[2:].encode()) for flag in flags if flag.startswith('-D')]
+    if names.keys() & {one.group() for one in given if one}:
+        return True
+    files = read_files(starts, dirs, memo, embeds)
+    return any(not set(values_of(name, path, memo)) <= values for name, values in names.items() for path in files)
 
 
 def read_files(starts, dirs, memo, embeds=()):

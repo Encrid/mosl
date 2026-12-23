@@ -24,7 +24,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the runner `zig`, and gives its path and its values. |
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
 | `changed_in(root, tree, memo)` | Gives each file of the tree with other bytes than the project, or with no file in the project: *The key of a compile*. |
-| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell. |
+| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell, also when `unscannable` of `scan.py` is true. |
 | `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
 | `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
 | `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
@@ -157,7 +157,7 @@ The content of an input only tells if a step of the same key is still good. So 2
   `changed_in` finds each file of the tree with other bytes, or with no file in the project.
   Thus the tree of `fail`, `branches` or `leaks` compiles again only the changed files, and the files that include them.
   Such a source names its file by its path in the project, as in `__FILE__`.
-- An `#include` of a macro, a file of `-include` that is not there, or an artifact with `inputs` keeps the whole command.
+- These keep the whole command: an `#include` that the scan cannot read, a missing forced header, `-include-pch`, and `inputs`.
 
 `object_names` names each object after its source, so the object of a file has the same name in each artifact.
 The rule case of `tests/shared/cases/build/shape.toml` checks that each command of `shaped` preprocesses to the text of the whole command.
