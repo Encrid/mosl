@@ -1,0 +1,14 @@
+code = ["tests/build/shape_rule.py", ".toolchain/tools/build.py", ".toolchain/tools/rewrite.py"]
+
+# The shape rule: the command that shaped gives each source of a drawn project and tree preprocesses to the text of
+# the whole command. Each cut of shaped is a row of its own, and each row claims its reach.
+[[case]]
+name = "the shape rule"
+run = ["{python}", "{root}/tests/build/shape_rule.py", "{root}", "{zig}", "1,2,3,4,5,6", "{case}"]
+claims = { status = 0 }
+rows = [
+    { name = "shape-each-command-preprocesses-to-the-text-of-the-whole-command", in = "kept", claims = { matches = ["the shape rule, kept: 6 seeds, 0 fail, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "named" },
+    { name = "shape-a-drop-of-each-named-define-fails-the-rule", in = "named", claims = { matches = ["the shape rule, named: 6 seeds, [1-9][0-9]* fail"] }, false = "kept" },
+    { name = "shape-a-tree-with-no-changed-file-fails-the-rule", in = "tree", claims = { matches = ["the shape rule, tree: 6 seeds, [1-9][0-9]* fail, reach: [0-9]+ drops, [1-9][0-9]* moves"] }, false = "kept" },
+    { name = "shape-a-drop-of-the-defines-of-the-system-fails-the-rule", in = "system", claims = { matches = ["the shape rule, system: 6 seeds, [1-9][0-9]* fail"] }, false = "kept" },
+]
