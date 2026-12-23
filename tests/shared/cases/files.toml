@@ -88,9 +88,12 @@ rows = [
     { name = "os_get_file_info is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,CreateFileW=1,GetFileInformationByHandle=1,fstatat=1 {case}/r81 again info", claims = { matches = ["info: [1-9] refused, then made"] }, false = "{case}/f81 again info" },
     { name = "os_get_file_info gives 1 when a file is in the place of a folder of the path", in = "{case}/r82 info-of f/x -", claims = { line = ["info-of: 1 7 7"] }, false = "{case}/f82 info-of f -" },
     { name = "os_get_file_info gives -1 for a last name past the name limit of the system, and keeps the information", in = "{case}/r83 info-of nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn -", claims = { line = ["info-of: -1 7 7"] }, false = "{case}/f83 info-of none -" },
+    { name = "os_path_move gives a file the path of another file by MoveFileExW, and replaces it", in = "+refuse SetFileInformationByHandle=1 {case}/r84 move", claims = { line = ["move: 0, a 0, b holds a, none -1"] }, false = "+refuse SetFileInformationByHandle=1 {case}/f84/none move" }
 ]
 
 [case.files]
+"{case}/r84/a" = "a"
+"{case}/r84/b" = "b"
 "{case}/f0/a" = "x"
 "{case}/r68/r" = "r"
 "{case}/r69/a" = "a"
@@ -186,6 +189,7 @@ rows = [
 "{case}/f81/e" = ""
 
 [case.folders]
+"{case}/f84" = []
 "{case}/r0" = []
 "{case}/f0" = []
 "{case}/r1" = []
@@ -361,20 +365,4 @@ rows = [
 
 [case.folders]
 "{case}/r0" = []
-"{case}/f0" = []
-
-[[case]]
-name = "a move falls back to MoveFileExW when the system refuses the rename of POSIX"
-run = ["{out}/files{exe}"]
-fail = { SetFileInformationByHandle = 1 }
-claims = { status = 0 }
-rows = [
-    { name = "os_path_move gives a file the path of another file by MoveFileExW, and replaces it", in = "{case}/r0 move", claims = { line = ["move: 0, a 0, b holds a, none -1"] }, false = "{case}/f0/none move" },
-]
-
-[case.files]
-"{case}/r0/a" = "a"
-"{case}/r0/b" = "b"
-
-[case.folders]
 "{case}/f0" = []
