@@ -146,6 +146,7 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - the SHA-256 of `rewrite.py` and of `scan.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
 `.toolchain/docs/scan.py.md` tells the flags, the scan, and the macros of the headers of zig.
+A common macro of a project that these headers also name, for example `DEBUG`, thus stays in each key.
 
 The key holds the found paths of each name of the scan. So a new file that a name finds changes the key.
 Thus a file that appears in a folder of `-I`, for an `#include` or for `__has_include`, makes the tree again.

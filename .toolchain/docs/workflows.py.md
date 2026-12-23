@@ -53,7 +53,7 @@ A new version of zig starts a new entry, so the entries do not grow with no end.
 Its key holds the same digest, which takes in `.toolchain/tools`, and the commit. A job takes only an entry of that digest.
 The code of `build.py` is not an input of the steps that zig runs, so an entry of other tools could give old outputs.
 
-`rewrite.py` keys each tree by its counted flags, each file and name of its scan, and `rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
+`rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
 Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
 When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
 

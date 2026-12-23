@@ -1,10 +1,12 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
+import contextlib
 import hashlib
 import os
 import re
 import tempfile
+import threading
 from pathlib import Path
 
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
@@ -16,11 +18,13 @@ PASTE = re.compile(rb'([A-Za-z0-9_]*)[ \t]*##[ \t]*([A-Za-z0-9_]*)')
 DEFINE = re.compile(rb'[ \t]*#[ \t]*define[ \t]+[A-Za-z0-9_]+\(([^)]*)\)')
 FORCED = ('-include', '-imacros')
 FORCED_LONG = ('--include', '--imacros')
+PRECOMPILED = ('-include-pch', '-include-pth')
 FOLDERS = ('-isystem', '-iquote', '-idirafter')
 VALUED = ('-I', '-D', '-U') + FORCED + FORCED_LONG + FOLDERS + ('--embed-dir',)
 SYSTEM_READ = ('NDEBUG',)
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 NAMES = {}
+NAMED = threading.Lock()
 
 
 def full(path):
@@ -39,7 +43,8 @@ def split(root, flags):
     while at < len(flags):
         one, at = joined(flags, at)
         long = next((name for name in FORCED_LONG + ('--embed-dir',) if one.startswith(name + '=')), None)
-        short = next((name for name in FORCED + FOLDERS if one.startswith(name)), None) if not long else None
+        short = next((name for name in FORCED + FOLDERS if one.startswith(name)), None) \
+            if not long and not one.startswith(PRECOMPILED) else None
         value = one[len(long) + 1:] if long else one[len(short):].removeprefix('=') if short else None
         if one.startswith('-I'):
             dirs.append(full(root / one[2:]))
@@ -87,6 +92,7 @@ def reached(source, dirs, memo, embeds=()):
 
 def scanned(source, dirs, memo, embeds=()):
     seen, todo, looked, embedded = set(), [source], set(), set()
+    dirs_key = (source, tuple(dirs), tuple(embeds))
     while todo:
         one = todo.pop()
         if one in seen:
@@ -104,10 +110,24 @@ def scanned(source, dirs, memo, embeds=()):
             looked.add((name, tuple(files)))
             if how == 'read':
                 todo += files
-            if how == 'embed':
+            elif embed:
                 embedded.update(files)
-    memo[('looked', source, tuple(dirs), tuple(embeds))] = looked
+    memo[('looked',) + dirs_key] = looked
+    memo[('read',) + dirs_key] = seen
     return seen | embedded
+
+
+def read_files(starts, dirs, memo, embeds=()):
+    return tuple(sorted({path for one in starts for path in memo.get(('read', one, tuple(dirs), tuple(embeds)), ())}))
+
+
+def digest(path, memo):
+    if path in memo:
+        return memo[path][1]
+    known = ('digest', path)
+    if known not in memo:
+        memo[known] = hashlib.sha256(path.read_bytes()).digest()
+    return memo[known]
 
 
 def located_in(name, places, memo):
@@ -142,22 +162,36 @@ def system_names(zig):
     lib = Path(zig).parent / 'lib' if zig and Path(zig).stem == 'zig' else None
     if lib is None or not (lib / 'include').is_dir():
         return None
-    if lib not in NAMES:
-        kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
-        if not kept.is_file():
-            words = set()
-            for top in (lib / 'include', lib / 'libc' / 'include'):
-                for path in top.rglob('*') if top.is_dir() else []:
-                    if path.is_file():
-                        words.update(WORD.findall(path.read_bytes()))
-            with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
-                out.write(b'\n' + b'\n'.join(sorted(words)) + b'\n')
-            os.replace(out.name, kept)
-            for old in lib.parent.glob('mc23t-names-*.txt'):
-                if old != kept:
-                    old.unlink(missing_ok=True)
-        NAMES[lib] = kept.read_bytes()
+    with NAMED:
+        if lib not in NAMES:
+            NAMES[lib] = names_kept(lib)
     return NAMES[lib]
+
+
+def names_kept(lib):
+    kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
+    if kept.is_file():
+        return kept.read_bytes()
+    words = set()
+    for top in (lib / 'include', lib / 'libc' / 'include'):
+        for path in top.rglob('*') if top.is_dir() else []:
+            if path.is_file():
+                words.update(WORD.findall(path.read_bytes()))
+    names = b'\n' + b'\n'.join(sorted(words)) + b'\n'
+    try:
+        with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
+            out.write(names)
+    except OSError:
+        return names
+    try:
+        os.replace(out.name, kept)
+    except PermissionError:
+        os.unlink(out.name)
+    for old in lib.parent.glob('mc23t-names-*.txt'):
+        if old != kept:
+            with contextlib.suppress(OSError):
+                old.unlink()
+    return names
 
 
 def system_read(flag, zig):

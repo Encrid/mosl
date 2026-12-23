@@ -154,6 +154,7 @@ The content of an input only tells if a step of the same key is still good. So 2
   Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
 - `system_read` of `scan.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
   The scan does not read such headers: `.toolchain/docs/scan.py.md`, *The headers of zig*.
+  Thus the `-D` of a common macro, for example `DEBUG`, goes to each source when these headers name it too.
 - In a tree, a source compiles from the project, with its folders, when each file that it includes has the same bytes there.
   `changed_in` finds each file of the tree with other bytes, or with no file in the project.
   Thus the tree of `fail`, `branches` or `leaks` compiles again only the changed files, and the files that include them.

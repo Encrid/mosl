@@ -245,10 +245,11 @@ def key_of(root, command, memo):
         text = scan.facts(starts[0], memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
     files = tuple(sorted({path for one in found for path in one}))
-    named = [one for one in flags if counted(one, files, memo, command[0])]
+    read = scan.read_files(starts, dirs, memo, embeds)
+    named = [one for one in flags if counted(one, read, memo, command[0])]
     whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
     for path in files:
-        whole.update(b'\0' + path.as_posix().encode() + b'\0' + scan.facts(path, memo)[1])
+        whole.update(b'\0' + path.as_posix().encode() + b'\0' + scan.digest(path, memo))
     for name, paths in sorted({pair for one in starts
                                for pair in memo.get(('looked', one, tuple(dirs), tuple(embeds)), ())}):
         whole.update(b'\1' + '\0'.join([name] + [path.as_posix() for path in paths]).encode())
@@ -286,7 +287,7 @@ def pruned(folder, keys):
         return 0
     old, gone = time.time() - UNREAD_DAYS * 86400, 0
     for path in folder.glob('*.json'):
-        with contextlib.suppress(FileNotFoundError):
+        with contextlib.suppress(OSError):
             if path.stem not in keys and path.stat().st_mtime < old:
                 path.unlink()
                 gone += 1

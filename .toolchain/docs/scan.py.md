@@ -11,6 +11,7 @@
 
 - `-I`, `-isystem`, `-iquote` and `-idirafter` (`FOLDERS`) give a folder of headers, with the folder in the same flag or in the next flag.
 - `-include` and `-imacros` (`FORCED`) give a forced header, with the file in the same flag or in the next flag. So do `--include` and `--imacros` (`FORCED_LONG`), with `=` or with the next flag.
+- `-include-pch` and `-include-pth` (`PRECOMPILED`) name a precompiled header. They are no forced header, and the key holds them as flags.
 - `--embed-dir` gives a folder of `#embed`. The key holds the files that the scan finds there, and not the flag. The stand-ins of 2 artifacts are in 2 folders.
 
 `split` writes each flag with its value in 1 word, and each forced header as `-include <file>` or `-imacros <file>`.
@@ -22,9 +23,11 @@ Thus 2 spellings of 1 forced header give 1 key.
 
 For `"name"`, it looks in the folder of the file first. Then it looks in each folder of `FOLDERS`, and for `#embed` also in each folder of `--embed-dir`.
 It takes each file of that name in each folder. Thus the key holds the file that the compile reads, also when clang searches the folders in another order.
-It reads each included file in turn. An embedded file goes into the key with its digest, and the scan does not read its names.
+It reads each included file in turn.
 
 It also looks for each name of `__has_include`, `__has_include_next` and `__has_embed`, but it does not read the files that it finds.
+A file of `#embed` or of `__has_embed` goes into the key with its digest only, since an empty file gives another value of `__has_embed`.
+`read_files` gives the files that the scan reads, with no such file. So the names of a file that is only embedded keep no `-D` in the key.
 
 The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile.
 Before the scan, it joins each line that ends with a backslash to the next line. It also reads `%:` as `#`.
@@ -45,14 +48,21 @@ So `system_read` keeps each `-D` and `-U` of a name with a leading `_`, or of a 
 
 `system_names` reads each name of each file in `lib/include` and in `lib/libc/include` of the zig of the command.
 It keeps the names in `mc23t-names-<digest>.txt` beside `lib`, in the folder of zig. The digest is of `scan.py`.
-2 runs at the same time each write a temporary file, and rename it to the same name with the same bytes.
+A run writes a temporary file, then renames it. On Windows, the rename fails while another run reads the file. Then the run keeps the names that it made.
+
+A zig on the path can be in a folder of the system. A run that cannot write in that folder also keeps the names that it made.
+
+The threads of 1 run share 1 read under `NAMED`.
 It removes the files of the names of an older `scan.py`.
 
 For zig 0.17.1 on Windows, the first scan reads 11094 files, 127 MB, in 4.4 s, and gives 982061 names. A later run reads the file in 0.01 s.
 With no folder `lib/include`, `system_read` keeps a name with a leading `_` and `NDEBUG`, `SYSTEM_READ`. An example is a command that is not of zig.
 
 The names cover more than the headers of 1 target, so a key can hold a `-D` that no header of the target reads.
-This costs a compile, and never gives a wrong tree.
+A common macro of a project, for example `DEBUG`, `VERSION` or `MA`, is also a name of these headers. Its `-D` thus stays in each key and in each compile.
+This costs trees and compiles, and never gives a wrong tree.
+
+A set of only the names on the lines of `#` is not safe. A line of code of a header that names the macro changes the text too.
 A header of the system out of zig, for example of a macOS SDK, is not in the names. Put a macro that only such a header reads in `flags`.
 
 ## Functions
@@ -69,5 +79,8 @@ A header of the system out of zig, for example of a macOS SDK, is not in the nam
 | `located_in(name, places, memo)` | Gives each file `name` in the places, and keeps the answer for the run. |
 | `used(flag, files, memo)` | Gives `named_in` 1 time for each flag and files. |
 | `named_in(flag, files, memo)` | Tells if a file names the macro of a `-D` or `-U`, or can make it with `##`. |
+| `read_files(starts, dirs, memo, embeds)` | Gives the files that the scans of the starts read, with no file that they only embed or probe: *The scan*. |
+| `digest(path, memo)` | Gives the SHA-256 of a file, from `facts` if the run read it, else from its bytes only. |
+| `names_kept(lib)` | Gives the names of the headers of zig from the kept file, or scans them and keeps them: *The headers of zig*. |
 | `system_names(zig)` | Gives the names of the headers of a zig, 1 on each line, or `None` with no such headers: *The headers of zig*. |
 | `system_read(flag, zig)` | Tells if a header of zig can read the macro of a `-D` or `-U`: *The headers of zig*. |
