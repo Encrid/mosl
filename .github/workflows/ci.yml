@@ -53,10 +53,13 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.platform.architecture }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ matrix.platform.target }}
+          path: |
+            build/zig-cache
+            build/trees
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.platform.target }}-${{ github.sha }}
+          restore-keys: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.platform.target }}-
       - name: Runner
         run: |
           python .toolchain/tools/runner.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
