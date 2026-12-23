@@ -102,12 +102,10 @@ def ordered(rewrite, home, broken):
 
 
 def reversed_pair(rewrite, home, broken):
-    if broken:
-        rewrite.FOLDERS = ()
     (home / 'other' / 'a.h').write_text('#define A_VALUE 3\n', encoding='utf-8')
     one = command(home, 'src/a.c', '-DONE')
     two = one[:2] + ['-I' + (home / 'other').as_posix()] + one[2:]
-    three = one[:3] + ['-I' + (home / 'other').as_posix()] + one[3:]
+    three = two if broken else one[:3] + ['-I' + (home / 'other').as_posix()] + one[3:]
     return 'a header of 1 name in 2 folders keeps a tree for each order of the folders: %s' % (
         'yes' if made(rewrite, home, [('src/a.c', two), ('src/a.c', three)]) == 2 else 'no')
 
@@ -152,8 +150,9 @@ def keyed(rewrite, home, broken):
     line = command(home, 'src/a.c', '-DONE')
     key = rewrite.key_of(home, line, {})
     held = 'trees.' + ('zz' if broken else key[-2:])
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'), str(home / 'locks'), '60',
-                               held], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+                               str(home / 'build' / 'trees' / 'locks'), '60', held],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
     said = io.StringIO()
 
