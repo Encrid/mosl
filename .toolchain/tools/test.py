@@ -917,21 +917,28 @@ def stem(text):
 
 
 def needed_only(config, values, uses, shipped=False):
-    found = [(stem(build.output_of(config, values, artifact)[1].name), artifact) for artifact in build.artifacts(config)]
-    named = {}
-    for name, artifact in found:
-        named.setdefault(name, []).append(artifact)
-    program = {name for name, artifact in found
-               if config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
-               and (artifact.get('test') or not shipped)}
-    keep, waiting = set(), [stem(text) for text in strings(uses)] + [name for name, _ in found if name not in program]
-    while waiting:
-        name = waiting.pop()
-        for artifact in named.get(name, []) if name not in keep else []:
-            waiting += [stem(text) for text in strings({key: value for key, value in artifact.items() if key != 'name'})]
-        keep.add(name)
+    named, order = {}, []
+    for artifact in build.artifacts(config):
+        mine, output = build.output_of(config, values, artifact)
+        for name in dict.fromkeys([stem(output.name), mine['name']]):
+            named.setdefault(name, []).append(artifact)
+        program = config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
+        order.append((artifact, program and (artifact.get('test') or not shipped)))
+    kept, seen, waiting = set(), set(), [stem(text) for text in strings(uses)]
+    todo = [artifact for artifact, droppable in order if not droppable]
+    while todo or waiting:
+        if waiting:
+            name = waiting.pop()
+            todo += [] if name in seen else named.get(name, [])
+            seen.add(name)
+            continue
+        artifact = todo.pop()
+        if id(artifact) not in kept:
+            kept.add(id(artifact))
+            waiting += [stem(text) for text in strings({key: value for key, value in artifact.items()
+                                                        if key != 'name'})]
     return dict(config, module={}, modules=[],
-                artifact=[dict(artifact, variants=[]) for name, artifact in found if name in keep])
+                artifact=[dict(artifact, variants=[]) for artifact, _ in order if id(artifact) in kept])
 
 
 def cases_of(config, values, args):
