@@ -43,7 +43,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `free_memory()` | Gives the bytes of memory that the machine can still give, as *The free memory* tells. |
 | `floor_of(config)` | Gives `[test] memory_floor`, or 2 GiB. It stops if the value is not a count of bytes: `[test] memory_floor is a count of bytes, 0 or more`. |
 | `Room(floor)` | Lets a job start only when the free memory is at least the floor, or when no other job of the room runs. |
-| `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. Each item of `flags` adds an option that has no value. |
+| `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. A third item is the action of `argparse`: with `('-k', str, 'append')`, the option can come more than 1 time, and its value is a list. Each item of `flags` adds an option that has no value. |
 | `header(mark)` | Gives a pattern for the lines of `.toolchain/header.txt`, each one after `mark`, as the section *The legal notice* tells. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |

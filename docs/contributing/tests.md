@@ -429,7 +429,7 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | `python project.py test --seeds <count>` | Adds this count of random seeds to each rule case: *Rules*. |
 | `python project.py test --branches` | Runs each case one time on a build with probes. Each branch must run. |
 | `python project.py test --leaks` | Runs each case one time on a build with counts. Each case must give back what the code takes. |
-| `python project.py test -k <text>` | Runs only the cases whose name contains `<text>`. |
+| `python project.py test -k <text>` | Runs only the cases whose name contains `<text>`. You can use this option more than one time, and it picks only in the groups of `--group` and `--part`: `.toolchain/docs/test.py.md`. |
 | `python project.py test --group <group>` | Runs only the named group. You can use this option more than one time. |
 | `python project.py test --part <part>` | Builds the part and the parts that it uses, then runs only the groups in `tests/cases/<folder>`, with the folder of the part. |
 | `python project.py test --copies <number>` | Runs this number of copies of each case at the same time. Each copy must pass. |

@@ -276,8 +276,8 @@ def arguments(*valued, **flags):
     ap.add_argument('--out', type=Path)
     ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     for option in valued:
-        name, kind = option if isinstance(option, tuple) else (option, str)
-        ap.add_argument(name, type=kind)
+        name, kind, *how = option if isinstance(option, tuple) else (option, str)
+        ap.add_argument(name, type=kind, action=how[0] if how else 'store')
     for name, flag in flags.items():
         ap.add_argument(flag, dest=name, action='store_true')
     args = ap.parse_args()
