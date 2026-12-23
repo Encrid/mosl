@@ -102,5 +102,9 @@ void rules_check_process(rules_run_t *run);
 int rules_child(int argc, char **argv);
 void rules_check_memory(rules_run_t *run);
 
+void rules_check_files(rules_run_t *run);
+
+void rules_check_lock(rules_run_t *run);
+
 
 #endif

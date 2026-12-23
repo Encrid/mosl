@@ -4,7 +4,7 @@ code = ["include/**", "src/**", "tests/rules/**", ".toolchain/config/**", ".tool
 name = "rules"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
-sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir"]
+sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock"]
 claims = { status = 0 }
 rows = [
     { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing", in = "{case} names", claims = { matches = ["(?m)^names: holds for \\d+ seeds"] }, false = "{case} names cut" },
@@ -20,6 +20,8 @@ rows = [
     { name = "rule: any generated arguments come back from a child process as they went, with a backslash before a quote and a backslash at the end in each seed", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut1" },
     { name = "rule: any generated exit status comes back from a child process", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut2" },
     { name = "rule: any generated input bytes come back from a child process as they went", in = "{case} process", claims = { matches = ["(?m)^process: holds for \\d+ seeds"] }, false = "{case} process cut3" },
+    { name = "rule: any generated steps of file calls on 4 names agree with a model of the files, and each entry and the count of entries agree after each step", in = "{case} files", claims = { matches = ["(?m)^files: holds for \\d+ seeds"] }, false = "{case} files cut" },
+    { name = "rule: any generated steps of lock and unlock give 0 for a free file, 1 for a held file, and -1 and no handle when malloc or the lock call of the system is refused, and a later lock works", in = "{case} lock", claims = { matches = ["(?m)^lock: holds for \\d+ seeds"] }, false = "{case} lock cut" },
     { name = "rule: 2 adjacent seeds share none of their first 4 draws", in = "{case} streams", claims = { matches = ["(?m)^streams: holds for \\d+ seeds"] }, false = "{case} streams cut" },
 ]
 
@@ -41,6 +43,42 @@ env = { ZIG_GLOBAL_CACHE_DIR = "{case}/zig-cache", ZIG_LOCAL_CACHE_DIR = "{case}
 process = "command"
 claims = { status_not = 0, has = ["MOSL_CUT_WRAP cuts a check of the layer: only a test build sets it"] }
 false = { run = ["{zig}", "cc", "-target", "x86_64-linux-gnu", "-std=c23", "-c", "-o", "{case}/thread.o", "-D_GNU_SOURCE", "-DMOSL_CUT_WRAP", "-DMOSL_TEST_BUILD", "-I{root}/include", "-I{root}/src/posix", "{root}/src/posix/thread.c"] }
+
+[[case]]
+name = "rule: on POSIX, a move between 2 hard links of one file leaves the source name with nothing"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["posix"]
+process = "command"
+stdin = "{case} files\n"
+claims = { status = 0, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
+false = { run = ["{out}/rules_cut{exe}", "{seeds}"] }
+
+[[case]]
+name = "a build of the layer that sets MOSL_CUT_MOVE_LINK with no MOSL_TEST_BUILD stops at the guard of the cut"
+run = ["{zig}", "cc", "-target", "x86_64-linux-gnu", "-std=c23", "-c", "-o", "{case}/move.o", "-D_GNU_SOURCE", "-DMOSL_CUT_MOVE_LINK", "-I{root}/include", "-I{root}/src/posix", "{root}/src/posix/move.c"]
+env = { ZIG_GLOBAL_CACHE_DIR = "{case}/zig-cache", ZIG_LOCAL_CACHE_DIR = "{case}/zig-cache" }
+process = "command"
+claims = { status_not = 0, has = ["MOSL_CUT_MOVE_LINK cuts a step: only a test build sets it"] }
+false = { run = ["{zig}", "cc", "-target", "x86_64-linux-gnu", "-std=c23", "-c", "-o", "{case}/move.o", "-D_GNU_SOURCE", "-DMOSL_CUT_MOVE_LINK", "-DMOSL_TEST_BUILD", "-I{root}/include", "-I{root}/src/posix", "{root}/src/posix/move.c"] }
+
+[[case]]
+name = "rule: on Windows, a reservation with a commit of 0 bytes is made, and a commit of 0 bytes gives 0"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["windows"]
+process = "command"
+stdin = "{case} memory\n"
+claims = { status = 0, matches = ["(?m)^memory: holds for \\d+ seeds, digest "] }
+false = { run = ["{out}/rules_cut{exe}", "{seeds}"] }
+
+[[case]]
+name = "a build of the layer that sets MOSL_CUT_COMMIT_ZERO with no MOSL_TEST_BUILD stops at the guard of the cut"
+run = ["{zig}", "cc", "-target", "x86_64-windows-gnu", "-std=c23", "-c", "-o", "{case}/memory.o", "-DMOSL_CUT_COMMIT_ZERO", "-I{root}/include", "-I{root}/src/windows", "{root}/src/windows/memory.c"]
+env = { ZIG_GLOBAL_CACHE_DIR = "{case}/zig-cache", ZIG_LOCAL_CACHE_DIR = "{case}/zig-cache" }
+process = "command"
+claims = { status_not = 0, has = ["MOSL_CUT_COMMIT_ZERO cuts a step: only a test build sets it"] }
+false = { run = ["{zig}", "cc", "-target", "x86_64-windows-gnu", "-std=c23", "-c", "-o", "{case}/memory.o", "-DMOSL_CUT_COMMIT_ZERO", "-DMOSL_TEST_BUILD", "-I{root}/include", "-I{root}/src/windows", "{root}/src/windows/memory.c"] }
 
 [[case]]
 name = "rules: digests"
