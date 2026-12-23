@@ -91,5 +91,8 @@ void rules_check_environment(rules_run_t *run);
 void rules_check_datagrams(rules_run_t *run);
 
 void rules_check_connections(rules_run_t *run);
+void rules_check_process(rules_run_t *run);
+
+int rules_child(int argc, char **argv);
 
 #endif

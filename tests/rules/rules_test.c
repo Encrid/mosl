@@ -32,6 +32,7 @@ static const rules_rule_t RULES[] = {
     {"environment", rules_check_environment, true},
     {"datagrams", rules_check_datagrams, false},
     {"connections", rules_check_connections, false},
+    {"process", rules_check_process, true},
 };
 
 uint64_t rules_next(rules_run_t *run)
@@ -193,6 +194,8 @@ static int run(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+    if (argc > 2 && !strcmp(argv[1], "child"))
+        return (rules_child(argc, argv));
     if (argc != 2)
         return (printf("%s", USAGE), 2);
     seeds = argv[1];
