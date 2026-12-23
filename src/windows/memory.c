@@ -10,9 +10,9 @@
 #endif
 
 #ifdef MOSL_CUT_COMMIT_ZERO
-constexpr bool COMMIT_ZERO = true;
+constexpr size_t COMMIT_LEAST = 0;
 #else
-constexpr bool COMMIT_ZERO = false;
+constexpr size_t COMMIT_LEAST = 1;
 #endif
 
 void *os_reserve(size_t reserve, size_t commit)
@@ -21,7 +21,7 @@ void *os_reserve(size_t reserve, size_t commit)
 
     if (!base)
         return (nullptr);
-    if ((commit || COMMIT_ZERO)
+    if (commit >= COMMIT_LEAST
         && !VirtualAlloc(base, commit, MEM_COMMIT, PAGE_READWRITE)) {
         VirtualFree(base, 0, MEM_RELEASE);
         return (nullptr);
@@ -31,7 +31,7 @@ void *os_reserve(size_t reserve, size_t commit)
 
 int os_commit(void *base, size_t bytes)
 {
-    return ((bytes || COMMIT_ZERO)
+    return (bytes >= COMMIT_LEAST
         && !VirtualAlloc(base, bytes, MEM_COMMIT, PAGE_READWRITE));
 }
 
