@@ -32,6 +32,7 @@ MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 PROBES = ('__has_include', '__has_include_next', 'include_next')
 UNSCANNED = 'unscanned-'
+SLOTS = [1]
 INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 WORD = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*')
 PASTE = re.compile(rb'([A-Za-z0-9_]*)[ \t]*##[ \t]*([A-Za-z0-9_]*)')
@@ -349,20 +350,25 @@ def kept_tree(root, folder, key, command):
     path = folder / (key + '.json')
     if path.is_file() and not key.startswith(UNSCANNED):
         return json.loads(path.read_text(encoding='utf-8'))
-    found = dumped(command, root)
-    folder.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
-        json.dump(found, out)
-    os.replace(out.name, path)
+    with locks.held(['trees.' + key[-2:]], 'the trees'):
+        if path.is_file() and not key.startswith(UNSCANNED):
+            return json.loads(path.read_text(encoding='utf-8'))
+        with locks.one_of('dumps', SLOTS[0], 'the trees'):
+            found = dumped(command, root)
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
+            json.dump(found, out)
+        os.replace(out.name, path)
     return found
 
 
 @contextlib.contextmanager
 def dumping(jobs, trees, kept, width):
-    with locks.held(['dumps'], 'the trees'):
-        print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
-              % (jobs, trees, kept, width), flush=True)
-        yield
+    SLOTS[0], before = width, locks.WAITED[0]
+    print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
+          % (jobs, trees, kept, width), flush=True)
+    yield
+    print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 
 def dumps(root, jobs, width, folder, use):

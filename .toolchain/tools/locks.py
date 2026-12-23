@@ -56,7 +56,7 @@ def opened(name):
     return handle
 
 
-MINE, GUARD = {}, threading.Lock()
+MINE, GUARD, WAITED = {}, threading.Lock(), [0.0]
 
 
 def mine(name):
@@ -76,8 +76,10 @@ def held(names, group):
             try:
                 if not took(handle):
                     print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
+                    start = time.monotonic()
                     while not took(handle):
                         time.sleep(WAIT)
+                    waited(time.monotonic() - start)
             except BaseException:
                 os.close(handle)
                 raise
@@ -88,6 +90,46 @@ def held(names, group):
             if handle is not None:
                 gave(handle)
             inner.release()
+
+
+def waited(seconds):
+    with GUARD:
+        WAITED[0] += seconds
+
+
+def free_one(name, count):
+    for at in range(count):
+        inner = mine('%s.%d' % (name, at))
+        if not inner.acquire(blocking=False):
+            continue
+        handle = opened('%s.%d' % (name, at))
+        try:
+            if took(handle):
+                return inner, handle
+        except BaseException:
+            os.close(handle)
+            inner.release()
+            raise
+        os.close(handle)
+        inner.release()
+    return None
+
+
+@contextlib.contextmanager
+def one_of(name, count, group):
+    found, start = free_one(name, count), time.monotonic()
+    if not found:
+        print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
+    while not found:
+        time.sleep(WAIT)
+        found = free_one(name, count)
+    if time.monotonic() - start > WAIT:
+        waited(time.monotonic() - start)
+    try:
+        yield
+    finally:
+        gave(found[1])
+        found[0].release()
 
 
 def main():

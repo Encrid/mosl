@@ -162,8 +162,13 @@ It writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key 
 
 ## The dump phase
 
-The trees of a run are work of the whole machine. So `dumping` takes the use `dumps` of `.toolchain/docs/locks.py.md` while the run makes them.
-A second run then writes `the trees: waits for the use dumps, which another run holds`, and waits.
+A dump is work of the whole machine. So `kept_tree` takes 1 of the uses `dumps.0` to `dumps.<jobs - 1>` while it dumps: `one_of` of `.toolchain/docs/locks.py.md`.
+Thus at most `<jobs>` dumps of the machine run at the same time, and the runs of other repositories and worktrees dump in parallel.
+When each use is held, a run writes `the trees: waits for a use dumps, which other runs hold`, and waits.
+
+`kept_tree` also takes the use `trees.<the last 2 characters of the key>` for each key that it dumps.
+A run that needs a key that another run dumps then waits for that key only, and reads its tree. It dumps it again only for a key of `UNSCANNED`.
+At its end, the phase writes `the trees: waited <seconds> s for other runs`.
 When it starts, the phase writes `the trees: <jobs> jobs need <trees> trees, <kept> of them kept from a run before, <jobs> at a time`.
 Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long phase is never silent.
 
@@ -200,8 +205,8 @@ Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long ph
 | `counted(flag, files, memo)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. |
 | `key_of(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
 | `Told(total)` | Counts the trees made, and writes the count each 30 seconds: *The dump phase*. |
-| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it, and keeps it in `folder`. |
-| `dumping(jobs, trees, kept, width)` | Holds the use `dumps`, and writes the first line of the phase: *The dump phase*. |
+| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it with the use of the key and 1 use `dumps.<n>`, and keeps it in `folder`. |
+| `dumping(jobs, trees, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase: *The dump phase*. |
 | `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. |
 | `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
