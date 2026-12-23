@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-LIMIT = 100
+LIMIT = 110
 
 
 def moved(item, case, own):
@@ -31,9 +31,11 @@ def plan_of(row):
     return plan
 
 
-def env_of(row):
+def env_of(row, helper):
     env = dict(os.environ, PYTHONUNBUFFERED='1')
     env.pop('C23_FAIL', None)
+    if helper:
+        env.pop('C23_LEAKS', None)
     if plan_of(row):
         env['C23_FAIL'] = plan_of(row)
     for name, value in row.get('env', {}).items():
@@ -53,8 +55,8 @@ def placed(row):
         Path(path).write_text(text, encoding='utf-8', newline='\n')
 
 
-def started(signals, row, use):
-    proc = signals.started(row['run'], os.getcwd(), env_of(row), use)
+def started(signals, row, use, helper=False):
+    proc = signals.started(row['run'], os.getcwd(), env_of(row, helper), use)
     late = threading.Event()
 
     def stop():
@@ -117,16 +119,18 @@ def answer(signals, case, number, text):
     row = moved(tomllib.loads('row = ' + text)['row'], case, own)
     Path(case, str(number)).mkdir(parents=True, exist_ok=True)
     placed(row)
-    helper, said = row.get('helper'), ''
-    beside = started(signals, helper, {}) if helper else None
+    helper, lacked = row.get('helper'), []
+    beside = started(signals, helper, {}, True) if helper else None
     if helper:
         waited(beside, helper['wait'])
     running = started(signals, row, row)
     scripted(signals, running, row.get('script', []))
     code, out = ended(running, row.get('stdin', ''))
     if helper:
-        said = ended(beside, helper.get('stdin', ''))[1]
-    lines = [one.replace(own, case) for one in (out + said).split('\n') if one.strip()]
+        said = ended(beside, helper.get('stdin', ''))[1].split('\n')
+        lacked = ['case_rows.py: the helper lacks ' + line
+                  for line in helper.get('claims', {}).get('line', []) if line not in said]
+    lines = [one.replace(own, case) for one in out.split('\n') if one.strip()] + lacked
     return '\n'.join(['row %d:' % number, 'status %s' % code] + lines + ['row %d done' % number])
 
 
