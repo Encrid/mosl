@@ -1,16 +1,18 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
-import tomllib
 import os
+import re
 import shutil
 import sys
 import threading
 import time
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 LIMIT = 110
+MARK = re.compile(r'row \d+:|row \d+ done')
 
 
 def moved(item, case, own):
@@ -127,10 +129,14 @@ def answer(signals, case, number, text):
     scripted(signals, running, row.get('script', []))
     code, out = ended(running, row.get('stdin', ''))
     if helper:
-        said = ended(beside, helper.get('stdin', ''))[1].split('\n')
+        end, said = ended(beside, helper.get('stdin', ''))
         lacked = ['case_rows.py: the helper lacks ' + line
-                  for line in helper.get('claims', {}).get('line', []) if line not in said]
-    lines = [one.replace(own, case) for one in out.split('\n') if one.strip()] + lacked
+                  for line in helper.get('claims', {}).get('line', []) if line not in said.split('\n')]
+        lacked += ['case_rows.py: the helper lacks its end'] if end is None else []
+        lacked += ['case_rows.py: the helper claims %s, not only line' % key
+                   for key in helper.get('claims', {}) if key != 'line']
+    lines = [one.replace(own, case) for one in out.split('\n')
+             if one.strip() and not MARK.fullmatch(one.strip())] + lacked
     return '\n'.join(['row %d:' % number, 'status %s' % code] + lines + ['row %d done' % number])
 
 
