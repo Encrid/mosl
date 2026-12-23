@@ -34,7 +34,6 @@ static const rules_rule_t RULES[] = {
     {"connections", rules_check_connections, false},
     {"process", rules_check_process, true},
     {"memory", rules_check_memory, true},
-    {"lock", rules_check_lock, true},
 };
 
 uint64_t rules_next(rules_run_t *run)
