@@ -30,6 +30,8 @@ static const rules_rule_t RULES[] = {
     {"streams", rules_check_streams, false},
     {"wrap", rules_check_wrap, false},
     {"environment", rules_check_environment, true},
+    {"datagrams", rules_check_datagrams, false},
+    {"connections", rules_check_connections, false},
 };
 
 uint64_t rules_next(rules_run_t *run)
