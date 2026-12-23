@@ -138,11 +138,13 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - of `-fPIC`, `-fpic`, `-fPIE` and `-fpie`, only the flag whose macro a file of the job names, such as `__PIC__`. `-fPIE` also defines `__PIC__`;
 - no `-fvisibility=`, `-falign-functions` or `-falign-loops`, `CODE_ONLY`: they change the code that the compiler makes, and never a tree;
 - no `-I` folder, unless a file of the job names `__has_include` or `include_next`, `PROBES`;
+- each `-I`, `-isystem` and `-iquote` folder in its order, `FOLDERS`, when an `#include` finds 2 files or more;
 - the path and the SHA-256 of each file that the job includes;
 - the SHA-256 of `rewrite.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
 `reached` finds the included files by a scan of each `#include`, in the folder of the file, then in each `-I`, `-isystem` and `-iquote` folder.
 It takes each file of that name in each folder. Thus the key holds the file that the compile reads, also when clang searches the folders in another order.
+When 1 name finds 2 files, the order of the folders selects the file, so the key also holds the folders in their order.
 
 The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile, but never fewer.
 An `#include` that is not found is a header of zig or of the system. The path of zig and the target stay in the key.

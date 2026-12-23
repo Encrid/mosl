@@ -32,6 +32,7 @@ MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 PROBES = ('__has_include', '__has_include_next', 'include_next')
 UNSCANNED = 'unscanned-'
+FOLDERS = ('-I', '-isystem', '-iquote')
 SLOTS = [1]
 INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 WORD = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*')
@@ -268,6 +269,7 @@ def reached(source, dirs, memo):
 
 def scanned(source, dirs, memo):
     seen, todo = set(), [source]
+    memo[('twice', source, tuple(dirs))] = False
     while todo:
         one = todo.pop()
         if one in seen:
@@ -277,7 +279,9 @@ def scanned(source, dirs, memo):
             if not match.group(1):
                 return None
             places = ([one.parent] if match.group(1) == b'"' else []) + dirs
-            todo += located_in(match.group(2).decode('utf-8', 'replace'), places, memo)
+            files = located_in(match.group(2).decode('utf-8', 'replace'), places, memo)
+            memo[('twice', source, tuple(dirs))] |= len(files) > 1
+            todo += files
     return seen
 
 
@@ -327,7 +331,8 @@ def key_of(root, command, memo):
         text = facts(full(root / command[-1]), memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
     files = tuple(sorted({path for one in found for path in one}))
-    named = [one for one in flags if counted(one, files, memo)]
+    twice = any(memo[('twice', one, tuple(dirs))] for one in [full(root / command[-1])] + forced)
+    named = [one for one in flags if counted(one, files, memo) or (twice and one.startswith(FOLDERS))]
     whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
     for path in files:
         whole.update(b'\0' + path.as_posix().encode() + b'\0' + facts(path, memo)[1])
