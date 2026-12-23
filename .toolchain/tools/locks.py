@@ -44,8 +44,12 @@ def gave(handle):
     os.close(handle)
 
 
-def opened(name):
-    place = folder()
+def machine():
+    return Path(tempfile.gettempdir()) / 'mc23t-locks'
+
+
+def opened(name, place=None):
+    place = place or folder()
     place.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(PermissionError):
         place.chmod(0o1777)
@@ -102,7 +106,7 @@ def free_one(name, count):
         inner = mine('%s.%d' % (name, at))
         if not inner.acquire(blocking=False):
             continue
-        handle = opened('%s.%d' % (name, at))
+        handle = opened('%s.%d' % (name, at), machine())
         try:
             if took(handle):
                 return inner, handle
