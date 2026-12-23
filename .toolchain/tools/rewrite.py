@@ -331,7 +331,7 @@ def key_of(root, command, memo):
         text = facts(full(root / command[-1]), memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
     files = tuple(sorted({path for one in found for path in one}))
-    twice = any(memo[('twice', one, tuple(dirs))] for one in [full(root / command[-1])] + forced)
+    twice = any(memo.get(('twice', one, tuple(dirs))) for one in [full(root / command[-1])] + forced)
     named = [one for one in flags if counted(one, files, memo) or (twice and one.startswith(FOLDERS))]
     whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
     for path in files:
