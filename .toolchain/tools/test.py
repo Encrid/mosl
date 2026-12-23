@@ -916,6 +916,11 @@ def stem(text):
     return name[:-4] if name.endswith('.exe') else name
 
 
+def stems(text):
+    parts = [one for one in re.split(r"[\s'\",\[\]]+", text) if one] if '{out}/' in text else []
+    return list(dict.fromkeys([stem(text)] + [stem(one) for one in parts]))
+
+
 def needed_only(config, values, uses, shipped=False):
     named, order = {}, []
     for artifact in build.artifacts(config):
@@ -924,7 +929,7 @@ def needed_only(config, values, uses, shipped=False):
             named.setdefault(name, []).append(artifact)
         program = config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
         order.append((artifact, program and (artifact.get('test') or not shipped)))
-    kept, seen, waiting = set(), set(), [stem(text) for text in strings(uses)]
+    kept, seen, waiting = set(), set(), [name for text in strings(uses) for name in stems(text)]
     todo = [artifact for artifact, droppable in order if not droppable]
     while todo or waiting:
         if waiting:
@@ -935,8 +940,8 @@ def needed_only(config, values, uses, shipped=False):
         artifact = todo.pop()
         if id(artifact) not in kept:
             kept.add(id(artifact))
-            waiting += [stem(text) for text in strings({key: value for key, value in artifact.items()
-                                                        if key != 'name'})]
+            waiting += [name for text in strings({key: value for key, value in artifact.items() if key != 'name'})
+                        for name in stems(text)]
     return dict(config, module={}, modules=[],
                 artifact=[dict(artifact, variants=[]) for artifact, _ in order if id(artifact) in kept])
 
