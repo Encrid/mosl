@@ -4,7 +4,7 @@ code = ["include/**", "src/**", "tests/case_rows.py", "tests/rules/**", ".toolch
 name = "rules"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
-sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "openat", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle"]
+sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle"]
 claims = { status = 0 }
 rows = [
     { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing", in = "{case} names", claims = { matches = ["(?m)^names: holds for \\d+ seeds"] }, false = "{case} names cut" },

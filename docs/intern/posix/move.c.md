@@ -26,6 +26,7 @@ Thus `is_listed` finds both texts only for 2 entries, and the move never removes
 
 `are_links` gives -1 when a check fails: `fstatat` of `from`, `stat_folder`, `openat`, `fdopendir` or `readdir`. `fstatat` of `to` gives 0 for `ENOENT`, because no file is at `to`, and -1 for each other failure.
 On -1, the move calls no `renameat`, gives -1 and changes nothing.
+When `openat` fails, `is_listed` gives its -1 to `fdopendir`, which then fails too. So `is_listed` tests only the stream. A case cannot make the variadic `openat` fail.
 
 The check and the moves are not one step. Between `are_links` and `unlinkat`, another process can change the entries. For example, it can move a third file to `from`. Then `unlinkat` removes that entry.
 POSIX has no call that renames between 2 links of one file and removes the source in one step.
