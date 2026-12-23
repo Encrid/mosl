@@ -55,11 +55,18 @@ jobs:
           architecture: ${{ matrix.platform.architecture }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
+          path: build/zig-cache/global
+          key: zig-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
+            zig-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
           path: |
-            build/zig-cache
+            build/zig-cache/local
             build/trees
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.platform.target }}-${{ github.sha }}
-          restore-keys: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.platform.target }}-
+          key: zig-local-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: zig-local-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
       - name: Runner
         run: |
           python .toolchain/tools/runner.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"

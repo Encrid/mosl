@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   warm:
@@ -50,11 +50,18 @@ jobs:
           architecture: ${{ matrix.architecture }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
+          path: build/zig-cache/global
+          key: zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
           path: |
-            build/zig-cache
+            build/zig-cache/local
             build/trees
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/tools/**') }}-${{ matrix.target }}-
+          key: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build
