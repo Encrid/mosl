@@ -456,12 +456,30 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | `python project.py test --group <group>` | Runs only the named group. You can use this option more than one time. |
 | `python project.py test --part <part>` | Builds the part and the parts that it uses, then runs only the groups in `tests/cases/<folder>`, with the folder of the part. |
 | `python project.py test --copies <number>` | Runs this number of copies of each case at the same time. Each copy must pass. |
-| `python project.py test --build` | Builds each artifact, the test ones too, and runs no case. |
+| `python project.py test --build` | Builds each artifact, the test ones too, and runs no case. With `--target <target>`, it also builds for a target that does not run here. |
 | `python project.py test --workers <number>` | Runs this number of cases at the same time. With 1, the cases run one after the other. |
 | `python project.py test --rounds <number>` | Runs all the cases this number of times, one round after the other. |
 
 The copies of a case compete for the processors and the memory. Thus they find a fault that shows only under load.
 A case that fails in some copies writes the number of these copies, for example `differs in 2 of 6 copies`.
+
+## The full gate
+
+Before a pull request from `dev` into `main`, run each command of this table on the whole project. The table holds each command that a job of CI runs.
+Thus the pull request of a release finds no new fault. `workflows.py` checks that the table names each such command: `.toolchain/docs/workflows.py.md`.
+
+| Command | Where CI runs it |
+| --- | --- |
+| `python project.py check --commits <base>..HEAD` | On each target, before `test`. |
+| `python project.py test` | On each target. |
+| `python project.py test --break --masks all` | On each target. |
+| `python project.py test --branches` | On each target. Into `dev`, not on Windows. |
+| `python project.py test --leaks` | On each target. Into `dev`, not on Windows. |
+| `python project.py pack --target <target>` | On each target, after the gates. |
+| `python project.py test --build --target <target>` | On each target, in `warm.yml`. |
+
+A machine runs the commands of its own target. For each other target, it runs only `test --build --target <target>`, which builds each artifact.
+Thus a compile error in the code of a different target shows before CI.
 
 ## The settings
 
