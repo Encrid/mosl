@@ -80,6 +80,8 @@ The command `build` and the command `pack` build only the shippable artifacts. S
 The caches of zig are the variables `ZIG_GLOBAL_CACHE_DIR` and `ZIG_LOCAL_CACHE_DIR` of the environment.
 The commands of the steps and of the cases get them too.
 Each variable is a whole path, so a zig that runs in another folder, as a step with `cwd` does, writes no cache there.
+It is made from the text of the path with `os.path.abspath`, and not from the disk.
+On Windows, `Path.resolve` can give a different text while another process makes or removes the folder.
 
 `tools` stops if a program is not there: `the tool <name> is not at <path>`.
 
