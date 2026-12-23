@@ -129,7 +129,7 @@ def macro_files(one, text, match, how, macros, memo):
     if name is None:
         return None
     values = {value for value in values_of(name.group(), one, memo) if LITERAL.fullmatch(value)}
-    macros.setdefault(name.group(), set()).update(values)
+    macros.setdefault(name.group(), set()).add(frozenset(values))
     return [(value[:1], value[1:-1]) for value in sorted(values)]
 
 
@@ -156,13 +156,14 @@ def unscannable_now(starts, dirs, flags, memo, embeds=()):
         return True
     names = {}
     for one in starts:
-        for name, values in memo.get(('macros', one, tuple(dirs), tuple(embeds)), {}).items():
-            names.setdefault(name, set()).update(values)
+        for name, owns in memo.get(('macros', one, tuple(dirs), tuple(embeds)), {}).items():
+            names.setdefault(name, set()).update(owns)
     given = [WORD.match(flag[2:].encode()) for flag in flags if flag.startswith('-D')]
     if names.keys() & {one.group() for one in given if one}:
         return True
     files = read_files(starts, dirs, memo, embeds)
-    return any(not set(values_of(name, path, memo)) <= values for name, values in names.items() for path in files)
+    return any(not set(values_of(name, path, memo)) <= own
+               for name, owns in names.items() for own in owns for path in files)
 
 
 def read_files(starts, dirs, memo, embeds=()):

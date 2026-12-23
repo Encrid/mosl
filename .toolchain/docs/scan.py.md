@@ -40,12 +40,12 @@ A comment after `include` hides the name, so the line is an `#include` of a macr
 An `#include` of a macro, such as `#include NAME`, gives no file name. `macro_files` reads the `#define` lines of the macro in the same file.
 A value that is only a name in quotes or in angle brackets is a file of the scan, as an `#include` of it: `#define VOLK_SOURCE "volk.c"`.
 Thus the file goes through `located_in`, and the key holds its files in the order of the folders, as for an `#include` of a name.
-`scanned` keeps each macro with its literal values in `memo`.
+`scanned` keeps each macro with the literal values of each file that includes it, in `memo`.
 
 `unscannable` tells if the compile can read another file than the scan:
 
 - a `-D` gives such a macro. A `-D` with parameters, such as `-DNAME(x)=x`, gives its name too;
-- a file of the scan has a `#define` of such a macro with a value that is not one of its literal values;
+- a file of the scan defines such a macro with a value that is not a literal value of a file that includes it. A quoted value finds its file from the folder of the file that includes it. The scan looks for the file only with the own values of that file;
 - the command has a flag of `PRECOMPILED`.
 
 `values_of` reads the `#define` lines with no comment, so an example in a comment defines nothing. A text in quotes stays, so a `"/*"` opens no comment.
