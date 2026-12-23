@@ -155,7 +155,10 @@ When 1 name finds 2 files, the order of the folders selects the file. The key ho
 A `-I` folder changes a tree only by the files that it gives. Thus the library, the archive and a test program that compile 1 source share 1 tree.
 An embedded file of a stand-in has the path of its artifact, so each artifact that embeds it has a key of its own.
 
-An `#include` of a macro gives no file name. Then the key is the whole command with no output and the SHA-256 of the source, after `UNSCANNED`.
+The scan reads an `#include` of a macro with a literal value, such as `#define VOLK_SOURCE "volk.c"`, as an `#include` of that file.
+When `scanned` of `scan.py` gives `None`, or `unscannable` is true, the key is in `UNSCANNED`.
+It is the whole command with no output and the SHA-256 of the source, after that mark.
+Examples are a macro of no literal value, a `-D` of the macro, and `-include-pch`: `.toolchain/docs/scan.py.md`, *The include of a macro*.
 Such a key holds no digest of the included files, so `kept_tree` makes its tree again in each run.
 A missing source, or a missing forced header, stops the run with `the dump of <source> needs <file>, and it is not there`.
 

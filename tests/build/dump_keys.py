@@ -18,7 +18,7 @@ print('{"id": "0x1", "kind": "TranslationUnitDecl", "inner": []}')
 '''
 SOURCE = '#include "a.h"\nint one(void) { return A_VALUE; }\n'
 PASTED = '#define MADE(x) x##_SUFFIX\nint made(void) { return MADE(X); }\n'
-MACRO = '#define NAME "a.h"\n#include NAME\nint one(void) { return A_VALUE; }\n'
+MACRO = '#define HEADER "a.h"\n#define NAME HEADER\n#include NAME\nint one(void) { return A_VALUE; }\n'
 
 
 def prepared(home):

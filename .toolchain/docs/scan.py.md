@@ -11,7 +11,8 @@
 
 - `-I`, `-isystem`, `-iquote` and `-idirafter` (`FOLDERS`) give a folder of headers, with the folder in the same flag or in the next flag.
 - `-include` and `-imacros` (`FORCED`) give a forced header, with the file in the same flag or in the next flag. So do `--include` and `--imacros` (`FORCED_LONG`), with `=` or with the next flag.
-- `-include-pch` and `-include-pth` (`PRECOMPILED`) name a precompiled header. They are no forced header, and the key holds them as flags.
+- `-include-pch` and `-include-pth` (`PRECOMPILED`) start with `-include`, but `split` reads them as no forced header. They are the 2 exceptions of `FORCED`.
+  With `-E`, clang includes the header that the precompiled header was made from, by its whole path. The scan cannot read that path, so `unscannable` is true.
 - `--embed-dir` gives a folder of `#embed`. The key holds the files that the scan finds there, and not the flag. The stand-ins of 2 artifacts are in 2 folders.
 
 `split` writes each flag with its value in 1 word, and each forced header as `-include <file>` or `-imacros <file>`.
@@ -34,7 +35,24 @@ Before the scan, it joins each line that ends with a backslash to the next line.
 A comment between `#` and `include` hides the file from the scan, so do not write one.
 A comment after `include` hides the name, so the line is an `#include` of a macro, which is safe.
 
-An `#include`, `#embed`, `__has_include` or `__has_embed` of a macro gives no file name. Then `scanned` gives `None`.
+## The include of a macro
+
+An `#include` of a macro, such as `#include NAME`, gives no file name. `macro_files` reads the `#define` lines of the macro in the same file.
+A value that is only a name in quotes or in angle brackets is a file of the scan, as an `#include` of it: `#define VOLK_SOURCE "volk.c"`.
+Thus the file goes through `located_in`, and the key holds its files in the order of the folders, as for an `#include` of a name.
+`scanned` keeps each macro with its literal values in `memo`.
+
+`unscannable` tells if the compile can read another file than the scan:
+
+- a `-D` gives such a macro. A `-D` with parameters, such as `-DNAME(x)=x`, gives its name too;
+- a file of the scan has a `#define` of such a macro with a value that is not one of its literal values;
+- the command has a flag of `PRECOMPILED`.
+
+`values_of` reads the `#define` lines with no comment, so an example in a comment defines nothing. A text in quotes stays, so a `"/*"` opens no comment.
+A macro that no file and no flag defines gives no file. Its `#include` is in a skipped branch, or the compile stops.
+A header of zig or of the system is not in the scan, so it must not define such a macro.
+
+An `#embed`, `__has_include` or `__has_embed` of a macro, and an `#include` with no file and no name, give no file. Then `scanned` gives `None`.
 
 A `##` can make a name from 2 parts, so `pastes` reads each one.
 With a fixed part on its left, the made name starts with that part. With a fixed part on its right, the name ends with it.
@@ -75,7 +93,11 @@ A header of the system out of zig, for example of a macOS SDK, is not in the nam
 | `pastes(text)` | Gives the fixed starts and ends of the names that each `##` of a file can make, or `None` if a `##` joins 2 parameters. |
 | `facts(path, memo)` | Gives the bytes, the SHA-256, the names and the `pastes` of a file, read 1 time for each run. |
 | `reached(source, dirs, memo, embeds)` | Gives each file that a source includes or embeds, from `scanned`, 1 time for each source and folders. |
-| `scanned(source, dirs, memo, embeds)` | Gives each file that a source includes or embeds: *The scan*. It gives `None` for a name of a macro. It keeps each name that it looks for, with the files that the name finds, in `memo`. |
+| `scanned(source, dirs, memo, embeds)` | Gives each file that a source includes or embeds: *The scan*. It gives `None` for an `#include` with no file and no macro. It keeps each name that it looks for, with the files that the name finds, and each macro of an `#include`, in `memo`. |
+| `macro_files(one, text, match, how, macros, memo)` | Gives the mark and the name of each literal value of the macro of an `#include`: *The include of a macro*. |
+| `values_of(name, path, memo)` | Gives the value of each `#define` of a macro in a file, with no comment. It reads the `#define` lines of a file 1 time for each run. |
+| `unscannable(starts, dirs, flags, memo, embeds)` | Gives `unscannable_now` 1 time for each starts, folders and flags. |
+| `unscannable_now(starts, dirs, flags, memo, embeds)` | Tells if the compile can read another file than the scan: *The include of a macro*. |
 | `located_in(name, places, memo)` | Gives each file `name` in the places, and keeps the answer for the run. |
 | `used(flag, files, memo)` | Gives `named_in` 1 time for each flag and files. |
 | `named_in(flag, files, memo)` | Tells if a file names the macro of a `-D` or `-U`, or can make it with `##`. |
