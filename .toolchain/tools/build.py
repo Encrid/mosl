@@ -79,17 +79,21 @@ def moved(path, tree):
     return path
 
 
-def planned(config, values, artifact, tree=None):
-    kind = config['kinds'][artifact['kind']]
+def output_of(config, values, artifact):
     mine = dict(values)
     if 'target' in artifact:
         mine.update(config['targets'][artifact['target']], target=artifact['target'])
-    name = expand(artifact['name'], mine)
-    mine['name'] = name
+    mine['name'] = expand(artifact['name'], mine)
+    return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'], mine)
+
+
+def planned(config, values, artifact, tree=None):
+    kind = config['kinds'][artifact['kind']]
+    mine, output = output_of(config, values, artifact)
+    name = mine['name']
     sources = files(Path(values['root']), expanded(artifact['sources'], mine))
     if not sources:
         die('no file matches the sources of %s' % name)
-    output = Path(values['out']) / artifact.get('folder', '') / expand(kind['output'], mine)
     work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
     included = expanded(artifact.get('include', []), mine)
     mine.update(sources=[moved(source, tree) for source in sources], output=output.as_posix(), work=work.as_posix(),
