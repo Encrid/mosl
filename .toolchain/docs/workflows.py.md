@@ -10,7 +10,7 @@ The command `check` runs it.
 | `ci.yml` | On each pull request. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
 | `cla.yml` | On each pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
-| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
+| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `test --build`, and saves the cache of zig: *The cache of zig*. |
 | `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On a pull request into `main`, it also runs `test --toolchain --break`. |
 
 No workflow runs on the push of a branch. A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
@@ -50,8 +50,11 @@ zig keys each object of the global cache by the digest of its inputs. Thus an ol
 A new version of zig starts a new entry, so the entries do not grow with no end.
 
 `warm.yml` also keeps the local cache of zig and `build/trees`, the syntax trees of the copy in which calls can fail, in a second entry.
-Its key holds the same digest, which takes in `.toolchain/tools`, and the commit. A job takes only an entry of that digest.
-The code of `build.py` is not an input of the steps that zig runs, so an entry of other tools could give old outputs.
+`test --build` builds each artifact, the test programs too, so the entry holds their objects.
+
+Its key holds the target, the digest of the other files of `.toolchain` that change a build, the digest of `.toolchain/tools`, and the commit.
+A job takes the newest entry of its digests. If no entry has the digest of `.toolchain/tools`, it takes the newest entry of the other digest.
+`build.py` and its modules are inputs of each step that zig runs: `.toolchain/docs/build.py.md`. Thus a change of a tool keeps the objects.
 
 `rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
 Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
