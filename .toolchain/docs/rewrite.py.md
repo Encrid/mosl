@@ -165,7 +165,8 @@ It writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key 
 ## The dump phase
 
 A dump is work of the whole machine. So `kept_tree` takes 1 of the uses `dumps.0` to `dumps.<jobs - 1>` while it dumps: `one_of` of `.toolchain/docs/locks.py.md`.
-Thus at most `<jobs>` dumps of the machine run at the same time, and the runs of other repositories and worktrees dump in parallel.
+Thus at most `<jobs>` dumps of the runs with the same temporary folder run at the same time.
+The runs of other repositories and worktrees share these uses.
 When each use is held, a run writes `the trees: waits for a use dumps, which other runs hold`, and waits.
 
 `kept_tree` also takes the use `trees.<the last 2 characters of the key>` for each key that it dumps.
