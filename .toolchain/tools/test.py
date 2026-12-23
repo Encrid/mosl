@@ -939,7 +939,8 @@ def cases_of(config, values, args):
 def changed(args, run, write, prepared=None, uses=None):
     config, values = prepared or build.ready(args, True)
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
-    written = write(build.kept(config, set(args.part)) if args.part else config, values)
+    scoped = build.kept(config, set(args.part)) if args.part else config
+    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
     made = build.made(needed_only(config, values, uses) if uses else config, values, rewrite.tree(values, run))
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
