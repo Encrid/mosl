@@ -60,9 +60,11 @@ jobs:
           path: |
             build/zig-cache/local
             build/trees
-          key: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
-          restore-keys: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
+          key: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build
-        run: python project.py build --target ${{ matrix.target }}
+        run: python project.py test --build --target ${{ matrix.target }}
