@@ -15,7 +15,7 @@ constexpr size_t RULES_PATH = 1024;
 constexpr size_t RULES_NAME = 512;
 constexpr unsigned RULES_TOLD = 3;
 constexpr size_t RULES_STACK = 1 << 16;
-constexpr unsigned RULES_REACH = 8;
+constexpr unsigned RULES_REACH = 16;
 
 typedef struct {
     const char *rule;
@@ -77,6 +77,12 @@ void rules_join(char *path, const char *folder, const char *name);
 
 void rules_fill(rules_run_t *run, char *bytes, size_t len);
 
+void rules_refuse(const char *call, unsigned at);
+
+void rules_plan(const char *calls);
+
+bool rules_is_refused(void);
+
 void rules_check_names(rules_run_t *run);
 
 void rules_check_wrap(rules_run_t *run);
@@ -103,6 +109,8 @@ int rules_child(int argc, char **argv);
 void rules_check_memory(rules_run_t *run);
 
 void rules_check_files(rules_run_t *run);
+
+void rules_check_links(rules_run_t *run);
 
 void rules_check_lock(rules_run_t *run);
 

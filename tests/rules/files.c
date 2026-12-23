@@ -250,4 +250,6 @@ void rules_check_files(rules_run_t *run)
                 os_path_remove(m.slots[i].path), 0);
         clear(&m.slots[i]);
     }
+    if (!run->broken)
+        rules_check_links(run);
 }

@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "sweep.h"
 #include "rules.h"
 
 constexpr uint64_t ENTRIES_MOST = 64;
@@ -77,13 +76,13 @@ static int64_t count_calls(rules_run_t *run, size_t op, const char *folder,
 
     do {
         at++;
-        sweep_refuse(call, at);
+        rules_refuse(call, at);
         if (run->cut)
             visit_each(folder);
         OPS[op](folder);
-        refused = sweep_is_refused();
+        refused = rules_is_refused();
     } while (refused && at < CALLS_MOST);
-    sweep_plan("");
+    rules_plan("");
     return (refused ? -1 : (int64_t)at - 1);
 }
 

@@ -12,7 +12,6 @@
 #include <stdio.h>
 
 #include "rules.h"
-#include "sweep.h"
 
 constexpr size_t PAGE = 4096;
 constexpr uint64_t PAGES_MOST = 64;
@@ -148,11 +147,11 @@ static int take(rules_run_t *run, const char *path, os_lock_t **lock,
     int got = 0;
 
     if (refuse == 1)
-        sweep_refuse("malloc", 1);
+        rules_refuse("malloc", 1);
     if (refuse == 2)
-        sweep_refuse(LOCK_CALL, 1);
+        rules_refuse(LOCK_CALL, 1);
     got = os_lock(path, lock);
-    sweep_plan("");
+    rules_plan("");
     rules_mix(run, got);
     return (got);
 }

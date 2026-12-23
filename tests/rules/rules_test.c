@@ -10,6 +10,7 @@
 
 #include "rows.h"
 #include "rules.h"
+#include "sweep.h"
 
 constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
 constexpr uint64_t PRIME = 0x100'0000'01B3;
@@ -52,9 +53,14 @@ static const rules_rule_t RULES[] = {
         {"a commit of each page", "a second commit of no page",
         "a second commit of more pages", "a first commit of 0 bytes"}},
     {"files", rules_check_files, true, 1,
-        {"a write over a linked name", "a read of a file", "a move onto a file",
-        "a move between 2 names of one file", "a remove of nothing",
-        "a hard link", "a folder", "the info of nothing"}},
+        {"a write after the remove of a linked name", "a read of a file",
+        "a move onto a file", "a move between 2 names of one file",
+        "a remove of nothing", "a hard link", "a folder", "the info of nothing",
+        "a move onto its own text", "a move onto a case of ASCII",
+        "a move onto a case or a form of Unicode",
+        "a move between 2 links in 2 folders",
+        "a remove of a deep name that starts with a byte below a slash",
+        "a move of a link onto another file", "a move of a folder onto itself"}},
     {"lock", rules_check_lock, true, 1,
         {"an unlock", "a held file", "a refused malloc", "a refused lock call",
         "a free file"}},
@@ -270,4 +276,19 @@ int main(int argc, char **argv)
         return (printf("%s", USAGE), 2);
     seeds = argv[1];
     return (rows_run(run));
+}
+
+void rules_refuse(const char *call, unsigned at)
+{
+    sweep_refuse(call, at);
+}
+
+void rules_plan(const char *calls)
+{
+    sweep_plan(calls);
+}
+
+bool rules_is_refused(void)
+{
+    return (sweep_is_refused());
 }
