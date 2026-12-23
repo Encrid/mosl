@@ -262,8 +262,8 @@ def reached_modules(start):
             continue
         found.add(name)
         try:
-            tree = ast.parse(path.read_text(encoding='utf-8'))
-        except (SyntaxError, UnicodeDecodeError, ValueError):
+            tree = ast.parse(path.read_bytes())
+        except (SyntaxError, ValueError):
             continue
         waiting += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         waiting += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
