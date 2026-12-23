@@ -64,7 +64,6 @@ jobs:
         with:
           path: |
             build/zig-cache/local
-            build/trees
           key: zig-local-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
           restore-keys: |
             zig-local-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-
