@@ -14,6 +14,7 @@ import zipfile
 from pathlib import Path
 
 import fetch
+import scan
 import shared
 import take
 from shared import die, expand, expanded, files, known, located, run, sha256
@@ -22,7 +23,6 @@ CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 RUNNERS = ('mpbt', 'zig')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
-SYSTEM_READ = ('NDEBUG',)
 
 
 def tools(config, values):
@@ -201,30 +201,24 @@ def changed_in(root, tree, memo):
 
 
 def reach(root, source, flags, memo):
-    import rewrite
-    dirs, _, forced = rewrite.split(root, flags)
+    dirs, _, forced, embeds = scan.split(root, flags)
     if not all(path.is_file() for path in forced):
         return None
-    found = [rewrite.reached(one, dirs, memo) for one in [rewrite.full(root / source)] + forced]
+    found = [scan.reached(one, dirs, memo, embeds) for one in [scan.full(root / source)] + forced]
     return None if None in found else tuple(sorted({path for one in found for path in one}))
 
 
-def system_read(flag):
-    name = flag[2:].split('=', 1)[0]
-    return name.startswith('_') or name in SYSTEM_READ
-
-
 def shaped(mine, number, memo):
-    import rewrite
-    root, source, plain = rewrite.full(mine['root']), mine['sources'][number], mine['plain'][number]
+    root, source, plain = scan.full(mine['root']), mine['sources'][number], mine['plain'][number]
     include = mine['include']
     reached = None if mine['inputs'] else reach(root, source, include + mine['flags'], memo)
     if (source, include) != (plain, mine['plain_include']) and reached is not None:
-        changed = changed_in(root, rewrite.full(root / mine['tree']), memo)
+        changed = changed_in(root, scan.full(root / mine['tree']), memo)
         if not changed.intersection(reached):
             source, include = plain, mine['plain_include']
             reached = reach(root, source, include + mine['flags'], memo)
-    defines = [one for one in mine['defines'] if reached is None or system_read(one) or rewrite.used(one, reached, memo)]
+    defines = [one for one in mine['defines']
+               if reached is None or scan.system_read(one, mine.get('zig')) or scan.used(one, reached, memo)]
     return source, include, defines
 
 

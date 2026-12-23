@@ -17,8 +17,9 @@ from pathlib import Path
 # headers of the system. The rule counts its reach: the -D flags that it drops, the sources that leave the tree, and
 # the -D flags that system_read keeps. It also counts the seeds that fail: since each seed changes a source that it
 # compiles, the cut tree fails in every seed.
-MACROS = ('MA', 'MB', 'MC', 'MD')
-DEFINES = ('MA=1', 'MB=2', 'MC', 'MD=4', 'MK_TAIL=1', 'NDEBUG')
+# The headers of zig name MA to MD, so system_read keeps them: the macros of the project have names that they lack.
+MACROS = ('SHAPE_A', 'SHAPE_B', 'SHAPE_C', 'SHAPE_D')
+DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBUG')
 COUNT = 4
 
 
@@ -74,11 +75,11 @@ def preprocessed(zig, home, source, include, defines, memo):
     return memo[known]
 
 
-def checked(build, rewrite, zig, home, seed, memo, counts):
+def checked(build, scan, zig, home, seed, memo, counts):
     defines, tree = drawn(seed, home)
     plain = ['src/c%d.c' % n for n in range(COUNT)]
     clean = {'root': home.as_posix(), 'sources': plain, 'plain': plain, 'include': ['-Iinclude'],
-             'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': []}
+             'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': [], 'zig': zig}
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain], include=['-I' + (tree / 'include').as_posix()],
                   tree=tree.as_posix())
     shape = {}
@@ -90,9 +91,9 @@ def checked(build, rewrite, zig, home, seed, memo, counts):
             given = preprocessed(zig, home, source, include, kept, memo)
             counts['drops'] += len(defines) - len(kept)
             counts['moves'] += source != mine['sources'][number]
-            reached = build.reach(rewrite.full(home), source, include, shape)
-            counts['system'] += sum(1 for one in kept if build.system_read(one) and reached is not None
-                                    and not rewrite.used(one, reached, shape))
+            reached = build.reach(scan.full(home), source, include, shape)
+            counts['system'] += sum(1 for one in kept if scan.system_read(one, zig) and reached is not None
+                                    and not scan.used(one, reached, shape))
             if given.replace(tree.as_posix() + '/', '') != whole.replace(tree.as_posix() + '/', ''):
                 failed.append('seed %d: %s in %s: the command with %s gives another text than the whole command'
                               % (seed, plain[number], 'the tree' if 'tree' in mine else 'the project',
@@ -100,30 +101,30 @@ def checked(build, rewrite, zig, home, seed, memo, counts):
     return failed
 
 
-def cut(build, rewrite, mode):
+def cut(build, scan, mode):
     if mode == 'named':
-        rewrite.used = lambda flag, files, memo: False
+        scan.used = lambda flag, files, memo: False
     if mode == 'tree':
         build.changed_in = lambda root, tree, memo: set()
     if mode == 'system':
-        build.system_read = lambda flag: False
+        scan.system_read = lambda flag, zig: False
 
 
 def main():
     root, zig, seeds, work = Path(sys.argv[1]), sys.argv[2], [int(one) for one in sys.argv[3].split(',')], Path(sys.argv[4])
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
-    import rewrite
-    kept = (rewrite.used, build.changed_in, build.system_read)
+    import scan
+    kept = (scan.used, build.changed_in, scan.system_read)
     memo = {}
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
         print('row %d:' % (number + 1), flush=True)
-        rewrite.used, build.changed_in, build.system_read = kept
-        cut(build, rewrite, mode)
+        scan.used, build.changed_in, scan.system_read = kept
+        cut(build, scan, mode)
         counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0}, [], 0
         for seed in seeds:
-            found = checked(build, rewrite, zig, work / 'shape' / str(seed), seed, memo, counts)
+            found = checked(build, scan, zig, work / 'shape' / str(seed), seed, memo, counts)
             failed, failing = failed + found, failing + bool(found)
         for one in failed[:3]:
             print(one)

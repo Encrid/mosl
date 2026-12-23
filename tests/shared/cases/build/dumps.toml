@@ -1,4 +1,4 @@
-code = ["tests/build/dump_keys.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/locks.py"]
+code = ["tests/build/dump_keys.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/scan.py", ".toolchain/tools/locks.py"]
 
 [[case]]
 name = "the trees of the rewrite runs"

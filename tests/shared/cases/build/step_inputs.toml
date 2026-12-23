@@ -1,4 +1,4 @@
-code = [".toolchain/tools/build.py", ".toolchain/tools/fetch.py", ".toolchain/tools/locks.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/shared.py", ".toolchain/tools/take.py", "tests/build/step_inputs.py"]
+code = [".toolchain/tools/build.py", ".toolchain/tools/fetch.py", ".toolchain/tools/scan.py", ".toolchain/tools/shared.py", ".toolchain/tools/take.py", "tests/build/step_inputs.py"]
 
 [[case]]
 name = "for each generated folder of tools and kind, the step of an artifact takes build.py, each module that it imports, each file that a step of the kind names, and the imports of each named script as inputs"

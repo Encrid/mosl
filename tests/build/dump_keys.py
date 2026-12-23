@@ -47,21 +47,21 @@ def made(rewrite, home, jobs):
 
 def variants(rewrite, home, broken):
     if broken:
-        rewrite.used = lambda flag, files, memo: True
+        rewrite.scan.used = lambda flag, files, memo: True
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE_VARIANT')), ('src/a.c', command(home, 'src/a.c', '-DTWO_VARIANT'))]
     return '2 variants of 1 source make 1 tree: %s' % ('yes' if made(rewrite, home, jobs) == 1 else 'no')
 
 
 def pasted(rewrite, home, broken):
     if broken:
-        rewrite.pastes = lambda text: (set(), set())
+        rewrite.scan.pastes = lambda text: (set(), set())
     jobs = [('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=1')), ('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=2'))]
     return 'a macro that ## can make keeps a tree for each value: %s' % ('yes' if made(rewrite, home, jobs) == 2 else 'no')
 
 
 def header(rewrite, home, broken):
     if broken:
-        rewrite.reached = lambda source, dirs, memo: {source}
+        rewrite.scan.reached = lambda source, dirs, memo, embeds=(): {source}
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE'))]
     made(rewrite, home, jobs)
     (home / 'inc' / 'a.h').write_text('#define A_VALUE 2\n', encoding='utf-8')
@@ -70,7 +70,7 @@ def header(rewrite, home, broken):
 
 def neutral(rewrite, home, broken):
     if broken:
-        rewrite.counted = lambda flag, files, memo: True
+        rewrite.counted = lambda flag, files, memo, zig=None: True
     one = command(home, 'src/a.c', '-DONE')
     two = one[:2] + ['-I' + (home / 'other').as_posix(), '-fvisibility=hidden', '-falign-functions=64'] + one[2:]
     jobs = [('src/a.c', one), ('src/a.c', two)]
@@ -90,8 +90,8 @@ def unscanned(rewrite, home, broken):
 
 def ordered(rewrite, home, broken):
     if broken:
-        first = rewrite.located_in
-        rewrite.located_in = lambda name, places, memo: first(name, places, memo)[:1]
+        first = rewrite.scan.located_in
+        rewrite.scan.located_in = lambda name, places, memo: first(name, places, memo)[:1]
     (home / 'other' / 'a.h').write_text('#define A_VALUE 3\n', encoding='utf-8')
     one = command(home, 'src/a.c', '-DONE')
     jobs = [('src/a.c', one[:2] + ['-isystem', (home / 'other').as_posix()] + one[2:])]
@@ -211,7 +211,8 @@ def main():
         kind, *rest = line.split()
         home = case / str(number)
         prepared(home)
-        sys.modules.pop('rewrite', None)
+        for name in ('rewrite', 'build', 'scan'):
+            sys.modules.pop(name, None)
         import rewrite
         print(KINDS[kind](rewrite, home, bool(rest)), flush=True)
         print('row %d done' % (number + 1), flush=True)

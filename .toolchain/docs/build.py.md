@@ -25,7 +25,6 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
 | `changed_in(root, tree, memo)` | Gives each file of the tree with other bytes than the project, or with no file in the project: *The key of a compile*. |
 | `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell. |
-| `system_read(flag)` | Tells if a header of the system can read the macro of a `-D`: *The key of a compile*. |
 | `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
 | `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
 | `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
@@ -130,6 +129,8 @@ A file of `link` or of `archives` that a different artifact of the build makes i
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
 In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
+`build.py` imports `scan.py`, and not `rewrite.py` or `locks.py`. Thus a change of the tree cache builds no artifact again.
+
 Each file of `named_files` for the steps that `one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
 
@@ -148,12 +149,11 @@ The content of an input only tells if a step of the same key is still good. So 2
 `shaped` gives each compile the command that the clean build of the file has, when the file reads nothing that differs:
 
 - A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
-  `reach` finds these files with `reached` of `rewrite.py`, and `used` of `rewrite.py` reads the names.
-  `.toolchain/docs/rewrite.py.md`, *The kept trees*, tells both.
+  `reach` finds these files with `reached` of `scan.py`, and `used` of `scan.py` reads the names.
+  `.toolchain/docs/scan.py.md`, *The scan*, tells both.
   Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
-- `system_read` keeps each `-D` of a name with a leading `_`, and `NDEBUG`, `SYSTEM_READ`.
-  A header of the system reads them, and the scan does not read such headers.
-  Put any other macro of a header of the system in `flags`.
+- `system_read` of `scan.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
+  The scan does not read such headers: `.toolchain/docs/scan.py.md`, *The headers of zig*.
 - In a tree, a source compiles from the project, with its folders, when each file that it includes has the same bytes there.
   `changed_in` finds each file of the tree with other bytes, or with no file in the project.
   Thus the tree of `fail`, `branches` or `leaks` compiles again only the changed files, and the files that include them.
