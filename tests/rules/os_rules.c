@@ -3,12 +3,52 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #include <windows.h>
+#else
+    #include <unistd.h>
+#endif
 #include <stdio.h>
 
 #include "rules.h"
 
 constexpr size_t PAGE = 4096;
 constexpr uint64_t PAGES_MOST = 64;
+
+// A page is open when a read and a write of it succeed. The probe asks the
+// system, so a page that is not committed fails the claim, not the program.
+#ifdef _WIN32
+static bool page_open(char *page)
+{
+    MEMORY_BASIC_INFORMATION info;
+
+    return (VirtualQuery(page, &info, sizeof(info)) == sizeof(info)
+        && info.State == MEM_COMMIT && info.Protect == PAGE_READWRITE);
+}
+#else
+static bool page_open(char *page)
+{
+    int ends[2];
+    bool open = false;
+
+    if (pipe(ends))
+        return (false);
+    open = write(ends[1], page, 1) == 1 && read(ends[0], page, 1) == 1;
+    close(ends[0]);
+    close(ends[1]);
+    return (open);
+}
+#endif
+
+static int64_t count_open(char *base, size_t from, size_t to)
+{
+    int64_t open = 0;
+
+    for (size_t at = from; at < to; at += PAGE)
+        open += page_open(base + at);
+    return (open);
+}
 
 static char mark(size_t at, uint64_t salt)
 {
@@ -44,6 +84,9 @@ static void check_grow(rules_run_t *run, char *base, size_t commit,
 
     rules_expect(run, "an os_commit inside the reservation",
         os_commit(base, more), 0);
+    if (!rules_expect(run, "the open pages of the new commit",
+        count_open(base, commit, more), (int64_t)((more - commit) / PAGE)))
+        return;
     rules_expect(run, "the zero bytes of the new commit",
         (int64_t)count_zero(base, commit, more), (int64_t)(more - commit));
     for (size_t i = 0; i < commit; i++)
@@ -65,6 +108,11 @@ void rules_check_memory(rules_run_t *run)
     rules_mix(run, (int64_t)commit);
     if (!rules_expect(run, "a reservation", base != nullptr, 1))
         return;
+    if (!rules_expect(run, "the open pages of the first commit",
+        count_open(base, 0, commit), (int64_t)(commit / PAGE))) {
+        os_release(base, reserve);
+        return;
+    }
     if (run->cut)
         base[rules_below(run, commit)] = 1;
     rules_expect(run, "the zero bytes of the first commit",

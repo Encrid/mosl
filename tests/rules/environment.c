@@ -32,12 +32,17 @@ static void env_put(const char *name, const char *value)
 #endif
 }
 
-static void env_value(rules_run_t *run, char *value)
+static void env_value(rules_run_t *run, char *value, bool edge)
 {
-    size_t len = 1 + rules_below(run, ENV_VALUE);
+    size_t len = 2 + rules_below(run, ENV_VALUE - 1);
+    size_t at = rules_below(run, len - 1);
 
     for (size_t i = 0; i < len; i++)
-        value[i] = (char)(' ' + 1 + rules_below(run, '~' - ' '));
+        value[i] = (char)(' ' + rules_below(run, '~' - ' ' + 1));
+    if (edge) {
+        value[at] = '\\';
+        value[at + 1] = '"';
+    }
     value[len] = '\0';
 }
 
@@ -57,11 +62,11 @@ static int64_t env_matches(const env_slot_t *slot)
 static void env_step(rules_run_t *run, env_slot_t *slot, size_t step,
     bool *skipped)
 {
-    bool set = rules_below(run, 3) != 0;
+    bool set = step == 0 || rules_below(run, 3) != 0;
     bool skip = run->cut && !*skipped && set && step >= ENV_STEPS / 2;
 
     if (set)
-        env_value(run, slot->value);
+        env_value(run, slot->value, step == 0);
     *skipped = *skipped || skip;
     if (!skip)
         env_put(slot->name, set ? slot->value : nullptr);
