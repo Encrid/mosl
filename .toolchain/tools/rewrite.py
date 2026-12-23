@@ -33,6 +33,7 @@ MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
 OWN = hashlib.sha256(Path(__file__).read_bytes() + scan.OWN).digest()
 PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
+UNREAD_DAYS = 14
 SLOTS = [1]
 OPENS = ('if', 'ifdef', 'ifndef')
 BETWEEN = re.compile(r'[\s,]*')
@@ -256,23 +257,51 @@ def key_of(root, command, memo):
 
 class Told:
     def __init__(self, total):
-        self.total, self.done, self.last, self.gate = total, 0, time.monotonic(), threading.Lock()
+        self.total, self.done, self.stop, self.gate = total, 0, threading.Event(), threading.Lock()
+        self.thread = threading.Thread(target=self.ticks, daemon=True)
+
+    def ticks(self):
+        while not self.stop.wait(WHEN):
+            with self.gate:
+                print('the trees: %d of %d made' % (self.done, self.total), flush=True)
 
     def one(self):
         with self.gate:
             self.done += 1
-            if time.monotonic() - self.last >= WHEN:
-                self.last = time.monotonic()
-                print('the trees: %d of %d made' % (self.done, self.total), flush=True)
+
+
+def read_tree(path, key):
+    if key.startswith(UNSCANNED):
+        return None
+    try:
+        stored = json.loads(path.read_text(encoding='utf-8'))
+        os.utime(path)
+    except FileNotFoundError:
+        return None
+    return stored
+
+
+def pruned(folder, keys):
+    if not folder.is_dir():
+        return 0
+    old, gone = time.time() - UNREAD_DAYS * 86400, 0
+    for path in folder.glob('*.json'):
+        with contextlib.suppress(FileNotFoundError):
+            if path.stem not in keys and path.stat().st_mtime < old:
+                path.unlink()
+                gone += 1
+    return gone
 
 
 def kept_tree(root, folder, key, command):
     path = folder / (key + '.json')
-    if path.is_file() and not key.startswith(UNSCANNED):
-        return json.loads(path.read_text(encoding='utf-8'))
+    stored = read_tree(path, key)
+    if stored is not None:
+        return stored
     with locks.held(['trees.' + key[-2:]], 'the trees', folder / 'locks'):
-        if path.is_file() and not key.startswith(UNSCANNED):
-            return json.loads(path.read_text(encoding='utf-8'))
+        stored = read_tree(path, key)
+        if stored is not None:
+            return stored
         with locks.one_of('dumps', SLOTS[0], 'the trees'):
             found = dumped(command, root)
         folder.mkdir(parents=True, exist_ok=True)
@@ -283,11 +312,16 @@ def kept_tree(root, folder, key, command):
 
 
 @contextlib.contextmanager
-def dumping(jobs, trees, kept, width):
+def dumping(jobs, told, kept, width):
     SLOTS[0], before = width, locks.WAITED[0]
     print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
-          % (jobs, trees, kept, width), flush=True)
-    yield
+          % (jobs, told.total, kept, width), flush=True)
+    told.thread.start()
+    try:
+        yield
+    finally:
+        told.stop.set()
+        told.thread.join()
     print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 
@@ -301,9 +335,13 @@ def dumps(root, jobs, width, folder, use):
         found = use(root, first[key][0], kept_tree(root, folder, key, first[key][1]))
         told.one()
         return key, found
-    kept = sum((folder / (key + '.json')).is_file() for key in first)
-    with dumping(len(jobs), len(first), kept, width), concurrent.futures.ThreadPoolExecutor(width) as pool:
-        return keys, dict(pool.map(made, first))
+    kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
+    with dumping(len(jobs), told, kept, width), concurrent.futures.ThreadPoolExecutor(width) as pool:
+        results = dict(pool.map(made, first))
+    gone = pruned(folder, set(first))
+    if gone:
+        print('the trees: removed %d trees that no run read for %d days' % (gone, UNREAD_DAYS), flush=True)
+    return keys, results
 
 
 def each(config, values, use, tests=False):

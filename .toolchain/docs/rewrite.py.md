@@ -163,6 +163,11 @@ A file of the scan that changes, or a new file that a name of the scan finds, ch
 Thus `kept_tree` reads a kept tree only when the source, each file of the scan and each counted flag are the same.
 `clean` removes the folder with the rest of `<build>`.
 
+A read of a kept tree sets the time of its file to now.
+At the end of the phase, `pruned` removes each kept tree that no run read for 14 days, `UNREAD_DAYS`, unless this run needs it.
+It writes `the trees: removed <count> trees that no run read for 14 days`.
+Thus the folder holds the trees of the recent runs only, also when the sources change often.
+
 `kept_tree` writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
 
 ## The dump phase
@@ -179,7 +184,8 @@ A run of another worktree, or of another build folder, has its own trees. So it 
 
 At its end, the phase writes `the trees: waited <seconds> s for other runs`.
 When it starts, the phase writes `the trees: <jobs> jobs need <trees> trees, <kept> of them kept from a run before, <jobs> at a time`.
-Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long phase is never silent.
+`<kept>` counts no key of `UNSCANNED`, since `kept_tree` dumps such a key again.
+Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 seconds, `WHEN`, until the phase ends. Thus a long phase is never silent, also while 1 dump takes all the time.
 
 ## Limits
 
@@ -205,10 +211,12 @@ Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long ph
 | `sources(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. With the key `dumped`, only its artifacts give jobs: *The steps*. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
 | `counted(flag, files, memo, zig)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. `zig` is the first word of the dump. |
 | `key_of(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
-| `Told(total)` | Counts the trees made, and writes the count each 30 seconds: *The dump phase*. |
+| `Told(total)` | Counts the trees made. Its thread writes the count each 30 seconds: *The dump phase*. |
+| `read_tree(path, key)` | Gives the kept tree of a key, and sets the time of its file to now. It gives `None` for a key of `UNSCANNED` or with no file. |
+| `pruned(folder, keys)` | Removes each kept tree that is not of `keys` and that no run read for `UNREAD_DAYS`, and gives the count: *The kept trees*. |
 | `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it and keeps it in `folder`. The dump holds the use of the key in `<folder>/locks`, and 1 use `dumps.<n>`. |
-| `dumping(jobs, trees, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase: *The dump phase*. |
-| `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. |
+| `dumping(jobs, told, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase. It runs the thread of `told`: *The dump phase*. |
+| `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. The count of the kept trees takes no key of `UNSCANNED`. Then it runs `pruned`. |
 | `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
 | `copied(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
