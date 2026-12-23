@@ -218,7 +218,8 @@ def sources(config, values, fetching):
         into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
         tree, stamp = into / expand(source.get('top', ''), values), expand(source['sha256'], values)
         values[source['name']] = tree.as_posix()
-        stamp = ' '.join([stamp] + [shared.sha256(patch.read_bytes()) for patch in patches])
+        stamp = ' '.join([stamp] + [shared.sha256(patch.read_bytes()) for patch in patches]
+                         + [expand(source.get('top', ''), values)] * bool(patches and '{' in source.get('top', '')))
         if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:
             continue
         if not fetching:
@@ -238,7 +239,10 @@ def main():
     home = shared.this_target(config['targets']) or die('fetch runs on a machine of a target')
     zig = zig_found(config['zig']) or fetch_zig(config, home)
     print(zig)
-    values = shared.variables(config, args, home, zig)
+    target = args.target or home
+    if target not in config['targets']:
+        die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
+    values = shared.variables(config, args, target, zig)
     sources(config, values, True)
     take.take(config, values)
 
