@@ -26,4 +26,7 @@ The command takes the locks of the uses in the folder, and writes `held <uses>`.
 | `opened(name)` | Makes the folder and the file of a use if they are not there, with the modes for each user, and opens the file. |
 | `mine(name)` | Gives the lock of a use for the threads of this run. |
 | `held(names, group)` | Takes the lock of each use, in the order of the names, and gives them back at the end. For each use, it first takes the lock of `mine`, so that only 1 thread of a run waits for the file of the use. While it waits for the file, it writes the line of a wait: `.toolchain/docs/test.py.md`, *The uses*. |
+| `waited(seconds)` | Adds the seconds of a wait to `WAITED`, the time that this run waited for other runs. |
+| `free_one(name, count)` | Takes the first free use of `<name>.0` to `<name>.<count - 1>`, and gives its locks, or nothing when each one is held. |
+| `one_of(name, count, group)` | Takes 1 of `count` uses `<name>.<n>`, and gives it back at the end. While each one is held, it writes `<group>: waits for a use <name>, which other runs hold`, and waits. Thus at most `count` runs or threads of the machine do the work at the same time. |
 | `main()` | Reads the folder, the seconds and the uses, and holds them until its input ends or the seconds pass. |
