@@ -141,16 +141,16 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - of `-fPIC`, `-fpic`, `-fPIE` and `-fpie`, only the flag whose macro a file of the job names, such as `__PIC__`. `-fPIE` also defines `__PIC__`;
 - no `-fvisibility=`, `-falign-functions` or `-falign-loops`, `CODE_ONLY`: they change the code that the compiler makes, and never a tree;
 - no `-I` folder, unless a file of the job names `__has_include` or `include_next`, `PROBES`;
-- each `-I`, `-isystem` and `-iquote` folder in its order, `FOLDERS`, when an `#include` finds 2 files or more;
 - the path and the SHA-256 of each file that the job includes;
-- each name that the scan looks for, with the paths of the files that it finds, also when it finds none;
+- each name that the scan looks for, with the paths of the files that it finds, in order, also when it finds none;
 - the SHA-256 of `rewrite.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
 `reached` finds the included files by a scan of each `#include` and `#include_next`.
 It looks in the folder of the file, then in each `-I`, `-isystem` and `-iquote` folder.
 It also looks for each name of `__has_include` and `__has_include_next`, but it does not read the files that it finds.
 It takes each file of that name in each folder. Thus the key holds the file that the compile reads, also when clang searches the folders in another order.
-When 1 name finds 2 files, the order of the folders selects the file, so the key also holds the folders in their order.
+
+When 1 name finds 2 files, the order of the folders selects the file. The key holds these files in that order, so a new order of the folders gives a new key.
 
 The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile.
 Before the scan, it joins each line that ends with a backslash to the next line. It also reads `%:` as `#`.
