@@ -9,6 +9,7 @@ It holds the parts that these runs share.
 1. `sources` finds each artifact that the build makes for this target.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
+   It takes no file of an artifact whose kind has no step `each`, since such a kind compiles nothing. Its `flags` can be text that is no flag of the compiler.
 
    The command of an artifact with `inputs` holds `--embed-dir=<work>.inputs`, the folder of its stand-ins. Each artifact has a different folder.
    Thus 2 artifacts with `inputs` that compile 1 file give 2 jobs, and the key of both holds no `--embed-dir`.
