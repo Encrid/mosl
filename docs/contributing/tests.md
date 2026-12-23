@@ -44,7 +44,7 @@ The table `rules` is a rule case: its key `seeds` holds the fixed seeds, and its
 `python project.py test --group rules --seeds <count>` adds that count of random seeds.
 When the case fails, its verdict names the seeds that fail: write them in `seeds`. `.toolchain/docs/test.py.md`, *Rule cases*, tells the rest.
 
-The table `rules: digests` checks the seeds 1 to 16 of `tests/rules/digest.txt`, and claims the digest of each rule that has one.
+In `rules.toml`, 4 rows of the table of the processes check the seeds 1 to 16 of `tests/rules/digest.txt`. Each claims the digest of its rule.
 
 ### The needs
 
@@ -170,10 +170,13 @@ In `folders`, each item is the path of a program. Each text that starts with the
 It starts the process, the script and the signals with `.toolchain/tools/signals.py`, as `test` does. It sets `C23_FAIL` from `fail` and `hold`.
 
 The answer of a row is the line `status <code>`, then each line of the output of its command that is not empty. A command that does not end in 110 seconds gives `status None`.
+The answer drops the lines `row <n>:` and `row <n> done` of the command, so the command can be a table too.
 In the answer, the folder of the row is the case folder again. So a row answers the same at each place in the table.
 
 The `claims` of a helper hold lines of its own output. For each such line that the helper does not write, the answer gets `case_rows.py: the helper lacks <line>`.
-So a row with a helper claims `lacks = ["case_rows.py: the helper lacks"]`. A helper ends with its resources held on purpose, so `--leaks` does not count it.
+
+A helper that does not end in 110 seconds gives `case_rows.py: the helper lacks its end`. A helper claims only `line`. For each other key, the answer gets `case_rows.py: the helper claims <key>, not only line`.
+So a row with a helper claims `lacks = ["case_rows.py: the helper "]`. A helper can end with its resources held on purpose, so `--leaks` counts no helper.
 
 A row claims `status <code>` as a line. A status that must not be 0 is `matches = ["(?m)^status -?[1-9][0-9]*$"]`, so a command that does not end fails.
 The table states `sweep` with each function of the `fail` and `hold` of its rows. So it runs on the copy of the code in which calls can fail.
