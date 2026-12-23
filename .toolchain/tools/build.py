@@ -46,11 +46,10 @@ def rooted(values):
 
 
 def run_in(step, values):
-    root, folder = Path(values['root']), located(step['cwd'], values)
+    folder = located(step['cwd'], values)
     if not folder.is_dir():
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
-    run(expanded(step['run'], rooted(values)), folder, dict(os.environ, **caches))
+    run(expanded(step['run'], rooted(values)), folder)
 
 
 def do(step, values, unstamped):
@@ -355,7 +354,7 @@ def artifact_step(plan, index, makers, values, memo):
 def graphed(config, values, chosen, tree=None):
     if not chosen:
         return []
-    root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
+    out = Path(values['out']).resolve()
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
     steps, done, memo = [], [], {}
@@ -368,9 +367,8 @@ def graphed(config, values, chosen, tree=None):
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
         graph.write_text(text, encoding='utf-8')
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file', (shared.HERE / '.toolchain' / 'graph.zig').as_posix(),
-         '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
+         '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ))
     found = []
     for artifact, mine, missing in done:
         said = Path(mine['work'] + '.said')
@@ -610,8 +608,7 @@ def prepared(args, here=False):
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
-    cache, root = (shared.HERE / config['build']['cache']).resolve(), Path(args.root).resolve()
-    cache = cache.relative_to(root) if cache.is_relative_to(root) else cache
+    cache = (shared.HERE / config['build']['cache']).resolve()
     os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
     zig = fetch.zig_found(config['zig']) or die('zig %s is neither fetched nor on the path' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)
