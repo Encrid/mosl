@@ -213,12 +213,12 @@ def reach(root, source, flags, memo):
 def shaped(mine, number, memo):
     root, source, plain = scan.full(mine['root']), mine['sources'][number], mine['plain'][number]
     include = mine['include']
-    reached = None if mine['inputs'] else reach(root, source, include + mine['flags'], memo)
+    reached = None if mine['inputs'] else reach(root, source, include + mine['flags'] + mine['defines'], memo)
     if (source, include) != (plain, mine['plain_include']) and reached is not None:
         changed = changed_in(root, scan.full(root / mine['tree']), memo)
         if not changed.intersection(reached):
             source, include = plain, mine['plain_include']
-            reached = reach(root, source, include + mine['flags'], memo)
+            reached = reach(root, source, include + mine['flags'] + mine['defines'], memo)
     defines = [one for one in mine['defines']
                if reached is None or scan.system_read(one, mine.get('zig')) or scan.used(one, reached, memo)]
     return source, include, defines
@@ -298,7 +298,7 @@ def named_files(steps, mine, root, out, given):
         if 'run' not in step or not filled(step.get('cwd', ''), mine):
             continue
         folder, values = root / expand(step.get('cwd', ''), mine), rooted(mine) if 'cwd' in step else mine
-        for item in filled_items(step['run'][1:], values):
+        for item in filled_items(step['run'][:1], values)[1:] + filled_items(step['run'][1:], values):
             near = Path(os.path.normpath(folder / item)).as_posix()
             if near in given:
                 found.append(near)
