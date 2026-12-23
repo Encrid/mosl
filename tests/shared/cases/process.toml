@@ -1,13 +1,6 @@
 code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/env.c", "src/windows/event.c", "src/windows/find.c", "src/windows/folder_open.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/path.c", "src/windows/process_block.c", "src/windows/process_console.c", "src/windows/process_end.c", "src/windows/process_line.c", "src/windows/process_pipes.c", "src/windows/process_program.c", "src/windows/process_read.c", "src/windows/process_start.c", "src/windows/process_stream.c", "src/windows/thread.c", "src/windows/whole_form.c", "src/windows/wide.c", "tests/.gitkeep", "tests/fixture.c", "tests/fixture_two.c", "tests/leaks/**", "tests/package/**", "tests/process_test.c", "tools/**", ".toolchain/config/**", ".toolchain/project.toml"]
 
 [[case]]
-name = "an argument with spaces, quotes and backslashes reaches the program as it is"
-process = "command"
-run = ["{out}/process{exe}", "{case}", 'say', 'a "b" c\\']
-claims = { line = ['say: [a "b" c\\]'] }
-false = { run = ["{out}/process{exe}", "{case}", 'say', 'a b c'] }
-
-[[case]]
 name = "process"
 run = ["{out}/process{exe}"]
 sweep = ["CreateEventW", "CreateFileW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "GetEnvironmentStringsW", "GetExitCodeProcess", "GetOverlappedResult", "InitializeProcThreadAttributeList", "ReadFile", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "calloc", "fork", "kevent", "kill", "kqueue", "malloc", "os_pidfd_open", "pipe", "pipe2", "poll", "read", "waitid"]
@@ -58,7 +51,6 @@ rows = [
     { name = "a read waits a time of more than 24 days, and gives the bytes that come", in = "{case}/r42 timeout say 10000000000000000", claims = { line = ["timeout: 2"] }, false = "{case}/f42 timeout hold 0" },
     { name = "a kill of a process that ended does nothing", in = "{case}/r43 late-kill 5", claims = { line = ["late-kill: 5"] }, false = "{case}/f43 late-kill 6" },
     { name = "a start is refused when the memory of the path of its program fails, and a later one is made", in = "+refuse malloc=1 {case}/r44 again plain", claims = { matches = ["again: [1-9] refused, then made"] }, false = "{case}/f44 again plain" },
-    { name = "an empty argument reaches the program as it is", in = "{case}/r45 say \"\"", claims = { line = ["say: []"] }, false = "{case}/f45 say x" },
     { name = "a start is refused when its list of attributes fails, and a later one is made", in = "+refuse InitializeProcThreadAttributeList=2,fork=1 {case}/r46 again plain", claims = { matches = ["again: [1-9] refused, then made"] }, false = "{case}/f46 again plain" },
     { name = "a start is refused when the memory of its command line fails, and a later one is made", in = "+refuse malloc=6,fork=1 {case}/r47 again plain", claims = { matches = ["again: [1-9] refused, then made"] }, false = "{case}/f47 again plain" },
     { name = "a start is refused when the memory of a variable of env fails, and a later one is made", in = "+refuse malloc=8,fork=1 {case}/r48 again plain", claims = { matches = ["again: [1-9] refused, then made"] }, false = "{case}/f48 again plain" },

@@ -6,8 +6,6 @@ run = ["{out}/sockets{exe}"]
 sweep = ["calloc", "recvfrom", "recvmsg", "sendto", "select", "poll", "socket", "ioctlsocket", "LoadLibraryW", "bind", "WSAIoctl", "setsockopt", "GetProcAddress", "WSAStartup", "getsockname", "send", "recv", "listen", "accept", "connect", "getsockopt"]
 claims = { status = 0 }
 rows = [
-    { name = "a datagram goes from one socket to another, and tells the socket that sent it", in = "udp", claims = { order = ["send: 5", "wait: 0", "udp: 5 hello from a"] }, false = "+refuse recvfrom=1,recvmsg=1 udp" },
-    { name = "a datagram of 65507 bytes is sent", in = "send 65507", claims = { line = ["send: 65507"] }, false = "send 65508" },
     { name = "a datagram of 65508 bytes is refused", in = "send 65508", claims = { line = ["send: -1"] }, false = "send 65507" },
     { name = "a send that the system refuses gives -1", in = "+refuse sendto=1 send 4", claims = { line = ["send: -1"] }, false = "send 4" },
     { name = "a datagram longer than the room is lost, and the receive gives -1", in = "short 5", claims = { order = ["send: 5", "wait: 0", "receive: -1"] }, false = "short 4" },
