@@ -198,14 +198,18 @@ def stood_in(artifact, mine):
     return ['--embed-dir=' + folder.as_posix()] if names else []
 
 
-def sources(config, values, tests=False):
-    jobs, parts = {}, {}
+def compiled_rows(config, values):
     for artifact in build.artifacts(config):
         if 'target' in artifact:
             continue
         kind, mine = build.planned(config, values, artifact)
-        if 'each' not in kind:
-            continue
+        if 'each' in kind:
+            yield artifact, kind, mine
+
+
+def sources(config, values, tests=False):
+    jobs, parts, narrow = {}, {}, config.get('dumped', config)
+    for artifact, kind, mine in compiled_rows(narrow, values):
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
         mine['inputs'] = stood_in(artifact, mine)
         tops = ('src/', 'tests/') if tests and artifact['kind'] in TESTED else ('src/',)
@@ -215,6 +219,10 @@ def sources(config, values, tests=False):
                 at = command.index('-o')
                 key = source, tuple(command[:at] + command[at + 2:])
                 jobs.setdefault(key, (command, parts.setdefault(source, set())))
+            if source in parts and 'part' in artifact:
+                parts[source].add(artifact['part'])
+    for artifact, _, mine in compiled_rows(config, values) if 'dumped' in config else []:
+        for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
     return jobs
