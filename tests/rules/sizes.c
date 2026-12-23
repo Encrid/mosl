@@ -5,7 +5,6 @@
 */
 #include <stdlib.h>
 
-#include "sweep.h"
 #include "rules.h"
 
 constexpr uint64_t QUIET = 20'000'000;
@@ -125,10 +124,10 @@ void rules_check_wrap(rules_run_t *run)
     rules_reach(run, over ? 1 : 0);
 
     rules_mix(run, (int64_t)stack);
-    sweep_refuse("malloc", 1);
+    rules_refuse("malloc", 1);
     t = os_thread_start(stay, &ran, stack);
-    allocated = sweep_is_refused();
-    sweep_plan("");
+    allocated = rules_is_refused();
+    rules_plan("");
     if (t)
         os_thread_join(t);
     rules_expect(run, "a thread with a stack that wraps past a page",
