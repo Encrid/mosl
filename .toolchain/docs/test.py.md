@@ -85,7 +85,8 @@
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
 | `strings(item)` | Gives each text in a value of a case: a text, a table or a list. |
 | `stem(text)` | Gives the file name of a text with no folder, no `{exe}` and no `.exe`, to match it to an artifact. |
-| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is no program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. Each artifact that is no program stays, and it keeps no other artifact of its name. With `shipped`, a program that ships stays too. |
+| `stems(text)` | Gives `stem` of a text. A text with `{out}/` also gives `stem` of each of its parts, split at white space, quotes, commas and square brackets. |
+| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is no program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. It reads each text with `stems`, so a row whose input holds a whole case, such as `{ run = ['{out}/os{exe}', '{case}'] }`, names its program too. Each artifact that is no program stays, and it keeps no other artifact of its name. With `shipped`, a program that ships stays too. |
 | `cases_of(config, values, args)` | Gives the picked cases of the run. |
 | `changed(args, run, write, prepared, uses)` | Does the steps of a changed run, as *A changed run* tells. With `uses`, it dumps and builds only what they need, from `needed_only`. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
 | `scoped(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
