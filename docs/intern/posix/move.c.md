@@ -14,14 +14,26 @@ Between 2 volumes, `renameat` fails with `EXDEV`, and the move gives -1.
 ## The 2 links of one file
 
 POSIX `rename` does nothing and gives 0 when its 2 names are hard links of one file. The contract states that `from` then names nothing.
-Thus, before `renameat`, `are_links` tells if the 2 names have one `st_dev` and `st_ino`, and are not one entry.
-After a `renameat` that gives 0, the move removes `from` with `unlinkat`.
-A failed `unlinkat` gives -1. `ENOENT` gives 0, because `from` then names nothing.
+Thus, before `renameat`, `are_links` tells if the 2 names are 2 entries of one file. After a `renameat` that gives 0, the move removes `from` with `unlinkat`.
+A failed `unlinkat` gives -1, and `to` still names the file. If `from` is gone before `unlinkat`, the move also gives -1, and the end state is the state of the contract.
 
-`is_one_entry` tells that 2 names are one entry when their folders have one `st_dev` and `st_ino`, and the last names differ only in case.
-A file system of macOS can ignore case. If `is_one_entry` cannot read a folder, it tells one entry, so the move removes nothing.
+`are_links` tells 2 links when the 2 names have one `st_dev` and `st_ino`. The file must not be a folder, and its `st_nlink` must be 2 or more.
+Also, the 2 folders must differ by `st_dev` or `st_ino`. Else `is_listed` must find both last names, byte for byte, as 2 entries of the folder.
 
-The define `MOSL_CUT_MOVE_LINK` drops the `unlinkat`. Only the test build `rules_cut` sets it. A build with no `MOSL_TEST_BUILD` stops at its `#error`.
+APFS, ext4 with casefold, vfat, exfat and CIFS can take 2 cases of a text as one name. On APFS, NFC and NFD are one name also on a volume that keeps case.
+Then 2 texts can name one entry. `readdir` gives each entry once, with its stored name.
+Thus `is_listed` finds both texts only for 2 entries, and the move never removes the last name of the file.
+
+`are_links` gives -1 when a check fails: `fstatat` of `from`, `stat_folder`, `openat`, `fdopendir` or `readdir`. `fstatat` of `to` gives 0 for `ENOENT`, because no file is at `to`, and -1 for each other failure.
+On -1, the move calls no `renameat`, gives -1 and changes nothing.
+
+The check and the moves are not one step. Between `are_links` and `unlinkat`, another process can change the entries. For example, it can move a third file to `from`. Then `unlinkat` removes that entry.
+POSIX has no call that renames between 2 links of one file and removes the source in one step.
+
+The define `MOSL_CUT_MOVE_LINK` sets the least `st_nlink` to the largest `nlink_t`, so `are_links` never tells links. The define `MOSL_CUT_LISTED` makes `is_listed` find both names always.
+Only the test builds `rules_cut_link` and `rules_cut_listed` set them. Each other build stops at their `#error`.
+
+## The durable move
 
 With `OS_MOVE_DURABLE`, `os_sync_folder` of `src/posix/folder_sync.c` syncs the folder of `to` after `renameat`.
 If `is_same_folder` tells that the text before the last name of `from` is different, it also syncs the folder of `from`.
@@ -33,7 +45,7 @@ A failed sync gives -1, and the entry has its new name.
 | Function | Result |
 | --- | --- |
 | `is_same_folder(a, b)` | Tells if the texts of `a` and `b` before their last names are the same. |
-| `stat_folder(at, path, st)` | Fills `*st` for the folder of `path`. It uses `fstat` of `at`, or `stat` of the text before the last name for `AT_FDCWD`. Gives 0, or -1. |
-| `is_one_entry(from_at, from, to_at, to)` | Tells if the 2 names are one entry, as *The move* tells. |
-| `are_links(from_at, from, to_at, to)` | Tells if the 2 names are 2 hard links of one file that is not a folder, and not one entry. |
+| `stat_folder(at, name, folder, st)` | Writes into `folder` the text before the last name of `name`, and `.`. Fills `*st` for that folder with `fstatat`. Gives 0, or -1. |
+| `is_listed(at, folder, from, to)` | Gives 1 if `folder` lists the 2 names `from` and `to` as 2 entries, byte for byte, 0 if not, and -1 on failure. |
+| `are_links(from_at, from, to_at, to)` | Gives 1 for 2 hard links of one file, 0 if not, and -1 on failure, as *The 2 links of one file* tells. |
 | `os_path_move(from, to, flags)` | Moves the entry as *The move* tells. Gives 0, or -1. |

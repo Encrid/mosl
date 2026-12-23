@@ -560,6 +560,11 @@ The sources of a durable write:
 
 `os_path_move` gives the file or the folder `from` the path `to`, and replaces a file at `to`.
 After the move, `from` names nothing and `to` names the file, on each system. This is also true when `from` and `to` are 2 hard links of one file.
+
+Some volumes take 2 texts as one name, for example 2 cases, or NFC and NFD. Then `from` and `to` can be one entry, and `from` still names it after the move.
+On macOS and Windows, the entry gets the text of `to`. On Linux, ext4 with casefold and vfat can keep the old text.
+On Linux and macOS, a move onto a hard link of the same file also leaves `from` when the folder stores `from` as other text. Thus the move never loses the file.
+
 The two paths must be on one volume, else the move fails.
 
 The move also replaces a file at `to` that another program holds open:
