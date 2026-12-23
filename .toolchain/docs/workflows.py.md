@@ -43,16 +43,19 @@ zig hashes the content of each input, and `fetch` checks the stamp of each sourc
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.
 `release.yml` cleans its whole workspace, so that a release comes from no kept file.
 
-The jobs of `ci.yml`, `release.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
-Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
-The key is the target, then the digest of the files of `.toolchain` that the workflow names. A job that fails saves no cache.
+`warm.yml` keeps the global cache of zig with `actions/cache`, and `ci.yml` only reads it. Thus a run of a pull request saves no entry.
+Its folder is `global` in `[build] cache` of `.toolchain/toolchain.toml`.
+The key is the target, the digest of `.toolchain/toolchain.toml`, the digest of the files of `.toolchain` that change a build, and the commit.
+A job that fails saves no cache.
 
-The key of `warm.yml` also holds the commit, so each run of `dev` saves an entry.
-A job takes the entry of its key. Else it takes the newest entry of its target and digest, then the newest entry of its target.
-zig keys each object by the digest of its inputs, so an older entry gives the same result as a new one.
+A job takes the newest entry of its target and digests. Else it takes the newest entry of its target and version of zig, which `.toolchain/toolchain.toml` pins.
+zig keys each object of the global cache by the digest of its inputs. Thus an older entry gives the same result as a new one.
+A new version of zig starts a new entry, so the entries do not grow with no end.
 
-A push to `dev` does not stop a run of `warm.yml`, so each run of `dev` ends and saves its entry.
+A push to `dev` does not stop the run of `warm.yml` that runs. A newer push replaces a run that waits.
 A new run of a pull request stops the older run of that pull request.
+`release.yml` restores no entry, because no run on `main` saves one. Thus a release starts with an empty cache.
+
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
 

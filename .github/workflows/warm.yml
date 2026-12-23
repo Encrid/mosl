@@ -51,10 +51,10 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/zig-cache/global
-          key: zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ github.sha }}
+          key: zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ github.sha }}
           restore-keys: |
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-
             zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
-            zig-${{ matrix.target }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build
