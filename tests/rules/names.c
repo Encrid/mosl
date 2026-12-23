@@ -25,6 +25,8 @@ static void make_plain(rules_run_t *run, char *name, bool past)
 
     if (past)
         len = NAME_MOST + 1 + rules_below(run, 4);
+    if (run->seed % PAST_EACH == 2)
+        len = NAME_MOST;
 
     for (size_t i = 0; i < len; i++) {
         if (i == 0 || i == len - 1)
@@ -43,6 +45,21 @@ static void make_wide(rules_run_t *run, char *name)
     name[0] = '\0';
     for (size_t i = 0; i < count; i++)
         strcat(name, PIECES[rules_below(run, pieces)]);
+}
+
+static void reach_name(rules_run_t *run, const char *name)
+{
+    size_t len = strlen(name);
+    bool wide = false;
+
+    for (size_t i = 0; i < len; i++)
+        wide = wide || (unsigned char)name[i] >= 0x80;
+    if (len == NAME_MOST)
+        rules_reach(run, 0);
+    if (len > NAME_MOST)
+        rules_reach(run, 1);
+    if (wide)
+        rules_reach(run, 2);
 }
 
 static int64_t count_entries(const char *folder, const char *name)
@@ -148,12 +165,13 @@ void rules_check_names(rules_run_t *run)
     rules_file_t file = {.len = rules_below(run, BYTES_MOST)};
 
     file.bytes = malloc(file.len + 1);
-    if (run->seed % PAST_EACH == 0 || rules_below(run, 2))
+    if (run->seed % PAST_EACH % 2 == 0 || rules_below(run, 2))
         make_plain(run, file.name, run->seed % PAST_EACH == 0);
     else
         make_wide(run, file.name);
     rules_join(file.path, run->folder, file.name);
     rules_mix(run, (int64_t)strlen(file.name));
+    reach_name(run, file.name);
     if (file.bytes)
         rules_fill(run, file.bytes, file.len);
     if (!file.bytes)

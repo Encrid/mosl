@@ -15,8 +15,11 @@ constexpr uint64_t LONG_WAIT = OS_FOREVER - 1;
 
 static size_t datagram_len(rules_run_t *run)
 {
-    if (!rules_below(run, 4))
+    if (!rules_below(run, 4)) {
+        rules_reach(run, 0);
         return (OS_DATAGRAM_MOST);
+    }
+    rules_reach(run, 1);
     return (1 + rules_below(run, OS_DATAGRAM_MOST));
 }
 

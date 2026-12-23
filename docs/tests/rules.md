@@ -31,8 +31,25 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `environment` | `docs/extern/os.h.md`, the rows of `os_env_get`. | 64 steps on 4 variables of the seed. In 2 steps of 3, a set to a value of 2 to 80 characters from the space to `~`, else a removal. The first step sets a value with a backslash before a quote. After each step, `os_env_get` gives a new copy of the value of the model, or `nullptr`. | The first set at step 32 or later is not made, as a layer that gives a value that is not current. |
 | `datagrams` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_udp_send`, `os_udp_receive` and `os_socket_wait`. | 6 datagrams of 1 to `OS_DATAGRAM_MOST` bytes of any value over loopback UDP at port 0, `OS_DATAGRAM_MOST` in 1 draw of 4. | 1 bit of the bytes that the check expects is changed, so the receive does not match. |
 | `connections` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_tcp_listen`, `os_tcp_accept`, `os_tcp_connect`, `os_tcp_wait_connect`, `os_tcp_read` and `os_tcp_write`. | A stream of 1 to 262144 bytes of any value over loopback TCP at port 0. The rule writes and reads it in chunks of 1 to 16384 bytes. Then a read of none gives 0, and a read after the close of the client gives -1. | 1 bit of the bytes that the check expects is changed, so the read does not match. |
-| `process` | `docs/extern/os.h.md`, *The processes*, and the rows of `os_process_start`, `os_process_write`, `os_process_read` and `os_process_wait`. | 4 times: a child of the rules program, from `os_get_program_path`, with 1 to 6 arguments of 0 to 12 printable bytes. In 1 draw of 3, a byte is a space, a quote, a tab or a backslash. A child with an exit code of 0 to 125. A child with 0 to 1024 bytes of any value on its input. The arguments, the status and the bytes come back as they went. | The child does not get the last argument. The exit code is 1 more. The write gives 1 byte less. |
+| `process` | `docs/extern/os.h.md`, *The processes*, and the rows of `os_process_start`, `os_process_write`, `os_process_read` and `os_process_wait`. | 4 times: a child of the rules program, from `os_get_program_path`, with 2 to 6 arguments of 0 to 12 printable bytes. In 1 draw of 3, a byte is a space, a quote, a tab or a backslash. A child with an exit code of 0 to 125. A child with 0 to 1024 bytes of any value on its input. The arguments, the status and the bytes come back as they went. | The child does not get the last argument. The exit code is 1 more. The write gives 1 byte less. |
 | `memory` | The rows of `os_reserve` and `os_commit`. The committed bytes are readable, writable and zero. A later commit keeps the bytes before it. | A reservation of 1 to 64 pages of 4 KiB. A first commit of 1 page to all of it. A second commit from the first commit to all of it. The system tells if each page is open before the rule touches it, so a page that is not committed fails the claim. | 1 committed byte is set to 1 before the check of zero bytes. |
+
+## The reach
+
+Each rule writes the seeds that reach each kind of its inputs, as `docs/contributing/tests.md`, *Rules*, tells.
+
+| Rule | The kinds | The forced inputs |
+| --- | --- | --- |
+| `names` | A name of 255 bytes, a name past 255 bytes, a name of UTF-8. | A seed with a rest of 2 by 4 gets a name of 255 bytes. |
+| `flags` | The lowest bit that is no flag, bit 31, other bits. The kind 0, the kind after `OS_FOLDER_LOCAL`, the kind `UINT32_MAX`, other kinds. | The rest of the seed by 4 below 2 forces the edge of the bits. The rest by 8 below 3 forces the edge of the kind. |
+| `sizes` | A datagram of 0, of 1 past the most, and far past the most. Each edge of the stack, and other stacks. | The rest of the seed by 4 selects the edge of the stack. |
+| `wrap` | The first size that wraps, and a size above it. | None. |
+| `environment` | A backslash before a quote, a value with a space, a removal. | The first step sets a value with a backslash before a quote. |
+| `memory` | A commit of each page, a second commit of no page, a second commit of more pages. | A seed that 4 divides commits each page. A seed with a rest of 1 by 4 makes a second commit of no page. |
+| `datagrams` | A datagram of the most bytes, a shorter datagram. | None. |
+| `process` | A backslash before a quote, an end in a backslash, an empty argument, a space or a tab. | The first argument of each child holds a backslash before a quote. The second ends in a backslash. |
+
+The rule `process` has 3 cuts. `cut1` drops the last argument. `cut2` adds 1 to the exit code. `cut3` writes 1 byte less of the input.
 
 ## The scale
 

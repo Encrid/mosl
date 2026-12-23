@@ -29,13 +29,16 @@ The pull request that removes it names the case and the rule.
 ### Rules
 
 `tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` holds its 2 tables.
-The program gets a file of seeds, 1 seed on each line. A row is `<folder> <rule> [cut]`.
+The program gets a file of seeds, 1 seed on each line. A row is `<folder> <rule> [cut | cut<n>]`.
 The program checks the rule for each seed of the file. `docs/tests/rules.md` gives each rule, its inputs and its cut.
 
 - For each fault, the program writes `seed <seed>: <rule>: <what>: <value>, and the rule gives <value>`. It writes at most 3 such lines for a seed.
 - At the end, it writes `<rule>: holds for <count> seeds`, or `<rule>: broken in <number> of <count> seeds`.
 - A rule whose results are the same on each system also writes `, digest <digest>`: a hash of its inputs and of its results.
 - With `cut`, the program removes one check of the rule, as `docs/tests/rules.md` tells. This is the false input of the row. The rule must then be broken.
+- A rule with more than 1 cut names each one `cut<n>`, from `cut1`. `cut` is `cut1`. Each cut is the false input of a row of its own.
+- A rule counts its reach: the seeds that reach each kind of input that `docs/tests/rules.md` names. It writes `<rule>: reach of <kind> in <count> of <count> seeds`.
+  A kind that no seed reaches breaks the rule: `<rule>: broken in its reach, <number> kinds in no seed`. A kind with a thin margin gets a forced input in each seed, or in a stated part of the seeds.
 
 The table `rules` is a rule case: its key `seeds` holds the fixed seeds, and its run gets them in `{seeds}`.
 `python project.py test --group rules --seeds <count>` adds that count of random seeds.

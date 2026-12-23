@@ -80,25 +80,49 @@ static int take(rules_run_t *run, os_process_t *p, taken_t *out,
     return (os_process_wait(p, OS_FOREVER, status));
 }
 
-static void make_arg(rules_run_t *run, char *arg)
+// The force 1 puts a backslash before a quote, and the force 2 ends the
+// argument in a backslash: the 2 edges of the quotes of Windows.
+static void make_arg(rules_run_t *run, char *arg, unsigned force)
 {
     size_t len = rules_below(run, ARG_LEN + 1);
     const char edges[] = " \"\\\t'";
+    size_t at = 0;
 
+    if (force && len < 2)
+        len = 2;
+    at = len > 1 ? rules_below(run, len - 1) : 0;
     for (size_t i = 0; i < len; i++) {
         if (rules_below(run, 3) == 0)
             arg[i] = edges[rules_below(run, sizeof(edges) - 1)];
         else
             arg[i] = (char)(0x21 + rules_below(run, 0x7E - 0x21 + 1));
     }
+    if (force == 1)
+        memcpy(arg + at, "\\\"", 2);
+    if (force == 2)
+        arg[len - 1] = '\\';
     arg[len] = '\0';
+}
+
+static void reach_arg(rules_run_t *run, const char *arg)
+{
+    size_t len = strlen(arg);
+
+    if (strstr(arg, "\\\""))
+        rules_reach(run, 0);
+    if (len && arg[len - 1] == '\\')
+        rules_reach(run, 1);
+    if (!len)
+        rules_reach(run, 2);
+    if (strpbrk(arg, " \t"))
+        rules_reach(run, 3);
 }
 
 static void check_args(rules_run_t *run)
 {
     char args[ARGS][ARG_LEN + 1];
     const char *argv[ARGS + 5] = {nullptr, "child", "args"};
-    size_t count = 1 + rules_below(run, ARGS);
+    size_t count = 2 + rules_below(run, ARGS - 1);
     char want[TAKEN];
     size_t len = 0;
     taken_t out = {};
@@ -106,12 +130,13 @@ static void check_args(rules_run_t *run)
     os_process_t *p = nullptr;
 
     for (size_t i = 0; i < count; i++) {
-        make_arg(run, args[i]);
+        make_arg(run, args[i], i < 2 ? (unsigned)i + 1 : 0);
+        reach_arg(run, args[i]);
         argv[3 + i] = args[i];
         memcpy(want + len, args[i], strlen(args[i]) + 1);
         len += strlen(args[i]) + 1;
     }
-    argv[3 + count - run->cut] = nullptr;
+    argv[3 + count - (run->cut == 1)] = nullptr;
     p = start(argv);
     if (!rules_expect(run, "a start of the program", p != nullptr, 1))
         return;
@@ -132,7 +157,7 @@ static void check_status(rules_run_t *run)
     int64_t status = -1;
     os_process_t *p = nullptr;
 
-    snprintf(text, sizeof(text), "%d", (int)(code + run->cut));
+    snprintf(text, sizeof(text), "%d", (int)(code + (run->cut == 2)));
     p = start(argv);
     if (!rules_expect(run, "a start of the program", p != nullptr, 1))
         return;
@@ -154,7 +179,7 @@ static void check_input(rules_run_t *run)
     if (!rules_expect(run, "a start of the program", p != nullptr, 1))
         return;
     rules_expect(run, "a write of the input",
-        os_process_write(p, bytes, len - (run->cut && len)), 0);
+        os_process_write(p, bytes, len - (run->cut == 3 && len)), 0);
     os_process_close(p, OS_INPUT);
     rules_expect(run, "the wait", take(run, p, &out, &status), 0);
     rules_expect(run, "the length of the bytes back", (int64_t)out.len,

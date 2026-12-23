@@ -24,6 +24,8 @@ static size_t make_len(rules_run_t *run)
     uint64_t kind = rules_below(run, 3);
     size_t len = 0;
 
+    rules_reach(run, (unsigned)kind);
+
     if (kind == 1)
         len = OS_DATAGRAM_MOST + 1;
     if (kind == 2)
@@ -78,6 +80,8 @@ static void check_space(rules_run_t *run)
     bool ran = false;
     os_thread_t *t = nullptr;
 
+    edge = run->seed % 4;
+    rules_reach(run, (unsigned)(3 + edge));
     if (edge < 3)
         stack = SIZE_MAX - EDGES[edge] + 1;
     t = os_thread_start(stay, &ran, stack);
@@ -117,6 +121,8 @@ void rules_check_wrap(rules_run_t *run)
     bool ran = false;
     os_thread_t *t = nullptr;
     bool allocated = false;
+
+    rules_reach(run, over ? 1 : 0);
 
     rules_mix(run, (int64_t)stack);
     sweep_refuse("malloc", 1);
