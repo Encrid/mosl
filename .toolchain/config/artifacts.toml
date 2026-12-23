@@ -218,5 +218,5 @@ kind = "program"
 test = true
 sources = ["tests/rules/*.c", "src/{system}/*.c", "{system_sources}"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_WRAP", "MOSL_TEST_BUILD"]
+defines = ["MOSL_CUT_WRAP", "MOSL_CUT_MOVE_LINK", "MOSL_CUT_COMMIT_ZERO", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]

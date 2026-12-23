@@ -21,6 +21,6 @@ The sources of `mprotect` and `mmap`:
 
 | Function | Result |
 | --- | --- |
-| `os_reserve` | Maps the range, and commits the first `commit` bytes. Each caller commits more than 0. Gives `nullptr` on failure, with nothing left mapped. |
+| `os_reserve` | Maps the range, and commits the first `commit` bytes, also 0. Gives `nullptr` on failure, with nothing left mapped. |
 | `os_commit` | Opens the first `bytes` of the range to reading and writing with `mprotect`. Gives what `mprotect` gives: 0 on success. |
 | `os_release` | Unmaps all `reserve` bytes of the range with `munmap`. |
