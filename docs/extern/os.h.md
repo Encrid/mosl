@@ -563,7 +563,7 @@ After the move, `from` names nothing and `to` names the file, on each system. Th
 
 Some volumes take 2 texts as one name, for example 2 cases, or NFC and NFD. Then `from` and `to` can be one entry, and `from` still names it after the move.
 On macOS and Windows, the entry gets the text of `to`. On Linux, ext4 with casefold and vfat can keep the old text.
-On Linux and macOS, a move onto a hard link of the same file also leaves `from` when the folder stores `from` as other text. Thus the move never loses the file.
+On Linux and macOS, a move onto a hard link of the same file leaves `from` when the folder stores a name as other text. Thus the move never loses the file.
 
 The two paths must be on one volume, else the move fails.
 
