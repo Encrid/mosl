@@ -53,11 +53,11 @@ static int is_listed(int at, const char *folder, const char *from,
     const char *to)
 {
     int fd = openat(at, folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    DIR *list = fd < 0 ? nullptr : fdopendir(fd);
+    DIR *list = fdopendir(fd);
     struct dirent *entry = nullptr;
     int count = 0;
 
-    if (fd >= 0 && !list)
+    if (!list)
         close(fd);
     errno = 0;
     entry = list ? readdir(list) : nullptr;

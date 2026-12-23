@@ -26,8 +26,8 @@ static const char *const DEEP_NAME[DEEP_NAMES] = {
 static const char *const MOVE_CALLS[] = {"malloc", "calloc", "CreateFileW",
     "SetFileInformationByHandle"};
 #else
-static const char *const MOVE_CALLS[] = {"fstatat", "openat", "fdopendir",
-    "readdir", "renameat", "unlinkat"};
+static const char *const MOVE_CALLS[] = {"fstatat", "fdopendir", "readdir",
+    "renameat", "unlinkat"};
 #endif
 
 static int64_t count_entries(const char *folder)
