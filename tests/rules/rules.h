@@ -87,4 +87,6 @@ void rules_check_scale(rules_run_t *run);
 
 void rules_check_streams(rules_run_t *run);
 
+void rules_check_environment(rules_run_t *run);
+
 #endif
