@@ -104,7 +104,8 @@ static void check_grow(rules_run_t *run, char *base, size_t commit,
     rules_expect(run, "the bytes kept over the new commit", (int64_t)kept,
         (int64_t)commit);
     rules_expect(run, "the written bytes of the new commit",
-        (int64_t)count_kept(base, commit, more, salt), (int64_t)(more - commit));
+        (int64_t)count_kept(base, commit, more, salt),
+        (int64_t)(more - commit));
 }
 
 void rules_check_memory(rules_run_t *run)

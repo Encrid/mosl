@@ -14,15 +14,10 @@ constexpr size_t DEEP_PATH = 8192;
 constexpr int64_t KEPT_BYTES = 5;
 constexpr unsigned CALLS_MOST = 32;
 
-// Each pair is a source and a target in one folder: one text, a case of
-// ASCII, a case of Unicode, and NFC to NFD. A volume that ignores case or
-// the Unicode form takes each pair as one entry.
 static const char *const TEXT_PAIRS[TEXTS][2] = {
     {"s", "s"}, {"s", "S"}, {"\xC3\xA9", "\xC3\x89"}, {"\xC3\xA9", "e\xCC\x81"},
 };
 
-// Each name starts with a byte below '/', in a path past the limit of the
-// system.
 static const char *const DEEP_NAME[DEEP_NAMES] = {
     ".x", "-x", " x", "\xC3\xA9x",
 };
