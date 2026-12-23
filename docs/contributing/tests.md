@@ -169,11 +169,14 @@ In `folders`, each item is the path of a program. Each text that starts with the
 `tests/case_rows.py` runs each row as such a case, in a process of its own, at the same time as the other rows.
 It starts the process, the script and the signals with `.toolchain/tools/signals.py`, as `test` does. It sets `C23_FAIL` from `fail` and `hold`.
 
-The answer of a row is the line `status <code>`, then each line of the output of its command, then of its helper. A command that does not end in 100 seconds gives `status None`.
+The answer of a row is the line `status <code>`, then each line of the output of its command that is not empty. A command that does not end in 110 seconds gives `status None`.
 In the answer, the folder of the row is the case folder again. So a row answers the same at each place in the table.
 
-A row claims `status <code>` as a line. The table states `sweep` with each function of the `fail` and `hold` of its rows.
-So it runs on the copy of the code in which calls can fail.
+The `claims` of a helper hold lines of its own output. For each such line that the helper does not write, the answer gets `case_rows.py: the helper lacks <line>`.
+So a row with a helper claims `lacks = ["case_rows.py: the helper lacks"]`. A helper ends with its resources held on purpose, so `--leaks` does not count it.
+
+A row claims `status <code>` as a line. A status that must not be 0 is `matches = ["(?m)^status -?[1-9][0-9]*$"]`, so a command that does not end fails.
+The table states `sweep` with each function of the `fail` and `hold` of its rows. So it runs on the copy of the code in which calls can fail.
 
 ## Groups
 
