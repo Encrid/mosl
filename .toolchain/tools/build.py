@@ -218,8 +218,8 @@ def shaped(mine, number, memo):
     import rewrite
     root, source, plain = rewrite.full(mine['root']), mine['sources'][number], mine['plain'][number]
     include = mine['include']
-    reached = reach(root, source, include + mine['flags'], memo)
-    if (source, include) != (plain, mine['plain_include']) and not mine['inputs'] and reached is not None:
+    reached = None if mine['inputs'] else reach(root, source, include + mine['flags'], memo)
+    if (source, include) != (plain, mine['plain_include']) and reached is not None:
         changed = changed_in(root, rewrite.full(root / mine['tree']), memo)
         if not changed.intersection(reached):
             source, include = plain, mine['plain_include']
