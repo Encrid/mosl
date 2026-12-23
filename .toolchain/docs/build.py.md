@@ -11,7 +11,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | --- | --- |
 | `tools(config, values)` | Finds each program of `[tools]`, and sets its variable. |
 | `leb(n)` | Gives a number as an unsigned LEB128, the format of the numbers of WebAssembly. |
-| `run_in(step, values)` | Runs the command of a step in its folder `cwd`, as *Steps* tells. |
+| `rooted(values)` | Gives the values with the paths of `{sources}`, `{include}`, `{output}`, `{objects}`, `{link}` and `{archives}` from the root. |
+| `run_in(step, values)` | Runs the command of a step in its folder `cwd`, with `rooted` values, as *Steps* tells. |
 | `do(step, values, unstamped)` | Does one step of a kind. |
 | `put(path, source)` | Writes a copy of `source` only if it is not there or is different. Then it gives the copy the mode of `source`, as *The deliverable* tells. |
 | `moved(path, tree)` | Gives the path in `tree` for a path of `src` or of `include`, and for each other path that `tree` holds. Else it gives the path. With no tree, it gives the path. |
@@ -28,6 +29,12 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
 | `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
 | `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
+| `reached_modules(start)` | Gives the path of a Python file and of each module next to it that it imports, and that they import in turn. An import inside a function counts too. It looks only for `<name>.py` next to the file: *The runner zig*. |
+| `own_modules()` | Gives `reached_modules` of `build.py`. |
+| `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
+| `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
+| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, after the program, from the folder of `cwd`. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
+| `artifact_step(plan, index, makers, values, memo)` | Gives the steps of the graph for one artifact, and the files that it links and that are not there: *The runner zig*. |
 | `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with the runner `zig`: *The runner zig*. It gives the name and the files of each artifact. |
 | `one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
 | `runner(config)` | Gives `[build] runner`, or `zig`. It stops on a different value. |
@@ -121,6 +128,17 @@ The graph has these steps:
 
 A file of `link` or of `archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
+
+In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
+Each file of `named_files` for the steps that `one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
+Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
+
+The case of `tests/shared/cases/build/step_inputs.toml` proves it with `tests/build/step_inputs.py`, over generated folders of tools and kinds. Each false row cuts one part of `build.py`.
+
+A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.
+`reached_modules` does not follow a package, `import a.b`, a relative import or `python -m`. It does not read the imports of a file that does not parse.
+
+A step must write only in `{out}`. A file that it writes in a different folder is an input of the next build. Then the step can run again on each build.
 
 ## The key of a compile
 
