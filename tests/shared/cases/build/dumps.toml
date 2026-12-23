@@ -1,0 +1,20 @@
+code = ["tests/build/dump_keys.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/locks.py"]
+
+[[case]]
+name = "the trees of the rewrite runs"
+run = ["{python}", "{root}/tests/build/dump_keys.py", "{root}", "{case}"]
+claims = { status = 0 }
+rows = [
+    { name = "dumps-2-variants-with-the-same-flags-make-1-tree", in = "variants", claims = { line = ["2 variants of 1 source make 1 tree: yes"] }, false = "variants named" },
+    { name = "dumps-a-macro-that-a-paste-can-make-keeps-a-tree-for-each-value", in = "pasted", claims = { line = ["a macro that ## can make keeps a tree for each value: yes"] }, false = "pasted blind" },
+    { name = "dumps-2-artifacts-that-differ-by-a-folder-and-by-flags-of-the-code-make-1-tree", in = "neutral", claims = { line = ["2 artifacts that differ by a folder and by flags of the code make 1 tree: yes"] }, false = "neutral counted" },
+    { name = "dumps-an-include-of-a-macro-makes-its-tree-again-in-each-run", in = "unscanned", claims = { line = ["an include of a macro makes its tree again in each run: yes"] }, false = "unscanned kept" },
+    { name = "dumps-a-change-of-rewrite.py-makes-a-new-tree", in = "code", claims = { line = ["a change of rewrite.py makes a new tree: yes"] }, false = "code same" },
+    { name = "dumps-a-changed-header-behind-an-isystem-header-of-its-name-first-in-the-command-makes-a-new-tree", in = "ordered", claims = { line = ["a changed header behind an -isystem header of its name first in the command makes a new tree: yes"] }, false = "ordered first" },
+    { name = "dumps-a-header-of-1-name-in-2-folders-keeps-a-tree-for-each-order-of-the-folders", in = "reversed", claims = { line = ["a header of 1 name in 2 folders keeps a tree for each order of the folders: yes"] }, false = "reversed same" },
+    { name = "dumps-a-changed-header-makes-a-new-tree", in = "header", claims = { line = ["a changed header makes a new tree: yes"] }, false = "header unread" },
+    { name = "dumps-a-second-run-with-no-change-dumps-nothing", in = "again", claims = { line = ["a second run with no change dumps nothing: yes"] }, false = "again unkept" },
+    { name = "dumps-a-second-run-waits-for-the-trees-with-a-line", in = "waits", claims = { line = ["a second run waits with a line: yes"] }, false = "waits other" },
+    { name = "dumps-2-folders-of-locks-share-the-dump-slots-of-the-machine", in = "shared", claims = { line = ["a run with another folder of locks waits for the dump slot of the machine: yes"] }, false = "shared apart" },
+    { name = "dumps-a-run-waits-for-the-key-that-another-run-dumps", in = "keyed", claims = { line = ["a run waits for the key that another run dumps: yes"] }, false = "keyed other" },
+]
