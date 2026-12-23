@@ -50,13 +50,16 @@ def machine():
 
 def opened(name, place=None):
     place = place or folder()
+    shared_place = place in (folder(), machine())
     place.mkdir(parents=True, exist_ok=True)
-    with contextlib.suppress(PermissionError):
-        place.chmod(0o1777)
+    if shared_place:
+        with contextlib.suppress(PermissionError):
+            place.chmod(0o1777)
     path = place / (name + '.lock')
     handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
-    with contextlib.suppress(PermissionError):
-        path.chmod(0o666)
+    if shared_place:
+        with contextlib.suppress(PermissionError):
+            path.chmod(0o666)
     return handle
 
 
@@ -69,14 +72,14 @@ def mine(name):
 
 
 @contextlib.contextmanager
-def held(names, group):
+def held(names, group, place=None):
     taken = []
     try:
         for name in sorted(names):
-            inner = mine(name)
+            inner = mine(name if place is None else str(Path(place) / name))
             inner.acquire()
             taken.append((inner, None))
-            handle = opened(name)
+            handle = opened(name, place)
             try:
                 if not took(handle):
                     print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)

@@ -368,7 +368,7 @@ def kept_tree(root, folder, key, command):
     path = folder / (key + '.json')
     if path.is_file() and not key.startswith(UNSCANNED):
         return json.loads(path.read_text(encoding='utf-8'))
-    with locks.held(['trees.' + key[-2:]], 'the trees'):
+    with locks.held(['trees.' + key[-2:]], 'the trees', folder / 'locks'):
         if path.is_file() and not key.startswith(UNSCANNED):
             return json.loads(path.read_text(encoding='utf-8'))
         with locks.one_of('dumps', SLOTS[0], 'the trees'):

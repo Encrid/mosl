@@ -183,7 +183,10 @@ The runs of other repositories and worktrees share these uses.
 When each use is held, a run writes `the trees: waits for a use dumps, which other runs hold`, and waits.
 
 `kept_tree` also takes the use `trees.<the last 2 characters of the key>` for each key that it dumps.
-A run that needs a key that another run dumps then waits for that key only, and reads its tree. It dumps it again only for a key of `UNSCANNED`.
+The lock of that use is in `<build>/trees/locks`, next to the trees that it guards.
+A run that needs a key that another run of the same build folder dumps then waits for that key only, and reads its tree. It dumps it again only for a key of `UNSCANNED`.
+A run of another worktree, or of another build folder, has its own trees. So it never waits for the key of this run.
+
 At its end, the phase writes `the trees: waited <seconds> s for other runs`.
 When it starts, the phase writes `the trees: <jobs> jobs need <trees> trees, <kept> of them kept from a run before, <jobs> at a time`.
 Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long phase is never silent.
@@ -221,7 +224,7 @@ Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long ph
 | `counted(flag, files, memo)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. |
 | `key_of(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
 | `Told(total)` | Counts the trees made, and writes the count each 30 seconds: *The dump phase*. |
-| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it with the use of the key and 1 use `dumps.<n>`, and keeps it in `folder`. |
+| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it and keeps it in `folder`. The dump holds the use of the key in `<folder>/locks`, and 1 use `dumps.<n>`. |
 | `dumping(jobs, trees, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase: *The dump phase*. |
 | `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. |
 | `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. |
