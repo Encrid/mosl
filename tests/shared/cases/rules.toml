@@ -77,18 +77,7 @@ claims = { status = 0, matches = ["(?m)^memory: holds for \\d+ seeds, digest "] 
 false = { run = ["{out}/rules_cut_zero{exe}", "{seeds}"] }
 
 [[case]]
-name = "rules: digests"
-run = ["{out}/rules{exe}", "{root}/tests/rules/digest.txt"]
-claims = { status = 0 }
-rows = [
-    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} names", claims = { line = ["names: holds for 16 seeds, digest 39b478ce8b464575"] }, false = "{case} names cut" },
-    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} flags", claims = { line = ["flags: holds for 16 seeds, digest 81581f804c96d7b9"] }, false = "{case} flags cut" },
-    { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{case} sizes", claims = { line = ["sizes: holds for 16 seeds, digest 2dba18b889e53175"] }, false = "{case} sizes cut" },
-    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{case} order", claims = { line = ["order: holds for 16 seeds, digest 134de740f67c6ecd"] }, false = "{case} order cut" },
-]
-
-[[case]]
-name = "rules: the guards of the cuts"
+name = "rules: the cases of a process of their own"
 run = ["{python}", "tests/case_rows.py", "{case}", "{toolchain}/tools"]
 claims = { status = 0 }
 rows = [
@@ -97,4 +86,8 @@ rows = [
     { name = "a build of the layer that sets MOSL_CUT_LISTED with no MOSL_TEST_BUILD stops at the guard of the cut", in = "{ run = ['{zig}', 'cc', '-target', 'x86_64-linux-gnu', '-std=c23', '-c', '-o', '{case}/move.o', '-D_GNU_SOURCE', '-DMOSL_CUT_LISTED', '-I{root}/include', '-I{root}/src/posix', '{root}/src/posix/move.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }", claims = { has = ["MOSL_CUT_LISTED cuts a step: only a test build sets it"], matches = ["(?m)^status -?[1-9][0-9]*$"] }, false = "{ run = ['{zig}', 'cc', '-target', 'x86_64-linux-gnu', '-std=c23', '-c', '-o', '{case}/move.o', '-D_GNU_SOURCE', '-DMOSL_CUT_LISTED', '-DMOSL_TEST_BUILD', '-I{root}/include', '-I{root}/src/posix', '{root}/src/posix/move.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }" },
     { name = "a build of the layer that sets MOSL_CUT_DEEP_NAME with no MOSL_TEST_BUILD stops at the guard of the cut", in = "{ run = ['{zig}', 'cc', '-target', 'x86_64-linux-gnu', '-std=c23', '-c', '-o', '{case}/parent.o', '-D_GNU_SOURCE', '-DMOSL_CUT_DEEP_NAME', '-I{root}/include', '-I{root}/src/posix', '{root}/src/posix/parent.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }", claims = { has = ["MOSL_CUT_DEEP_NAME cuts a step: only a test build sets it"], matches = ["(?m)^status -?[1-9][0-9]*$"] }, false = "{ run = ['{zig}', 'cc', '-target', 'x86_64-linux-gnu', '-std=c23', '-c', '-o', '{case}/parent.o', '-D_GNU_SOURCE', '-DMOSL_CUT_DEEP_NAME', '-DMOSL_TEST_BUILD', '-I{root}/include', '-I{root}/src/posix', '{root}/src/posix/parent.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }" },
     { name = "a build of the layer that sets MOSL_CUT_COMMIT_ZERO with no MOSL_TEST_BUILD stops at the guard of the cut", in = "{ run = ['{zig}', 'cc', '-target', 'x86_64-windows-gnu', '-std=c23', '-c', '-o', '{case}/memory.o', '-DMOSL_CUT_COMMIT_ZERO', '-I{root}/include', '-I{root}/src/windows', '{root}/src/windows/memory.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }", claims = { has = ["MOSL_CUT_COMMIT_ZERO cuts a step: only a test build sets it"], matches = ["(?m)^status -?[1-9][0-9]*$"] }, false = "{ run = ['{zig}', 'cc', '-target', 'x86_64-windows-gnu', '-std=c23', '-c', '-o', '{case}/memory.o', '-DMOSL_CUT_COMMIT_ZERO', '-DMOSL_TEST_BUILD', '-I{root}/include', '-I{root}/src/windows', '{root}/src/windows/memory.c'], env = { ZIG_GLOBAL_CACHE_DIR = '{case}/zig-cache', ZIG_LOCAL_CACHE_DIR = '{case}/zig-cache' } }" },
+    { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", in = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} names\\n\" }", claims = { line = ["names: holds for 16 seeds, digest 39b478ce8b464575", "status 0"] }, false = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} names cut\\n\" }" },
+    { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", in = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} flags\\n\" }", claims = { line = ["flags: holds for 16 seeds, digest 81581f804c96d7b9", "status 0"] }, false = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} flags cut\\n\" }" },
+    { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", in = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} sizes\\n\" }", claims = { line = ["sizes: holds for 16 seeds, digest 2dba18b889e53175", "status 0"] }, false = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} sizes cut\\n\" }" },
+    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", in = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} order\\n\" }", claims = { line = ["order: holds for 16 seeds, digest 134de740f67c6ecd", "status 0"] }, false = "{ run = ['{out}/rules{exe}', '{root}/tests/rules/digest.txt'], stdin = \"{case} order cut\\n\" }" },
 ]
