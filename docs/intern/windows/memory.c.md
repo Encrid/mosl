@@ -10,7 +10,7 @@ A commit calls `VirtualAlloc` again on the start of the range, with `MEM_COMMIT`
 Windows gives committed pages that hold zeros.
 
 `VirtualAlloc` refuses a commit of 0 bytes. Thus a commit of 0 bytes calls nothing and gives success, as `mprotect` of 0 bytes does on POSIX.
-The define `MOSL_CUT_COMMIT_ZERO` calls `VirtualAlloc` for 0 bytes again. Only the test build `rules_cut` sets it, and its `#error` stops each other build.
+The define `MOSL_CUT_COMMIT_ZERO` calls `VirtualAlloc` for 0 bytes again. Only the test build `rules_cut_zero` sets it, and its `#error` stops each other build.
 
 `os_release` frees all of a reservation by its base alone, with `VirtualFree` and `MEM_RELEASE`, so it does not use `reserve`.
 
