@@ -45,11 +45,11 @@ Its folder is `global` in `[build] cache` of `.toolchain/toolchain.toml`.
 The key is the target, the digest of `.toolchain/toolchain.toml`, the digest of the files of `.toolchain` that change a build, and the commit.
 A job that fails saves no cache.
 
-A job takes the newest entry of its target and digests. Else it takes the newest entry of its target and version of zig, which `.toolchain/toolchain.toml` pins.
+A job takes the newest entry of its target and digests. Else it takes the newest entry of its target and of the digest of `.toolchain/toolchain.toml`, which pins the version of zig.
 zig keys each object of the global cache by the digest of its inputs. Thus an older entry gives the same result as a new one.
 A new version of zig starts a new entry, so the entries do not grow with no end.
 
-`warm.yml` also keeps the local cache of zig and `build/trees`, the syntax trees of the copy in which calls can fail, in a second entry.
+`warm.yml` also keeps the local cache of zig in a second entry.
 `test --build` builds each artifact, the test programs too, so the entry holds their objects.
 
 Its key holds the target, the digest of the other files of `.toolchain` that change a build, the digest of `.toolchain/tools`, and the commit.
