@@ -80,7 +80,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `forms` | Each kind of a path, and the root of a drive. | None. |
 | `libraries` | A pin of an open library and of a closed one, the first time and again. | None. |
 | `holders` | A free file, a held file, a write to a locked file, the end of a holder, and the 2 kinds of a path. | Each odd seed has the long path. |
-| `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | None. |
+| `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | A seed that 4 divides connects to a port with no listener, since Windows takes 2 s for it. |
 | `edges` | A take with no change, and changes that do not fit. | 1 seed in 4 makes the changes that do not fit. |
 | `signals` | Each signal, each state of the child, a second signal, and an ignored interrupt. | The rest of the seed by 4 selects the state. |
 
