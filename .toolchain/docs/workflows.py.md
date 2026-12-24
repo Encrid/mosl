@@ -92,7 +92,7 @@ It also holds the digest of `.toolchain/project.toml` and `.toolchain/config`, w
 A job saves the cache directly after `fetch`, when no cache had its key. Thus also a job that fails later saves it, and a new run of a pull request starts warm.
 A pull request reads the caches of its own runs, of its base branch and of `main`. `warm.yml` saves one on `dev` and on `main`. A pull request that changes `toolchain.toml`, and a release before the end of `warm.yml`, find none.
 
-`release.yml` only reads it, since a cache of a tag serves only that tag. The archive of LLVM has its own key, and a job gets it after it saves this cache.
+`release.yml` only reads it, since a cache of a tag serves only that tag.
 
 ## The release
 

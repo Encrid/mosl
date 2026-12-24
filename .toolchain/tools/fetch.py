@@ -51,6 +51,10 @@ def kept(url, digest, folder, fetch, mirrors=None):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'lock', 'a+b') as lock:
         held(lock)
+        if path.is_file() and digest_of(path) != digest:
+            path.unlink()
+            print('%s in the archives has a different sha256: downloading it again' % path.name, file=sys.stderr,
+                  flush=True)
         if mirrors and not path.is_file():
             any(mirrored(address, path, digest, fetch) for address in mirrors())
         resumed = size_of(part) > 0

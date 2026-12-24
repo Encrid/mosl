@@ -70,7 +70,7 @@ Thus a project in a folder of another repository, and not at its top, keeps its 
 `kept` does these steps:
 
 1. It holds the lock of the folder of the digest. Thus 2 processes do not download 1 archive at the same time. The system frees the lock when a process ends, also when a process is killed.
-2. If the archive is there, it gives it.
+2. If the archive is there, it checks its digest again. If the digest is different, it writes `<archive> in the archives has a different sha256: downloading it again` to the standard error, and removes the archive. Else it gives it.
 3. Else it writes `downloading <archive> from byte <count>` to the standard error, and downloads the archive into the file `<archive>.part`. If that file holds bytes already, it asks the server only for the next bytes. Thus a killed download goes on. If the server sends all the bytes, it writes the file again.
 4. If the download stops before its end, it goes on from the new end. If the download gives no new byte, it stops: `<archive> stops at <count> bytes: run fetch again`.
 5. If the file has a different digest, it removes the file. A download that went on from kept bytes then starts again from byte 0, 1 time. Those bytes can be the fault.
