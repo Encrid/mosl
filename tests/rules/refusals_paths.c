@@ -176,7 +176,7 @@ const refusals_op_t REFUSALS_PATHS[] = {
         {"renameat", .on = REFUSALS_POSIX},
         {"fsync", .on = REFUSALS_POSIX}}},
     {"a remove of a folder", 3, put_tree, remove_tree,
-        {{"malloc", .on = REFUSALS_WINDOWS},
+        {{"malloc"},
         {"GetFileAttributesW", .on = REFUSALS_WINDOWS},
         {"SetFileAttributesW", .on = REFUSALS_WINDOWS | REFUSALS_SHALLOW},
         {"DeleteFileW", .on = REFUSALS_WINDOWS},

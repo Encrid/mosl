@@ -16,4 +16,6 @@ size_t os_get_root_end(const wchar_t *whole);
 
 wchar_t *os_get_whole(const char *path);
 
+bool os_is_kept(const char *path);
+
 #endif

@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -60,16 +61,23 @@ int os_remove_entry(int at, const char *name)
 
 int os_path_remove(const char *path)
 {
+    char *entry = os_copy_entry(path);
     const char *name = nullptr;
-    int at = os_open_parent(path, &name, false);
     struct stat st = {};
-    int found = at == -1 ? -1 : fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW);
+    int at = -1;
+    int found = -1;
     int removed = -1;
 
+    if (!entry)
+        return (-1);
+    at = os_open_parent(entry, &name, false);
+    if (at != -1)
+        found = fstatat(at, name, &st, AT_SYMLINK_NOFOLLOW);
     if (!found)
         removed = os_remove_entry(at, name);
     else if (errno == ENOENT || errno == ENOTDIR)
         removed = 1;
     os_close_parent(at);
+    free(entry);
     return (removed);
 }

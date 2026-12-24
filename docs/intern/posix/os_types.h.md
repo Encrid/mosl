@@ -111,6 +111,7 @@ A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet
 | `os_cond_wait(e, nanos)` | Waits on the condition of `e` until its flag is set or `nanos` nanoseconds pass. The caller holds the mutex of `e`. |
 | `os_open_search(at, name)` | Opens the folder `name` of the folder `at` for search only, and gives its descriptor, or -1. |
 | `os_get_last_start(path)` | The start of the last name of `path`. |
+| `os_copy_entry(path)` | The path of the entry that a remove takes: `docs/intern/posix/entry_name.c.md`. |
 | `os_open_parent(path, name, make)` | The folder before the last name of `path`. |
 | `os_close_parent(at)` | Closes a folder that `os_open_parent` gave. |
 | `os_sync_folder(at, name)` | Writes the entries of the folder of `name` in `at` to the disk. Gives 0 on success. |
