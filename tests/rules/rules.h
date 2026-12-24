@@ -16,6 +16,7 @@ constexpr size_t RULES_NAME = 512;
 constexpr unsigned RULES_TOLD = 16;
 constexpr size_t RULES_STACK = 1 << 16;
 constexpr unsigned RULES_REACH = 16;
+constexpr size_t RULES_SEEDS = 64;
 
 typedef struct {
     const char *rule;
@@ -23,6 +24,7 @@ typedef struct {
     uint64_t seed;
     uint64_t state;
     uint64_t digest;
+    uint64_t inputs;
     unsigned broken;
     unsigned cut;
     unsigned hits;

@@ -451,6 +451,17 @@ def graded(held, broken):
     return held, 'as written' if held else 'differs'
 
 
+def digests_differ(said):
+    lines = [line.split()[1:] for line in said.split('\n') if line.startswith('inputs: ')]
+    return bool(lines) and all(len(set(line)) > 1 for line in lines)
+
+
+def varied(held, broken, claims, said):
+    if held and not broken and any(claim.get('inputs') for claim in claims) and not digests_differ(said):
+        return False, 'differs: its line inputs: must give a digest of the inputs of each seed, and 2 must differ'
+    return graded(held, broken)
+
+
 def judged(config, group, broken, run):
     ends, claims, mine = run
     why = run_refusal(config, run)
@@ -467,7 +478,7 @@ def judged(config, group, broken, run):
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
     if refused and not (broken and held):
         return False, (ONLY if broken else UNNAMED) % refused[0], ends
-    return graded(held, broken) + (ends,)
+    return varied(held, broken, claims[:1], ends[0][1]) + (ends,)
 
 
 def answered(config, group, broken, run, rows, order):
@@ -503,7 +514,8 @@ def answered(config, group, broken, run, rows, order):
             continue
         held = claimed(rows[at]['claims'], lacks, code, blocks[place], mine)
         found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
-            if own[at] and not (flipped_of(broken, at) and held) else graded(held, flipped_of(broken, at))
+            if own[at] and not (flipped_of(broken, at) and held) \
+            else varied(held, flipped_of(broken, at), [claims[0], rows[at]['claims']], blocks[place])
     return found, tail
 
 
@@ -1047,7 +1059,8 @@ def measured(args):
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     swept(values, test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config)))
-    excepted = scoped(args, config.get('branches', {}).get('exception', []), 'path', probes)
+    excepted = scoped(args, config.get('branches', {}).get('exception', []), 'path',
+                      [*probes, *gaps])
     if args.group:
         print('branches: measured the code of the groups %s' % ', '.join(args.group))
     branches.reported(probes, gaps, hits, excepted, values['system'], named)

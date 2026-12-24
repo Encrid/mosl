@@ -5,7 +5,7 @@ name = "rules"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle"]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "rule: any generated name of UTF-8 round-trips through each call on a path, or a name past the limit is refused, keeps the outputs and leaves nothing", in = "{case} names", claims = { matches = ["(?m)^names: holds for \\d+ seeds"] }, false = "{case} names cut" },
     { name = "rule: any generated bit that is no flag makes os_file_write and os_path_move give -1 and do nothing, and any kind that is not known gives no base folder", in = "{case} flags", claims = { matches = ["(?m)^flags: holds for \\d+ seeds"] }, false = "{case} flags cut" },
@@ -28,7 +28,7 @@ name = "rules: files, locks and refusals"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle", "CloseHandle", "CreateDirectoryW", "CreateEventA", "CreateEventW", "CreateHardLinkW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "CreateSymbolicLinkW", "DeleteFileW", "FlushFileBuffers", "GetActiveProcessorCount", "GetEnvironmentStringsW", "GetEnvironmentVariableW", "GetExitCodeProcess", "GetFinalPathNameByHandleW", "GetFullPathNameW", "GetModuleFileNameW", "GetOverlappedResult", "GetProcAddress", "GetProcessAffinityMask", "InitializeProcThreadAttributeList", "LoadLibraryW", "MoveFileExW", "ReadDirectoryChangesW", "RemoveDirectoryW", "SHGetKnownFolderPath", "SetCurrentDirectoryW", "SetFileAttributesW", "WSAIoctl", "WSAStartup", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "_NSGetExecutablePath", "_fdopen", "_open_osfhandle", "accept", "bind", "chdir", "close", "connect", "fchmod", "fchmodat", "ferror", "fork", "fsync", "getsockname", "getsockopt", "inotify_add_watch", "inotify_init1", "ioctlsocket", "kevent", "kill", "kqueue", "linkat", "listen", "mkdirat", "os_core_array", "os_core_create", "os_core_start", "os_core_string", "os_folder_open", "os_lib_get_symbol", "os_lib_open", "os_mutex_create", "os_path_whole", "os_pidfd_open", "os_read_stream", "pipe", "pipe2", "poll", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init", "readlink", "realloc", "realpath", "recv", "recvfrom", "recvmsg", "sched_getaffinity", "select", "send", "sendto", "setsockopt", "socket", "strdup", "symlinkat", "sysconf", "waitid", "write", "VirtualAlloc", "mmap", "mprotect", "LoadLibraryExW", "GetModuleHandleExW", "dlopen", "dlsym", "FindNextFileW", "SetConsoleCtrlHandler", "signal", "pthread_getattr_np", "GetStdHandle"]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "rule: any generated steps of file calls on 4 names agree with a model of the files, and each entry and the count of entries agree after each step", in = "{case} files", claims = { matches = ["(?m)^files: holds for \\d+ seeds"] }, false = "{case} files cut" },
     { name = "rule: any generated steps of lock and unlock give 0 for a free file, 1 for a held file, and -1 and no handle when malloc or the lock call of the system is refused, and a later lock works", in = "{case} lock", claims = { matches = ["(?m)^lock: holds for \\d+ seeds"] }, false = "{case} lock cut" },
@@ -40,7 +40,7 @@ rows = [
 name = "rules: watches and children"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "rule: a watch gives no name past its depth", in = "{case} watch", claims = { matches = ["(?m)^watch: holds for \\d+ seeds"] }, false = "{case} watch cut1" },
     { name = "rule: a watch gives the name of each generated new, changed, removed and renamed entry down to its depth", in = "{case} watch", claims = { matches = ["(?m)^watch: holds for \\d+ seeds"] }, false = "{case} watch cut2" },
@@ -59,7 +59,7 @@ name = "rules: trees, programs, signals and edges"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 sweep = ["malloc", "calloc", "GetProcessAffinityMask", "sched_getaffinity", "WriteConsoleW"]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "rule: for any generated PATH, PATHEXT and folders of programs, os_path_find gives the first program of a model, and nullptr for no program", in = "{case} search", claims = { matches = ["(?m)^search: holds for \\d+ seeds"] }, false = "{case} search cut" },
     { name = "rule: for any generated state of the variables and any set of processors, the base folders and the count of processors agree with a model, and a free port takes a listener", in = "{case} system", claims = { matches = ["(?m)^system: holds for \\d+ seeds"] }, false = "{case} system cut" },
@@ -78,7 +78,7 @@ run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
 stdin = "{case} tree\n"
-claims = { status = 0, matches = ["(?m)^tree: holds for \\d+ seeds"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^tree: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
@@ -87,7 +87,7 @@ run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
 stdin = "{case} holders\n"
-claims = { status = 0, matches = ["(?m)^holders: holds for \\d+ seeds"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^holders: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
@@ -96,7 +96,7 @@ run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
 stdin = "{case} rooms\n"
-claims = { status = 0, matches = ["(?m)^rooms: holds for \\d+ seeds"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^rooms: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
@@ -105,7 +105,7 @@ run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
 stdin = "{case} starts\n"
-claims = { status = 0, matches = ["(?m)^starts: holds for \\d+ seeds"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^starts: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
@@ -115,7 +115,7 @@ seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
 sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle", "CloseHandle", "CreateDirectoryW", "CreateEventA", "CreateEventW", "CreateHardLinkW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "CreateSymbolicLinkW", "DeleteFileW", "FlushFileBuffers", "GetActiveProcessorCount", "GetEnvironmentStringsW", "GetEnvironmentVariableW", "GetExitCodeProcess", "GetFinalPathNameByHandleW", "GetFullPathNameW", "GetModuleFileNameW", "GetOverlappedResult", "GetProcAddress", "GetProcessAffinityMask", "InitializeProcThreadAttributeList", "LoadLibraryW", "MoveFileExW", "ReadDirectoryChangesW", "RemoveDirectoryW", "SHGetKnownFolderPath", "SetCurrentDirectoryW", "SetFileAttributesW", "WSAIoctl", "WSAStartup", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "_NSGetExecutablePath", "_fdopen", "_open_osfhandle", "accept", "bind", "chdir", "close", "connect", "fchmod", "fchmodat", "ferror", "fork", "fsync", "getsockname", "getsockopt", "inotify_add_watch", "inotify_init1", "ioctlsocket", "kevent", "kill", "kqueue", "linkat", "listen", "mkdirat", "os_core_array", "os_core_create", "os_core_start", "os_core_string", "os_folder_open", "os_lib_get_symbol", "os_lib_open", "os_mutex_create", "os_path_whole", "os_pidfd_open", "os_read_stream", "pipe", "pipe2", "poll", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init", "readlink", "realloc", "realpath", "recv", "recvfrom", "recvmsg", "sched_getaffinity", "select", "send", "sendto", "setsockopt", "socket", "strdup", "symlinkat", "sysconf", "waitid", "write", "VirtualAlloc", "mmap", "mprotect", "LoadLibraryExW", "GetModuleHandleExW", "dlopen", "dlsym", "FindNextFileW", "SetConsoleCtrlHandler", "signal", "pthread_getattr_np", "GetStdHandle"]
 stdin = "{case} refusals\n"
-claims = { status = 0, matches = ["(?m)^refusals: holds for \\d+ seeds"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^refusals: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
@@ -126,7 +126,7 @@ systems = ["posix"]
 process = "command"
 sweep = ["malloc"]
 stdin = "{case} wrap\n"
-claims = { status = 0, matches = ["(?m)^wrap: holds for \\d+ seeds$"] }
+claims = { status = 0, inputs = true, matches = ["(?m)^wrap: holds for \\d+ seeds$"] }
 false = { run = ["{out}/rules_cut{exe}", "{seeds}"] }
 
 [[case]]
@@ -136,7 +136,7 @@ seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 systems = ["posix"]
 process = "command"
 stdin = "{case} files\n"
-claims = { status = 0, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
+claims = { status = 0, inputs = true, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
 false = { run = ["{out}/rules_cut_link{exe}", "{seeds}"] }
 
 [[case]]
@@ -146,7 +146,7 @@ seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 systems = ["posix"]
 process = "command"
 stdin = "{case} files\n"
-claims = { status = 0, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
+claims = { status = 0, inputs = true, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
 false = { run = ["{out}/rules_cut_listed{exe}", "{seeds}"] }
 
 [[case]]
@@ -156,7 +156,7 @@ seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 systems = ["posix"]
 process = "command"
 stdin = "{case} files\n"
-claims = { status = 0, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
+claims = { status = 0, inputs = true, matches = ["(?m)^files: holds for \\d+ seeds, digest "] }
 false = { run = ["{out}/rules_cut_parent{exe}", "{seeds}"] }
 
 [[case]]
@@ -166,7 +166,7 @@ seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 systems = ["windows"]
 process = "command"
 stdin = "{case} memory\n"
-claims = { status = 0, matches = ["(?m)^memory: holds for \\d+ seeds, digest "] }
+claims = { status = 0, inputs = true, matches = ["(?m)^memory: holds for \\d+ seeds, digest "] }
 false = { run = ["{out}/rules_cut_zero{exe}", "{seeds}"] }
 
 [[case]]
