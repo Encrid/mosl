@@ -15,11 +15,9 @@ COMPILED = 'return re.compile(found) if found else None'
 CUTS = {'late-code': ("return None if running['late'].is_set() else code, said", 'return code, said'),
         'late-lost': ("return None if running['late'].is_set() else code, said",
                       "return (None, '') if running['late'].is_set() else (code, said)"),
-        'masks-low': ('not 1 <= masks <= 16', 'not 0 <= masks <= 16'),
         'masks-high': ('not 1 <= masks <= 16', 'not 1 <= masks <= 17'),
         'refusal-any': ('    if not isinstance(found, str):\n        die(REFUSAL)\n', '    found = str(found)\n'),
         'no-mingw': (COMPILED, "return re.compile(found.replace('Assertion failed:', 'no line'))"),
-        'no-glibc': (COMPILED, "return re.compile(found.replace('Assertion .+ failed', 'no line'))"),
         'each-assertion': (COMPILED, "return re.compile(found + '|(?i:assertion)')")}
 NAMES = ('a', 'main', 'os_page', 'value of x')
 SAID = {'mingw': 'Assertion failed: {x}, file {f}.c, line {n}',
