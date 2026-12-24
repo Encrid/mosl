@@ -6,6 +6,7 @@ This file opens the folder of the last name of a path, also past `PATH_MAX`, on 
 
 `os_open_parent` gives the folder of the last name of a path, and that name.
 `src/posix/folder_open.c`, `src/posix/folder.c`, `src/posix/file_write.c`, `src/posix/entry.c`, `src/posix/move.c` and `src/posix/remove.c` call it.
+A null path gives -1.
 With no `make`, a path shorter than `PATH_MAX` needs no walk: the folder is `AT_FDCWD`, and the name is the path.
 With `make`, the walk makes each folder before it opens it, for `src/posix/folder.c`.
 

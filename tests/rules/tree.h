@@ -79,6 +79,8 @@ void tree_check_edges(tree_t *t);
 
 void tree_check_names(const tree_t *t);
 
+void tree_check_null(const tree_t *t);
+
 void tree_lock(const char *path, bool locked, unsigned mode, bool folder);
 
 void tree_set_time(const char *path, int64_t seconds, uint32_t nanos);
