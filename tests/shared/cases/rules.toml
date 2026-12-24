@@ -205,8 +205,7 @@ sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformat
 stdin = "{case} refusals\n"
 claims = { status = 0, inputs = true, line = ["the rule refusals holds"] }
 false = [
-    { name = "the cut steps in src for refusals", systems = ["windows"], run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} refusals\n" },
-    { name = "the cuts of refusals", systems = ["posix"], stdin = "{case} refusals cut\n" },
+    { name = "the cuts of refusals", stdin = "{case} refusals cut\n" },
 ]
 
 [[case]]
