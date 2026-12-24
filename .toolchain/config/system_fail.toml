@@ -2,6 +2,7 @@
 pthread_mutex_init = "12"
 pthread_cond_init = "12"
 pthread_create = "12"
+CreateThread = "nullptr"
 pthread_attr_setstacksize = "22"
 CreateEventA = "nullptr"
 pthread_getattr_np = "12"

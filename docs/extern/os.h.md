@@ -403,6 +403,9 @@ The layer writes it with one call of the system, past the buffer of `stdio`.
 So a program that keeps its lines in a buffer must flush each line as it writes it, for example with `fflush`.
 Else the line of the signal can come before older lines. On Windows, `_IOLBF` gives a full buffer, so a line buffer does not do it.
 
+On Windows, the flag is set after the line is written. Thus a program that ends as soon as it sees the flag still gives the line.
+If the output is full, the line waits for it, and the flag comes about 100 ms later.
+
 On Linux and macOS, these signals are `SIGINT`, `SIGTERM` and `SIGHUP`.
 A signal that the parent made the process ignore stays ignored, for example `SIGHUP` under `nohup`.
 The process also ignores `SIGPIPE`. Thus a write to a closed output fails, and does not end the process.
