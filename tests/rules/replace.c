@@ -52,6 +52,7 @@ static bool put_version(rules_run_t *run, const char *path, unsigned version,
     memset(room, 'a' + (int)(version % 26), len);
     if (run->cut)
         room[len / 2] = '-';
+    rules_took(run, len);
     return (!os_file_write(path, room, len, 0));
 }
 
