@@ -33,6 +33,7 @@ typedef struct {
 } rules_run_t;
 
 typedef struct {
+    const char *rule;
     const char *name;
     void (*check)(rules_run_t *run);
     bool digest;

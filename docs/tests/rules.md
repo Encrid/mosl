@@ -10,7 +10,7 @@ The start of the stream is the first output of SplitMix64 for the seed. Thus 2 a
 Thus a seed gives the same inputs on each run and on each system.
 
 Each rule is a case with a process of its own, and gets its seeds in a file from `test`. A table would run its true rows again for each world of `--break`, and again in the reverse order.
-The rows with a digest, in the table of the processes of `rules.toml`, read the seeds 1 to 16 of `tests/rules/digest.txt`.
+The case of the digests reads the seeds 1 to 16 of `tests/rules/digest.txt`.
 
 Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
 The digest is FNV-1a over the result of each check, and over the lengths, bits and kinds that the rule makes. It holds no time, no address and no id of a thread.
@@ -20,9 +20,32 @@ It holds no seed, no path and no time. A generator that draws a constant gives t
 
 ## The rules
 
-Each rule checks the statements of `docs/extern/os.h.md` that the table names.
+A rule is 1 case, and it has 1 part or more. The program takes the name of a rule or of a part. The last line of a run tells if the rule holds.
+The list `false` of the case names the faults of the rule. `--break` runs the rule 1 time for each fault, and each run must break it.
 
-| Rule | The statements | The inputs of a seed | The cut |
+| Rule | The parts |
+| --- | --- |
+| `paths` | `names`, `flags`, `files`, `tree` |
+| `replace` | `replace` |
+| `scale` | `scale` |
+| `changes` | `watch`, `edges` |
+| `locks` | `lock`, `holders` |
+| `signals` | `signals` |
+| `processes` | `process`, `children`, `starts` |
+| `output` | `output` |
+| `sockets` | `datagrams`, `connections`, `rooms` |
+| `time` | `clock`, `order` |
+| `ranges` | `memory`, `sizes` |
+| `threads` | `stacks`, `wrap` |
+| `libraries` | `libraries` |
+| `variables` | `environment`, `search`, `system` |
+| `forms` | `forms`, on Windows only |
+| `refusals` | `refusals` |
+| `streams` | `streams` |
+
+Each part checks the statements of `docs/extern/os.h.md` that the table names.
+
+| Part | The statements | The inputs of a seed | The cut |
 | --- | --- | --- | --- |
 | `names` | `docs/extern/os.h.md`, *The files*, and the rows of `os_folder_read_file`, `os_get_file_info`, `os_folder_entry_size` and `os_path_remove`. | A name of 1 to 400 letters, digits, `-`, `_`, and inner spaces and dots, with 255 and 256 at the edge. Each seed that 4 divides gets a name of 256 to 259 bytes. Or a name of 1 to 60 characters of 1 to 4 bytes of UTF-8. Then 0 to 599 bytes of any value. | A long name is cut to 255 bytes before the write, as a layer that cuts a name in place of a refusal. |
 | `flags` | `docs/extern/os.h.md`, *enum os_move_flag*, and the row of `os_folder_base`. | A word of 32 bits with 1 bit or more that is not a flag, for `os_file_write` and for `os_path_move`. In 1 draw of 4, it is the lowest bit that is not a flag, alone. In 1 more draw of 4, it is bit 31 alone. A kind of 0, `OS_FOLDER_LOCAL` + 1 or `UINT32_MAX`, each in 1 draw of 8, else a kind above `OS_FOLDER_LOCAL`. | The call gets only its known bits, as a layer with no check of the bits. The kind is `OS_FOLDER_USER`. |
@@ -81,7 +104,7 @@ The current folder is a folder of the tree for these names, so a fault of the la
 
 Each rule writes the seeds that reach each kind of its inputs, as `docs/contributing/tests.md`, *Rules*, tells.
 
-| Rule | The kinds | The forced inputs |
+| Part | The kinds | The forced inputs |
 | --- | --- | --- |
 | `names` | A name of 255 bytes, a name past 255 bytes, a name of UTF-8. | A seed with a rest of 2 by 4 gets a name of 255 bytes. |
 | `flags` | The lowest bit that is no flag, bit 31, other bits. The kind 0, the kind after `OS_FOLDER_LOCAL`, the kind `UINT32_MAX`, other kinds. | The rest of the seed by 4 below 2 forces the edge of the bits. The rest by 8 below 3 forces the edge of the kind. |
@@ -144,7 +167,7 @@ A lookup in the folder of `t` alone must make 1 counted call or more. A count th
 - On Windows, `files` accepts a refused move onto a name whose file lost a link. Both names must then still have a file, and the move must work after a remove of `to`.
   Each run writes how many of these moves were refused. More than 2 and a quarter of them break the rule, so a real fault does not hide there.
 - The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
-- The rule `wrap` runs in a case of its own, on Linux and macOS only, because its cut is a build and not a row. Windows does not round the stack, and it allocates before `CreateThread` refuses the stack. Each call of pthread in the start comes after its `malloc`, so no allocation also means no call of pthread.
+- The cut of `wrap` is a build for Linux and macOS only. Windows does not round the stack, and it allocates before `CreateThread` refuses the stack, so `wrap` claims no allocation there. Each call of pthread in the start comes after its `malloc`, so no allocation also means no call of pthread.
 - `refusals` names the calls of each system. A function can do its work without some calls, for example a move without `SetFileInformationByHandle`. The list marks such a call `may`, and the function must then do all of its work. The field `on` names the systems where the function must make the call. On such a system, a call that the rule never refuses breaks the rule. The field `most` limits the refused calls of 1 name, and `also` names a call that the rule refuses together with it.
 - `order` waits with no bound after it sets the event, so a set that the event keeps lets the wait end. A lost set stops the run at the bound of the case.
 - The rule `order` finds a mutex that does not keep a turn only if 2 threads run at the same time. The cut of `order` is on the lock of a file. It breaks a seed that takes a held lock again, and almost each seed does.
