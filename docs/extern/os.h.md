@@ -652,8 +652,6 @@ On Windows, each gives -1 for these paths, and changes nothing:
 On Linux and macOS, `a.`, `...`, `a:b` and `NUL` are names as each other name.
 Each other call of Windows acts on the entry that the system takes. None of them takes an entry or its bytes away.
 
-`os_path_remove`, `os_path_move` and `os_file_write` never act on such another entry: on Windows, each gives -1 for such a path, and changes nothing.
-Each other call of Windows acts on the entry with the shorter name. None of them takes an entry or its bytes away.
 
 `os_link_make` makes `path` a symbolic link to `target`. A relative `target` starts in the folder of `path`.
 An empty `target` gives -1 on each system, because a link to no path is of no use.

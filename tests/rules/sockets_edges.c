@@ -39,7 +39,7 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     rules_expect(run, "a receive with no datagram", os_udp_receive(b, nullptr,
         room, size), 0);
     if (early)
-        rules_end_early("select");
+        rules_end_early("select", "poll");
     start = os_get_now();
     rules_expect(run, "a wait with no datagram", os_socket_wait(b, nanos), 1);
     rules_expect(run, "a wait that ends before its time",
