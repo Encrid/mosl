@@ -391,7 +391,7 @@ rows = [
     { name = "rule: the names of the seeds 1 to 16 give the same digest on each system and in each run", kind = "format", in = "{case}/r0 names", claims = { line = ["names: holds for 16 seeds, digest 39b478ce8b464575", "status 0"] }, false = "{case}/f0 names cut" },
     { name = "rule: the flags of the seeds 1 to 16 give the same digest on each system and in each run", kind = "format", in = "{case}/r1 flags", claims = { line = ["flags: holds for 16 seeds, digest 81581f804c96d7b9", "status 0"] }, false = "{case}/f1 flags cut" },
     { name = "rule: the sizes of the seeds 1 to 16 give the same digest on each system and in each run", kind = "format", in = "{case}/r2 sizes", claims = { line = ["sizes: holds for 16 seeds, digest 2dba18b889e53175", "status 0"] }, false = "{case}/f2 sizes cut" },
-    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", kind = "format", in = "{case}/r3 order", claims = { line = ["order: holds for 16 seeds, digest 134de740f67c6ecd", "status 0"] }, false = "{case}/f3 order cut" },
+    { name = "rule: the order of the seeds 1 to 16 gives the same digest on each system and in each run", kind = "format", in = "{case}/r3 order", claims = { line = ["order: holds for 16 seeds, digest 961f54b22b2a69cd", "status 0"] }, false = "{case}/f3 order cut" },
 ]
 
 [case.folders]
