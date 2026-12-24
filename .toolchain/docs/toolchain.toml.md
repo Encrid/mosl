@@ -11,6 +11,8 @@ It is the same in each project, and a project does not change it.
 | `version` | The pinned version of zig. |
 | `folder` | The folder that `fetch` fills with zig, from the folder of `project.py`. |
 | `url` | The address of the archive. `fetch` puts the values in `{version}`, `{host}` and `{format}`. |
+| `mirrors` | The address of the list of the community mirrors of zig: `.toolchain/docs/fetch.py.md`, *The mirrors*. |
+| `source` | The name that `fetch` gives to a mirror in the parameter `source` of the address. The rules of the mirrors ask for it. |
 | `archives.<target>` | For a machine of the target: the `host` and the `format` of the archive, and its `sha256` digest. |
 
 ## [fetch]
@@ -19,6 +21,10 @@ It is the same in each project, and a project does not change it.
 | --- | --- |
 | `archives` | The folder of the archives that `fetch` downloads: `.toolchain/docs/fetch.py.md`, *The shared archives*. |
 | `timeout` | The seconds that a download waits for its next bytes. |
+| `mirror_timeout` | The seconds that a download from a mirror waits for its next bytes. After this time, `fetch` also measures the speed of the mirror. |
+| `mirror_rate` | The fewest bytes for each second that a mirror gives, on average from its start. `fetch` leaves a slower mirror. |
+| `mirror_size` | The most bytes that `fetch` takes from a mirror in 1 download. |
+| `mirrors_age` | The seconds that `fetch` keeps the list of the mirrors. The rules of the mirrors tell 1 day. |
 
 ## [build]
 

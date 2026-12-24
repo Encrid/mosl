@@ -5,13 +5,24 @@
 */
 #include "os_types.h"
 
+#if defined(MOSL_CUT_COMMIT_ZERO) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_COMMIT_ZERO cuts a step: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_COMMIT_ZERO
+constexpr size_t COMMIT_LEAST = 0;
+#else
+constexpr size_t COMMIT_LEAST = 1;
+#endif
+
 void *os_reserve(size_t reserve, size_t commit)
 {
     void *base = VirtualAlloc(nullptr, reserve, MEM_RESERVE, PAGE_NOACCESS);
 
     if (!base)
         return (nullptr);
-    if (!VirtualAlloc(base, commit, MEM_COMMIT, PAGE_READWRITE)) {
+    if (commit >= COMMIT_LEAST
+        && !VirtualAlloc(base, commit, MEM_COMMIT, PAGE_READWRITE)) {
         VirtualFree(base, 0, MEM_RELEASE);
         return (nullptr);
     }
@@ -20,7 +31,8 @@ void *os_reserve(size_t reserve, size_t commit)
 
 int os_commit(void *base, size_t bytes)
 {
-    return (!VirtualAlloc(base, bytes, MEM_COMMIT, PAGE_READWRITE));
+    return (bytes >= COMMIT_LEAST
+        && !VirtualAlloc(base, bytes, MEM_COMMIT, PAGE_READWRITE));
 }
 
 void os_release(void *base, [[maybe_unused]] size_t reserve)

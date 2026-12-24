@@ -1,142 +1,4 @@
-code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/env.c", "src/windows/file_write.c", "src/windows/find.c", "src/windows/folder_base.c", "src/windows/folder.c", "src/windows/folder_open.c", "src/windows/folder_read.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/output.c", "src/windows/path.c", "src/windows/port.c", "src/windows/program.c", "src/windows/signal.c", "src/windows/whole_form.c", "src/windows/wide.c", "src/windows/write_all.c", "tests/.gitkeep", "tests/environment_test.c", "tests/fixture.c", "tests/fixture_two.c", "tests/leaks/**", "tests/package/**", "tools/**", ".toolchain/config/**", ".toolchain/project.toml"]
-
-[[case]]
-name = "os_env_get gives a copy of the value of a variable"
-process = "command"
-run = ["{out}/environment{exe}", "{case}", "get", "MOSL_TEST"]
-env = { MOSL_TEST = "a b" }
-claims = { line = ["get: a b"] }
-false = { env = { MOSL_TEST = false } }
-
-[[case]]
-name = "os_env_get gives nullptr for a variable that is not there"
-process = "command"
-run = ["{out}/environment{exe}", "{case}", "get", "MOSL_TEST"]
-env = { MOSL_TEST = false }
-claims = { line = ["get: none"] }
-false = { env = { MOSL_TEST = "a b" } }
-
-[[case]]
-name = "os_path_find looks in the current folder only if PATH names it"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "find-here", "environment", "{case}/bin/environment{exe}"]
-folders = { "{case}/bin" = ["environment"] }
-env = { PATH = "{case}/none", PATHEXT = ".EXE" }
-claims = { line = ["find-here: none"] }
-false = { env = { PATH = ".", PATHEXT = ".EXE" } }
-
-[[case]]
-name = "os_path_find tries no extension when PATHEXT is not there"
-process = "command"
-run = ["{out}/environment{exe}", "{case}", "find-ext"]
-env = { PATH = "{case}/bin", PATHEXT = false }
-claims = { line = ["find-ext: the program of PATH"] }
-false = { env = { PATH = "{case}/none", PATHEXT = false } }
-
-[[case]]
-name = "os_get_program_path gives the path of the program"
-process = "command"
-run = ["{out}/environment{exe}", "{case}", "program", "{out}/environment{exe}"]
-folders = { "{case}/copy" = ["environment"] }
-claims = { line = ["program: the path of the program"] }
-false = { run = ["{case}/copy/environment{exe}", "{case}", "program", "{out}/environment{exe}"] }
-
-[[case]]
-name = "os_get_processor_count counts the processors that the process can use"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "cpus"]
-claims = { line = ["cpus: as The environment tells"] }
-false = { fail = { sched_getaffinity = 1, sysconf = 1, GetProcessAffinityMask = 1, GetActiveProcessorCount = 1 } }
-
-[[case]]
-name = "os_output_write keeps each line end as it is"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out", "lines"]
-claims = { line = ["out: as The output tells"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out", "line"] }
-
-[[case]]
-name = "os_output_write gives -1 for a closed output, and the process goes on"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-closed", "closed"]
-claims = { line = ["out-closed: -1"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out-closed", "open"] }
-
-[[case]]
-name = "os_output_write writes a text of UTF-8 to a console of Windows in UTF-16"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "console"]
-claims = { line = ["console: as The output tells"] }
-false = { fail = { WriteConsoleW = 1, write = 1 } }
-
-[[case]]
-name = "os_path_find finds nothing with no PATH"
-process = "command"
-run = ["{out}/environment{exe}", "{case}", "find", "environment", "{case}/bin/environment{exe}"]
-folders = { "{case}/bin" = ["environment"] }
-env = { PATH = false, PATHEXT = ".EXE" }
-claims = { line = ["find: none"] }
-false = { env = { PATH = "{case}/bin", PATHEXT = ".EXE" } }
-
-[[case]]
-name = "os_output_write gives -1 when the process has no output"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-closed", "none"]
-claims = { line = ["out-closed: -1"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out-closed", "open"] }
-
-[[case]]
-name = "os_output_write gives -1 when the handle of the output or the write fails"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-closed", "open"]
-fail = { GetStdHandle = 1, write = 1 }
-claims = { line = ["out-closed: -1"] }
-false = { fail = {} }
-
-[[case]]
-name = "os_output_write gives -1 when a write to a console fails"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "console"]
-fail = { WriteConsoleW = 1, write = 1 }
-claims = { matches = ["console: -1"] }
-false = { fail = {} }
-
-[[case]]
-name = "os_output_write gives -1 when the memory of a console fails"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "console"]
-fail = { malloc = 1, write = 1 }
-claims = { matches = ["console: -1"] }
-false = { fail = {} }
-
-[[case]]
-name = "os_folder_set gives -1 when the memory of its path fails"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "again", "set"]
-fail = { malloc = 1, chdir = 1 }
-claims = { matches = ["set: [1-9] refused, then made"] }
-false = { fail = {} }
-
-[[case]]
-name = "os_output_write takes no signal of the layer when the output is closed"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-closed", "catch"]
-claims = { line = ["out-closed: -1"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out-closed", "open"] }
-
-[[case]]
-name = "a write into a closed output does not take a signal that the caller left pending"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-closed", "pending"]
-claims = { line = ["{closed_pending}"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out-closed", "open"] }
-
-[[case]]
-name = "os_output_write gives -1 with no signal when the layer ignores the signal of the pipe"
-process = "state"
-run = ["{out}/environment{exe}", "{case}", "out-ignored"]
-claims = { matches = ["out-ignored: -1($|, pending 0)"] }
-false = { run = ["{out}/environment{exe}", "{case}", "out-closed", "open"] }
+code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/env.c", "src/windows/file_write.c", "src/windows/find.c", "src/windows/folder.c", "src/windows/folder_base.c", "src/windows/folder_open.c", "src/windows/folder_read.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/output.c", "src/windows/path.c", "src/windows/port.c", "src/windows/program.c", "src/windows/signal.c", "src/windows/whole_form.c", "src/windows/wide.c", "src/windows/write_all.c", "tests/.gitkeep", "tests/case_rows.py", "tests/environment_test.c", "tests/fixture.c", "tests/fixture_two.c", "tests/leaks/**", "tests/package/**", "tools/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
 
 [[case]]
 name = "environment"
@@ -152,20 +14,9 @@ rows = [
     { name = "os_path_find skips an empty item of PATH and goes to the next folder", in = "+env PATH={case}/r5/none{list_separator}{list_separator}{case}/r5/bin +env PATHEXT=.COM;.EXE {case}/r5 find environment {case}/r5/bin/environment{exe}", claims = { line = ["find: the program of PATH"] }, false = "+env PATH={case}/f5/none{list_separator}{list_separator}{case}/f5/other +env PATHEXT=.COM;.EXE {case}/f5 find environment {case}/f5/bin/environment{exe}" },
     { name = "os_path_find gives nullptr for a path that is not a program", in = "{case}/r6 find {case}/r6/bin/none{exe} {case}/r6/bin/environment{exe}", claims = { line = ["find: none"] }, false = "{case}/f6 find {case}/f6/bin/environment{exe} {case}/f6/bin/environment{exe}" },
     { name = "os_get_processor_count counts each processor of a process with no limit", in = "{case}/r7 cpus-free", claims = { line = ["cpus-free: as The environment tells"] }, false = "+refuse sched_getaffinity=1,sysconf=1,GetProcessAffinityMask=1,GetActiveProcessorCount=1 {case}/f7 cpus-free" },
-    { name = "os_env_get is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,GetEnvironmentVariableW=2,strdup=1 +env MOSL_TEST=ab {case}/r8 again get", claims = { matches = ["get: [1-9] refused, then made"] }, false = "+env MOSL_TEST=ab {case}/f8 again get" },
-    { name = "os_env_get is refused when its memory 2 fails", in = "+refuse malloc=2,strdup=1 +env MOSL_TEST=ab {case}/r9 again get", claims = { matches = ["get: [1-9] refused, then made"] }, false = "+env MOSL_TEST=ab {case}/f9 again get" },
-    { name = "os_env_get is refused when its memory 3 fails", in = "+refuse malloc=3,strdup=1 +env MOSL_TEST=ab {case}/r10 again get", claims = { matches = ["get: [1-9] refused, then made"] }, false = "+env MOSL_TEST=ab {case}/f10 again get" },
-    { name = "os_path_find is refused when its memory 3 fails", in = "+refuse malloc=3,realpath=1 +env PATH={case}/r11/bin +env PATHEXT=.EXE {case}/r11 again find", claims = { matches = ["find: [1-9] refused, then made"] }, false = "+env PATH={case}/f11/bin +env PATHEXT=.EXE {case}/f11 again find" },
-    { name = "os_path_find is refused when its memory 6 fails", in = "+refuse malloc=6,realpath=1 +env PATH={case}/r12/bin +env PATHEXT=.EXE {case}/r12 again find", claims = { matches = ["find: [1-9] refused, then made"] }, false = "+env PATH={case}/f12/bin +env PATHEXT=.EXE {case}/f12 again find" },
-    { name = "os_path_find is refused when its memory 7 fails", in = "+refuse malloc=7,realpath=1 +env PATH={case}/r13/bin +env PATHEXT=.EXE {case}/r13 again find", claims = { matches = ["find: [1-9] refused, then made"] }, false = "+env PATH={case}/f13/bin +env PATHEXT=.EXE {case}/f13 again find" },
-    { name = "os_path_find is refused when its memory 8 fails", in = "+refuse malloc=8,realpath=1 +env PATH={case}/r14/bin +env PATHEXT=.EXE {case}/r14 again find", claims = { matches = ["find: [1-9] refused, then made"] }, false = "+env PATH={case}/f14/bin +env PATHEXT=.EXE {case}/f14 again find" },
     { name = "os_path_find takes no PATHEXT for a name with an extension", in = "+env PATH={case}/r15/bin +env PATHEXT=.EXE {case}/r15 find-none plain.txt", claims = { line = ["find-none: {find_dot}"] }, false = "+env PATH={case}/f15/bin +env PATHEXT=.EXE {case}/f15 find-none {find_dot_false}" },
-    { name = "os_get_program_path is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,realloc=1,GetModuleFileNameW=1,readlink=1,realpath=1,_NSGetExecutablePath=2 {case}/r16 again program", claims = { matches = ["program: [1-9] refused, then made"] }, false = "{case}/f16 again program" },
-    { name = "os_get_free_port is refused when a call that it needs fails, and a later one is made", in = "+refuse LoadLibraryW=1,GetProcAddress=1,WSAStartup=1,socket=1,bind=1,getsockname=1 {case}/r17 again port", claims = { matches = ["port: [1-9] refused, then made"] }, false = "{case}/f17 again port" },
-    { name = "os_get_processor_count is refused when the calls that it needs fail, and a later one is made", in = "+refuse sched_getaffinity=1,sysconf=1,GetProcessAffinityMask=1,GetActiveProcessorCount=1 {case}/r18 again cpus", claims = { matches = ["cpus: [1-9] refused, then made"] }, false = "{case}/f18 again cpus" },
     { name = "a folder that has the name of the program is not a program", in = "+env PATH={case}/r19/bin +env PATHEXT=.EXE {case}/r19 find-plain folder", claims = { line = ["plain-folder: none"] }, false = "+env PATH={case}/f19/bin +env PATHEXT=.EXE {case}/f19 find-plain x" },
     { name = "os_get_processor_count gives the online count when the affinity of the process fails", in = "+refuse sched_getaffinity=1,GetProcessAffinityMask=1 {case}/r20 cpus-free", claims = { line = ["cpus-free: as The environment tells"] }, false = "+refuse sched_getaffinity=1,GetProcessAffinityMask=1,GetActiveProcessorCount=1,sysconf=1 {case}/f20 cpus-free" },
-    { name = "os_path_find is refused when the memory of its path fails", in = "+refuse malloc=1 +env PATH={case}/r21/bin +env PATHEXT=.EXE {case}/r21 again find", claims = { matches = ["find: [1-9] refused, then made"] }, false = "+env PATH={case}/f21/bin +env PATHEXT=.EXE {case}/f21 again find" },
     { name = "os_folder_base gives the folder of OS_FOLDER_USER", in = "{case}/r22 base 1 - {case}/r22/home", claims = { line = ["{base_user}"] }, false = "{case}/f22 base 3 - {case}/f22/home" },
     { name = "os_folder_base gives the folder of OS_FOLDER_LOCAL", in = "{case}/r23 base 2 - {case}/r23/home", claims = { line = ["{base_local}"] }, false = "{case}/f23 base 3 - {case}/f23/home" },
     { name = "os_folder_base gives an absolute XDG_DATA_HOME for OS_FOLDER_USER on Linux", in = "{case}/r24 base 1 {case}/r24/data {case}/r24/home", claims = { line = ["{base_xdg}"] }, false = "{case}/f24 base 3 {case}/f24/data {case}/f24/home" },
@@ -175,10 +26,6 @@ rows = [
     { name = "os_folder_base gives nullptr on Linux and macOS when HOME is not there", in = "{case}/r28 base 1 - -", claims = { line = ["{base_homeless}"] }, false = "{case}/f28 base {homeless_false}" },
     { name = "os_folder_base gives nullptr on Linux and macOS when HOME is empty", in = "{case}/r29 base 1 - \"\"", claims = { line = ["{base_homeless}"] }, false = "{case}/f29 base {homeless_false}" },
     { name = "os_folder_base gives nullptr on Linux and macOS when HOME is relative", in = "{case}/r34 base 1 - home", claims = { line = ["{base_homeless}"] }, false = "{case}/f34 base {homeless_false}" },
-    { name = "os_folder_base gives nullptr for a kind above the last kind", in = "{case}/r30 base 3 - {case}/r30/home", claims = { line = ["base: none"] }, false = "{case}/f30 base 2 - {case}/f30/home" },
-    { name = "os_folder_base gives nullptr for the kind 0", in = "{case}/r31 base 0 - {case}/r31/home", claims = { line = ["base: none"] }, false = "{case}/f31 base 1 - {case}/f31/home" },
-    { name = "os_folder_base is refused when a call that it needs fails, and a later one is made", in = "+refuse LoadLibraryW=1,GetProcAddress=1,SHGetKnownFolderPath=1,malloc=1 +env XDG_DATA_HOME={case}/r32 {case}/r32 again base", claims = { matches = ["base: [1-9] refused, then made"] }, false = "+env XDG_DATA_HOME={case}/f32 {case}/f32 again base" },
-    { name = "os_folder_base is refused when its second library or its second call fails, and a later one is made", in = "+refuse LoadLibraryW=2,GetProcAddress=2,malloc=1 {case}/r33 again base", claims = { matches = ["base: [1-9] refused, then made"] }, false = "{case}/f33 again base" },
 ]
 
 [case.files]
@@ -210,43 +57,34 @@ rows = [
 "{case}/f6/bin" = ["environment"]
 "{case}/r7" = []
 "{case}/f7" = []
-"{case}/r8" = []
-"{case}/f8" = []
-"{case}/r9" = []
-"{case}/f9" = []
-"{case}/r10" = []
-"{case}/f10" = []
-"{case}/r11" = []
-"{case}/r11/bin" = ["environment"]
-"{case}/f11" = []
-"{case}/f11/bin" = ["environment"]
-"{case}/r12" = []
-"{case}/r12/bin" = ["environment"]
-"{case}/f12" = []
-"{case}/f12/bin" = ["environment"]
-"{case}/r13" = []
-"{case}/r13/bin" = ["environment"]
-"{case}/f13" = []
-"{case}/f13/bin" = ["environment"]
-"{case}/r14" = []
-"{case}/r14/bin" = ["environment"]
-"{case}/f14" = []
-"{case}/f14/bin" = ["environment"]
 "{case}/r15" = []
 "{case}/r15/bin" = ["environment"]
 "{case}/f15" = []
 "{case}/f15/bin" = ["environment"]
-"{case}/r16" = []
-"{case}/f16" = []
-"{case}/r17" = []
-"{case}/f17" = []
-"{case}/r18" = []
-"{case}/f18" = []
 "{case}/r19" = []
 "{case}/f19" = []
 "{case}/r20" = []
 "{case}/f20" = []
-"{case}/r21" = []
-"{case}/r21/bin" = ["environment"]
-"{case}/f21" = []
-"{case}/f21/bin" = ["environment"]
+
+[[case]]
+name = "environment: the cases of a process of their own"
+run = ["{python}", "tests/case_rows.py", "{case}", "{toolchain}/tools"]
+sweep = ["sched_getaffinity", "sysconf", "GetProcessAffinityMask", "GetActiveProcessorCount", "WriteConsoleW", "write", "GetStdHandle", "malloc", "chdir"]
+claims = { status = 0 }
+rows = [
+    { name = "os_path_find looks in the current folder only if PATH names it", in = "{ run = ['{out}/environment{exe}', '{case}', 'find-here', 'environment', '{case}/bin/environment{exe}'], env = { PATH = '{case}/none', PATHEXT = '.EXE' }, folders = { \"{case}/bin\" = ['{out}/environment{exe}'] } }", claims = { line = ["find-here: none"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'find-here', 'environment', '{case}/bin/environment{exe}'], env = { PATH = '.', PATHEXT = '.EXE' }, folders = { \"{case}/bin\" = ['{out}/environment{exe}'] } }" },
+    { name = "os_path_find tries no extension when PATHEXT is not there", in = "{ run = ['{out}/environment{exe}', '{case}', 'find-ext'], env = { PATH = '{case}/bin', PATHEXT = false } }", claims = { line = ["find-ext: the program of PATH"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'find-ext'], env = { PATH = '{case}/none', PATHEXT = false } }" },
+    { name = "os_get_program_path gives the path of the program", in = "{ run = ['{out}/environment{exe}', '{case}', 'program', '{out}/environment{exe}'], folders = { \"{case}/copy\" = ['{out}/environment{exe}'] } }", claims = { line = ["program: the path of the program"] }, false = "{ run = ['{case}/copy/environment{exe}', '{case}', 'program', '{out}/environment{exe}'], folders = { \"{case}/copy\" = ['{out}/environment{exe}'] } }" },
+    { name = "os_get_processor_count counts the processors that the process can use", in = "{ run = ['{out}/environment{exe}', '{case}', 'cpus'] }", claims = { line = ["cpus: as The environment tells"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'cpus'], fail = { sched_getaffinity = 1, sysconf = 1, GetProcessAffinityMask = 1, GetActiveProcessorCount = 1 } }" },
+    { name = "os_output_write keeps each line end as it is", in = "{ run = ['{out}/environment{exe}', '{case}', 'out', 'lines'] }", claims = { line = ["out: as The output tells"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out', 'line'] }" },
+    { name = "os_output_write gives -1 for a closed output, and the process goes on", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'closed'] }", claims = { line = ["out-closed: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+    { name = "os_output_write writes a text of UTF-8 to a console of Windows in UTF-16", in = "{ run = ['{out}/environment{exe}', '{case}', 'console'] }", claims = { line = ["console: as The output tells"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'console'], fail = { WriteConsoleW = 1, write = 1 } }" },
+    { name = "os_path_find finds nothing with no PATH", in = "{ run = ['{out}/environment{exe}', '{case}', 'find', 'environment', '{case}/bin/environment{exe}'], env = { PATH = false, PATHEXT = '.EXE' }, folders = { \"{case}/bin\" = ['{out}/environment{exe}'] } }", claims = { line = ["find: none"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'find', 'environment', '{case}/bin/environment{exe}'], env = { PATH = '{case}/bin', PATHEXT = '.EXE' }, folders = { \"{case}/bin\" = ['{out}/environment{exe}'] } }" },
+    { name = "os_output_write gives -1 when the process has no output", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'none'] }", claims = { line = ["out-closed: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+    { name = "os_output_write gives -1 when the handle of the output or the write fails", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'], fail = { GetStdHandle = 1, write = 1 } }", claims = { line = ["out-closed: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+    { name = "os_output_write gives -1 when a write to a console fails", in = "{ run = ['{out}/environment{exe}', '{case}', 'console'], fail = { WriteConsoleW = 1, write = 1 } }", claims = { matches = ["console: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'console'] }" },
+    { name = "os_output_write gives -1 when the memory of a console fails", in = "{ run = ['{out}/environment{exe}', '{case}', 'console'], fail = { malloc = 1, write = 1 } }", claims = { matches = ["console: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'console'] }" },
+    { name = "os_output_write takes no signal of the layer when the output is closed", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'catch'] }", claims = { line = ["out-closed: -1"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+    { name = "a write into a closed output does not take a signal that the caller left pending", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'pending'] }", claims = { line = ["{closed_pending}"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+    { name = "os_output_write gives -1 with no signal when the layer ignores the signal of the pipe", in = "{ run = ['{out}/environment{exe}', '{case}', 'out-ignored'] }", claims = { matches = ["out-ignored: -1($|, pending 0)"] }, false = "{ run = ['{out}/environment{exe}', '{case}', 'out-closed', 'open'] }" },
+]

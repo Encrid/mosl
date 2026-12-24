@@ -1,0 +1,81 @@
+# The rules of the os layer
+
+This document gives the rules that `tests/rules` checks, and the tables of `tests/shared/cases/rules.toml` that run them.
+`docs/contributing/tests.md`, *The method*, tells how a rule test works.
+
+## A seed
+
+A seed is a number. The program makes the inputs of a seed with SplitMix64, from the seed alone.
+The start of the stream is the first output of SplitMix64 for the seed. Thus 2 adjacent seeds give streams that are apart: the rule `streams`.
+Thus a seed gives the same inputs on each run and on each system.
+
+The rows of one rule have one true input. In one process, the first row that holds runs the seeds, and each later row gives its counts again.
+3 tables of the rules run at the same time: `rules`, `rules: files, locks and refusals`, and `rules: watches and children`. Each gets its seeds in a file from `test`. The rows with a digest, in the table of the processes of `rules.toml`, read the seeds 1 to 16 of `tests/rules/digest.txt`.
+
+Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
+The digest is FNV-1a over the result of each check, and over the lengths, bits and kinds that the rule makes. It holds no time, no address and no id of a thread.
+
+## The rules
+
+Each rule checks the statements of `docs/extern/os.h.md` that the table names.
+
+| Rule | The statements | The inputs of a seed | The cut |
+| --- | --- | --- | --- |
+| `names` | `docs/extern/os.h.md`, *The files*, and the rows of `os_folder_read_file`, `os_get_file_info`, `os_folder_entry_size` and `os_path_remove`. | A name of 1 to 400 letters, digits, `-`, `_`, and inner spaces and dots, with 255 and 256 at the edge. Each seed that 4 divides gets a name of 256 to 259 bytes. Or a name of 1 to 60 characters of 1 to 4 bytes of UTF-8. Then 0 to 599 bytes of any value. | A long name is cut to 255 bytes before the write, as a layer that cuts a name in place of a refusal. |
+| `flags` | `docs/extern/os.h.md`, *enum os_move_flag*, and the row of `os_folder_base`. | A word of 32 bits with 1 bit or more that is not a flag, for `os_file_write` and for `os_path_move`. In 1 draw of 4, it is the lowest bit that is not a flag, alone. In 1 more draw of 4, it is bit 31 alone. A kind of 0, `OS_FOLDER_LOCAL` + 1 or `UINT32_MAX`, each in 1 draw of 8, else a kind above `OS_FOLDER_LOCAL`. | The call gets only its known bits, as a layer with no check of the bits. The kind is `OS_FOLDER_USER`. |
+| `sizes` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_reserve`, `os_thread_start` and `os_link_make`. | A length of 0, of `OS_DATAGRAM_MOST` + 1, or above it, each on a buffer of that length. A reservation near `SIZE_MAX`. A stack of `SIZE_MAX` - 4095, - 16383 or - 65535, each in 1 draw of 4, else near `SIZE_MAX`. | The send gets `OS_DATAGRAM_MOST` bytes, as a layer with no check of the length. |
+| `clock` | The rows of `os_get_now` and `os_event_wait`. | 1 to 4 threads, each with 1000 to 20999 reads. 1 to 4 waits of 0 to 3 ms. | A read in 1000 steps back by 1000 ns, as a clock that is not monotonic. |
+| `order` | `docs/extern/os.h.md`, *The locks*, and the rows of `os_get_thread_id`, `os_mutex_lock`, `os_event_set` and `os_event_wait`. | 1 to 3 files, and 8 to 31 steps of a lock or an unlock. 2 to 6 threads, each with 50 to 449 turns. A wait of 1 ns to 3 ms. | The result 1 of `os_lock` becomes 0, as a lock with no check of a held file. |
+| `scale` | The need Scalable of `docs/contributing/needs.md`. | A folder with the file `t` alone, and a folder with `t` and 1 to 64 more files. | Each lookup first visits each entry of the folder, as a lookup that searches the folder. |
+| `streams` | *A seed*: the inputs of 2 seeds are apart. | The first 4 draws of the seed and of the next seed. No draw of 1 seed is a first draw of the other. | The old start, `seed` * the golden ratio + 1, so the draws of a seed are the draws of the seed before it, 1 later. |
+| `wrap` | The row of `os_thread_start`: on POSIX, a stack that wraps gives `nullptr` before any allocation. | A stack that passes `SIZE_MAX` if a page of 4 KiB rounds it up: `SIZE_MAX` - 4094 in 1 draw of 2, else above it. A refusal of the first `malloc` of the layer, with `sweep_refuse`. | The build `rules_cut`, with `MOSL_CUT_WRAP`: the start allocates before it checks the size, as the old rounding did. |
+| `environment` | `docs/extern/os.h.md`, the rows of `os_env_get`. | 64 steps on 4 variables of the seed. In 2 steps of 3, a set to a value of 2 to 80 characters from the space to `~`, else a removal. The first step sets a value with a backslash before a quote. After each step, `os_env_get` gives a new copy of the value of the model, or `nullptr`. | The first set at step 32 or later is not made, as a layer that gives a value that is not current. |
+| `datagrams` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_udp_send`, `os_udp_receive` and `os_socket_wait`. | 6 datagrams of 1 to `OS_DATAGRAM_MOST` bytes of any value over loopback UDP at port 0, `OS_DATAGRAM_MOST` in 1 draw of 4. | 1 bit of the bytes that the check expects is changed, so the receive does not match. |
+| `connections` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_tcp_listen`, `os_tcp_accept`, `os_tcp_connect`, `os_tcp_wait_connect`, `os_tcp_read` and `os_tcp_write`. | A stream of 1 to 262144 bytes of any value over loopback TCP at port 0. The rule writes and reads it in chunks of 1 to 16384 bytes, and the first chunk has 1 byte. Then a read of none gives 0, and a read after the close of the client gives -1. | 1 bit of the bytes that the check expects is changed, so the read does not match. |
+| `process` | `docs/extern/os.h.md`, *The processes*, and the rows of `os_process_start`, `os_process_write`, `os_process_read` and `os_process_wait`. | Once a seed: a child of the rules program, from `os_get_program_path`, with 3 to 6 arguments of 0 to 12 printable bytes. The first 2 arguments have 3 to 12 bytes, and the third is empty. In 1 draw of 3, a byte is a space, a quote, a tab or a backslash. A child with an exit code of 0 to 125. A child with 0 to 1024 bytes of any value on its input. The arguments, the status and the bytes come back as they went. | The child does not get the last argument. The exit code is 1 more. The write gives 1 byte less. |
+| `memory` | The rows of `os_reserve` and `os_commit`. The committed bytes are readable, writable and zero. A later commit keeps the bytes before it. | A reservation of 1 to 64 pages of 4 KiB. A first commit of 0 bytes, or of 1 page to all of it. A second commit from the first commit to all of it. The system tells if each page is open before the rule touches it, so a page that is not committed fails the claim. | 1 committed byte is set to 1 before the check of zero bytes. |
+| `files` | The calls of files of [os.h](../extern/os.h.md#the-files): `os_file_write`, `os_folder_read_file`, `os_get_file_info`, `os_path_move`, `os_path_remove`, `os_file_link`, `os_folder_make`, `os_path_entry` and `os_folder_read_entry` agree with a model of 4 names. After a move between 2 links of one file, `from` names nothing. A refused call loses no file. A move onto another text of one entry keeps the file. A remove of a deep name keeps the entries beside it. | 40 steps, each a call of 7 on 1 or 2 of 4 names, with 0 to 299 bytes. After each step, the entry of each name and the count of entries. Then 2 links move onto 4 texts: one text, a case of ASCII, a case of Unicode, NFC to NFD. Also a link onto another file, and a folder onto itself. Each call of a move between 2 links is refused at each count, with `to` beside `from` and in another folder. A deep path, longer than the system allows, gets 4 names that start with a byte below a slash. | A move keeps its source in the model, as a move that copies. On POSIX, `rules_cut_link` drops the `unlinkat` of a move between 2 hard links of one file. `rules_cut_listed` takes 2 texts of one entry as 2 links. `rules_cut_parent` takes a deep name that starts with a byte from a space to a slash as no name. |
+| `lock` | The rows of `os_lock` and `os_unlock`. A free file gives 0, a held file gives 1. A refused call or a file that does not open gives -1 and no handle. A later lock works. | 3 files and 32 steps. A step is a lock, an unlock, or a lock with a refusal by `sweep_refuse`, of `malloc` or of the lock call of the system. The first step refuses. A file in a folder that is not there. | A step that must refuse refuses nothing, so the lock gives 0. |
+| `refusals` | The values of a failure in the tables of `docs/extern/os.h.md`. A refused call of the system makes the function that needs it give its value of a failure. Then the same function works again. | 1 in 4 of the operations of `tests/rules/refusals_*.c`. For each operation, each call of its list is refused at 1, then 2, until no call is refused. A text of 1 to 15 bytes, and the flags of a write. Each second share of the seeds works in a folder past the path limit of the system. | `cut1` takes a refused result as a whole one. `cut2` keeps the refusal for the later run. |
+| `watch` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 4 levels and a depth of 1 to 3. 12 or 100 steps, each a new file, a change, a remove or a rename at a drawn level. Then the folder is removed or moved, or the folder beside it is moved. Last, a watch of an empty folder sees its remove. | `cut1` watches 1 level more. `cut2` does not make 1 change of 1 seed in 8. `cut3` ends the other folder. `cut4` starts a watch that must be refused on a good folder. |
+| `children` | `docs/extern/os.h.md`, *The processes*. | A child of the rules program writes 6 parts of 1 to 200 bytes on its output and its errors. The errors are apart or not. It gets 0 to 999 bytes of input, or 1 MiB. It tells 4 variables. The name of 1 of them is the start of a name of `unset`. Then a child that waits is closed, killed or freed. | `cut1` changes `errors_apart`. `cut2` unsets another name. `cut3` ends the child by its input. `cut4` starts a good program. `cut5` closes no input. `cut6` starts the child with signals. |
+
+## The reach
+
+Each rule writes the seeds that reach each kind of its inputs, as `docs/contributing/tests.md`, *Rules*, tells.
+
+| Rule | The kinds | The forced inputs |
+| --- | --- | --- |
+| `names` | A name of 255 bytes, a name past 255 bytes, a name of UTF-8. | A seed with a rest of 2 by 4 gets a name of 255 bytes. |
+| `flags` | The lowest bit that is no flag, bit 31, other bits. The kind 0, the kind after `OS_FOLDER_LOCAL`, the kind `UINT32_MAX`, other kinds. | The rest of the seed by 4 below 2 forces the edge of the bits. The rest by 8 below 3 forces the edge of the kind. |
+| `sizes` | A datagram of 0, of 1 past the most, and far past the most. Each edge of the stack, and other stacks. | The rest of the seed by 4 selects the edge of the stack. |
+| `wrap` | The first size that wraps, and a size above it. | None. |
+| `environment` | A backslash before a quote, a value with a space, a removal. | The first step sets a value with a backslash before a quote. |
+| `memory` | A commit of each page, a second commit of no page, a second commit of more pages, a first commit of 0 bytes. | A seed that 4 divides commits each page. A rest of 1 by 4 makes a second commit of no page. A rest of 2 by 4 commits 0 bytes first, and a rest of 2 by 8 then commits 0 bytes again. On Windows, the test build `rules_cut_zero` calls `VirtualAlloc` for 0 bytes. |
+| `files` | A write after the remove of a linked name, a read of a file, a move onto a file. A move between 2 names of one file. A remove of nothing, a hard link, a folder, the info of nothing. A move onto its own text, onto a case of ASCII, onto a case or a form of Unicode. A move between 2 links in 2 folders, of a link onto another file, and of a folder onto itself. A remove of a deep name that starts with a byte below a slash. | The first 7 steps of each seed. A write, a link and a move between the 2 names. Then a write, a link, a write after the remove of the linked name, and a move onto a file. Then each seed moves a link onto 4 texts. It also moves 2 links in 2 folders, a link onto another file and a folder onto itself, then writes and removes 4 deep names. |
+| `lock` | An unlock, a held file, a refused `malloc`, a refused lock call, a free file. | The first step refuses. |
+| `refusals` | A refused write, read, link, move or make, lookup, socket, thread or event, watch, process and signal. A folder past the path limit. | 4 seeds in a row try each operation, and 8 seeds in a row try each one in the 2 kinds of folders. |
+| `watch` | A new, changed, removed and renamed file, a change past the depth, a burst, and each of the 4 ends. | The first 3 steps are a file at the last level of the depth, a file below it, and a file at the top. The rest of the seed by 4 selects the burst, and the rest by 16 selects the end. |
+| `children` | Errors apart, errors in the output, an input past the pipe, a close, a kill, a free, a refused start. | A seed that 4 divides sends 1 MiB. The rest by 12 selects the end of the child that waits. A rest of 1 by 4 makes the refused starts. |
+| `datagrams` | A datagram of the most bytes, a shorter datagram. | None. |
+| `connections` | A 1-byte chunk, a stream of `STREAM_MOST` bytes. | The first chunk of each stream has 1 byte. A seed that 4 divides sends a stream of `STREAM_MOST` bytes. |
+| `process` | A backslash before a quote, a quoted argument that ends in a backslash, an empty argument, a space or a tab. | The first argument of each child holds a backslash before a quote. The second holds a space and ends in a backslash, so Windows quotes it and doubles that backslash. The third is empty. |
+
+The rule `process` has 3 cuts. `cut1` drops the last argument. `cut2` adds 1 to the exit code. `cut3` writes 1 byte less of the input.
+
+## The scale
+
+The rule `scale` counts the calls of each function of the sweep of the case, for each lookup of `t`.
+The lookups are `os_folder_entry_size`, `os_folder_read_file`, `os_get_file_info` and `os_path_entry`.
+It counts a function with `sweep_refuse`: it refuses the call 1, then 2, until no call is refused. The count of the calls is then the number of the last refused call.
+The rule holds when each count is the same in the 2 folders.
+
+A lookup in the folder of `t` alone must make 1 counted call or more. A count that reaches 32 calls gives -1. The counts differ by system, so `scale` has no digest.
+
+## The limits
+
+- The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
+- The rule `wrap` runs in a case of its own, on Linux and macOS only, because its cut is a build and not a row. Windows does not round the stack, and it allocates before `CreateThread` refuses the stack. Each call of pthread in the start comes after its `malloc`, so no allocation also means no call of pthread.
+- `refusals` names the calls of each system. A function can do its work without some calls, for example a move without `SetFileInformationByHandle`. The list marks such a call `may`, and the function must then do all of its work. The field `on` names the systems where the function must make the call. On such a system, a call that the rule never refuses breaks the rule. The field `most` limits the refused calls of 1 name, and `also` names a call that the rule refuses together with it.
+- `order` waits with no bound after it sets the event, so a set that the event keeps lets the wait end. A lost set stops the run at the bound of the case.
+- The rule `order` finds a mutex that does not keep a turn only if 2 threads run at the same time. The cut of `order` is on the lock of a file. It breaks a seed that takes a held lock again, and almost each seed does.

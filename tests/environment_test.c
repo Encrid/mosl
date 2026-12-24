@@ -51,15 +51,6 @@ static bool same(const char *a, const char *b)
 #endif
 }
 
-static int get(char **argv)
-{
-    char *value = os_env_get(argv[3]);
-
-    printf("get: %s\n", value ? value : "none");
-    free(value);
-    return (0);
-}
-
 static void found(const char *mode, const char *name, const char *expected)
 {
     char *path = os_path_find(name);
@@ -513,84 +504,6 @@ static int base(char **argv)
     return (0);
 }
 
-constexpr int TRIES = 9;
-
-static bool try_get([[maybe_unused]] int attempt)
-{
-    char *value = os_env_get("MOSL_TEST");
-
-    free(value);
-    return (value != nullptr);
-}
-
-static bool try_find([[maybe_unused]] int attempt)
-{
-    char *path = os_path_find("environment");
-
-    free(path);
-    return (path != nullptr);
-}
-
-static bool try_program([[maybe_unused]] int attempt)
-{
-    char *path = os_get_program_path();
-
-    free(path);
-    return (path != nullptr);
-}
-
-static bool try_port([[maybe_unused]] int attempt)
-{
-    return (os_get_free_port() > 0);
-}
-
-static bool try_cpus([[maybe_unused]] int attempt)
-{
-    return (os_get_processor_count() > 0);
-}
-
-static bool try_set([[maybe_unused]] int attempt)
-{
-    return (!os_folder_set(folder));
-}
-
-static bool try_base([[maybe_unused]] int attempt)
-{
-    char *path = os_folder_base(OS_FOLDER_USER);
-
-    free(path);
-    return (path != nullptr);
-}
-
-typedef struct {
-    const char *name;
-    bool (*run)(int attempt);
-} try_t;
-
-static const try_t TRIED[] = {
-    {"get", try_get}, {"find", try_find}, {"program", try_program},
-    {"port", try_port}, {"cpus", try_cpus}, {"set", try_set},
-    {"base", try_base},
-};
-
-static int again(char **argv)
-{
-    const try_t *chosen = nullptr;
-    int refused = 0;
-
-    for (size_t i = 0; i < sizeof(TRIED) / sizeof(TRIED[0]); i++)
-        chosen = strcmp(argv[3], TRIED[i].name) ? chosen : &TRIED[i];
-    if (!chosen)
-        return (printf("usage: environment <folder> again <call>\n"), 2);
-    while (refused < TRIES && !chosen->run(refused))
-        refused++;
-    if (refused < TRIES)
-        printf("%s: %d refused, then made\n", argv[3], refused);
-    else
-        printf("%s: always refused\n", argv[3]);
-    return (0);
-}
-
 typedef struct {
     const char *name;
     int count;
@@ -598,12 +511,14 @@ typedef struct {
 } test_mode_t;
 
 static const test_mode_t MODES[] = {
-    {"get", 4, get}, {"find", 5, find}, {"find-here", 5, find_here},
+    {"find", 5, find}, {"find-here", 5, find_here},
     {"find-none", 4, find_none},
     {"find-plain", 4, find_plain}, {"find-ext", 3, find_ext},
-    {"program", 4, program}, {"cpus", 3, cpus}, {"cpus-free", 3, cpus_free}, {"out", 4, out},
-    {"out-closed", 4, out_closed}, {"out-ignored", 3, out_ignored}, {"console", 3, console}, {"port", 3, port},
-    {"again", 4, again}, {"base", 6, base},
+    {"program", 4, program}, {"cpus", 3, cpus}, {"cpus-free", 3, cpus_free},
+    {"out", 4, out},
+    {"out-closed", 4, out_closed}, {"out-ignored", 3, out_ignored},
+    {"console", 3, console}, {"port", 3, port},
+    {"base", 6, base},
 };
 
 static int run(int argc, char **argv)

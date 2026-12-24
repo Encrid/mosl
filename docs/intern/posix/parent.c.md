@@ -5,10 +5,15 @@ This file opens the folder of the last name of a path, also past `PATH_MAX`, on 
 ## The parent
 
 `os_open_parent` gives the folder of the last name of a path, and that name.
-`src/posix/folder_open.c`, `src/posix/folder.c`, `src/posix/file_write.c`, `src/posix/entry.c` and `src/posix/remove.c` call it.
+`src/posix/folder_open.c`, `src/posix/folder.c`, `src/posix/file_write.c`, `src/posix/entry.c`, `src/posix/move.c` and `src/posix/remove.c` call it.
 With no `make`, a path shorter than `PATH_MAX` needs no walk: the folder is `AT_FDCWD`, and the name is the path.
 With `make`, the walk makes each folder before it opens it, for `src/posix/folder.c`.
+
+After a walk, a path with no last name, such as `/`, gives the name `.`. Each other last name is the name, also one that starts with `.`, `-`, a space or a byte of UTF-8.
+`strchr` on `NO_NAME` tells both cases in 1 condition, because it also finds the 0 at the end of the text.
 `os_close_parent` closes a folder that is not `AT_FDCWD`.
+
+The define `MOSL_CUT_DEEP_NAME` adds each byte from a space to `/` to `NO_NAME`, as the old compare did. Only the test build `rules_cut_parent` sets it. Each other build stops at its `#error`.
 
 A longer path starts the walk at `/` if it starts with `/`, else at the current folder.
 A longer path that holds only the root opens `/` itself, with the right to read it, and names it `.`.

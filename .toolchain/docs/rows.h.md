@@ -20,9 +20,10 @@ int main(void)
 
 A line of the input is one row. `rows_run` cuts it into words at each space and tab.
 
+- Before each row, `rows_run` writes the line `row <n>:`, with the number of the row from 1, and flushes the output. `test` cuts the answers at these lines: `docs/contributing/tests.md`, *Tables*.
 - The words are the arguments of the entry: `words[0]` is `row`, and `words[1]` is the first word of the line, as for `main`.
 - The word `""` is an empty argument.
-- After the entry returns, `rows_run` writes `status <result>`, and then one empty line. Thus a row claims its status as a line: `status 0`.
+- After the entry returns, `rows_run` writes `status <result>` and `row <n> done`, and flushes the output. Thus a row claims its status as a line: `status 0`.
 - The line `status <result>` is the last line of the answer. Thus the file of a row that claims `output` ends with that line.
 - The entry starts each row from a clean state: it sets again each variable that a row before it changed.
 - An entry that calls `exit` ends the program, and each row after it has no answer. Such a behavior needs a case of its own.
@@ -48,5 +49,5 @@ A row has 61 words at most, and a line 16383 characters at most. For a longer li
 | `rows_split(line, words)` | Cuts a line into its words, and gives their count. |
 | `rows_env(text, on)` | Sets the variable of the text `<name>=<value>` in the environment, or removes it. |
 | `rows_refuse(calls, on)` | Makes the calls of the list fail with `sweep_plan`, or makes no call fail. |
-| `rows_mark(words, count, on)` | Does the marks at the start of a row, or undoes them. It gives the place of the first word after them. |
+| `rows_mark(words, count, on, given)` | Does the marks at the start of a row, or undoes them. With `given`, it puts `row` and the words after the marks into `given`, then `nullptr`. It gives the count of these arguments of the entry. |
 | `rows_run(run)` | Reads each line of the input, and calls the entry for it. It gives 0. |

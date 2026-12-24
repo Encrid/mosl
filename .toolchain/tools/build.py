@@ -1,6 +1,8 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
+import ast
+import functools
 import graphlib
 import json
 import os
@@ -12,6 +14,7 @@ import zipfile
 from pathlib import Path
 
 import fetch
+import scan
 import shared
 import take
 from shared import die, expand, expanded, files, known, located, run, sha256
@@ -32,17 +35,21 @@ def leb(n):
     return bytes((n >> shift & 0x7f) | (0x80 if n >> shift + 7 else 0) for shift in range(0, max(n.bit_length(), 1), 7))
 
 
+def rooted(values):
+    root = Path(values['root'])
+    return dict(values, sources=[(root / path).as_posix() for path in values['sources']],
+                include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
+                output=(root / values['output']).as_posix(),
+                objects=[(root / path).as_posix() for path in values['objects']],
+                link=[(root / path).as_posix() for path in values['link']],
+                archives=[(root / path).as_posix() for path in values['archives']])
+
+
 def run_in(step, values):
-    root, folder = Path(values['root']), located(step['cwd'], values)
+    folder = located(step['cwd'], values)
     if not folder.is_dir():
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
-    whole = dict(values, sources=[(root / path).as_posix() for path in values['sources']],
-                 include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
-                 output=(root / values['output']).as_posix(), objects=[(root / path).as_posix() for path in values['objects']],
-                 link=[(root / path).as_posix() for path in values['link']],
-                 archives=[(root / path).as_posix() for path in values['archives']])
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
-    run(expanded(step['run'], whole), folder, dict(os.environ, **caches))
+    run(expanded(step['run'], rooted(values)), folder)
 
 
 def do(step, values, unstamped):
@@ -78,21 +85,27 @@ def moved(path, tree):
     return path
 
 
-def planned(config, values, artifact, tree=None):
-    kind = config['kinds'][artifact['kind']]
+def output_of(config, values, artifact):
     mine = dict(values)
     if 'target' in artifact:
         mine.update(config['targets'][artifact['target']], target=artifact['target'])
-    name = expand(artifact['name'], mine)
-    mine['name'] = name
+    mine['name'] = expand(artifact['name'], mine)
+    return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'], mine)
+
+
+def planned(config, values, artifact, tree=None):
+    kind = config['kinds'][artifact['kind']]
+    mine, output = output_of(config, values, artifact)
+    name = mine['name']
     sources = files(Path(values['root']), expanded(artifact['sources'], mine))
     if not sources:
         die('no file matches the sources of %s' % name)
-    output = Path(values['out']) / artifact.get('folder', '') / expand(kind['output'], mine)
     work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
+    included = expanded(artifact.get('include', []), mine)
     mine.update(sources=[moved(source, tree) for source in sources], output=output.as_posix(), work=work.as_posix(),
+                plain=sources, plain_include=['-I' + folder for folder in included],
                 defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
-                include=['-I' + moved(folder, tree) for folder in expanded(artifact.get('include', []), mine)],
+                include=['-I' + moved(folder, tree) for folder in included],
                 link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
@@ -177,8 +190,47 @@ def arg(kind, value, prefix=''):
     return {'kind': kind, 'prefix': prefix, 'value': str(value)}
 
 
-def marked(item, source, number):
-    for mark, kind, value in (('source', 'file', source), ('object', 'output', '%d.o' % number), ('deps', 'deps', '%d.d' % number)):
+def changed_in(root, tree, memo):
+    known = ('changed', tree)
+    if known not in memo:
+        memo[known] = {path for path in tree.rglob('*') if path.is_file()
+                       and not ((root / path.relative_to(tree)).is_file()
+                                and (root / path.relative_to(tree)).read_bytes() == path.read_bytes())}
+    return memo[known]
+
+
+def reach(root, source, flags, memo):
+    dirs, kept, forced, embeds = scan.split(root, flags)
+    if not all(path.is_file() for path in forced):
+        return None
+    starts = [scan.full(root / source)] + forced
+    found = [scan.reached(one, dirs, memo, embeds) for one in starts]
+    if None in found or scan.unscannable(starts, dirs, kept, memo, embeds):
+        return None
+    return tuple(sorted({path for one in found for path in one}))
+
+
+def shaped(mine, number, memo):
+    root, source, plain = scan.full(mine['root']), mine['sources'][number], mine['plain'][number]
+    include = mine['include']
+    reached = None if mine['inputs'] else reach(root, source, include + mine['flags'] + mine['defines'], memo)
+    if (source, include) != (plain, mine['plain_include']) and reached is not None:
+        changed = changed_in(root, scan.full(root / mine['tree']), memo)
+        if not changed.intersection(reached):
+            source, include = plain, mine['plain_include']
+            reached = reach(root, source, include + mine['flags'] + mine['defines'], memo)
+    defines = [one for one in mine['defines']
+               if reached is None or scan.system_read(one, mine.get('zig')) or scan.used(one, reached, memo)]
+    return source, include, defines
+
+
+def object_names(sources):
+    names = [Path(source).name for source in sources]
+    return [name if names.count(name) == 1 else '%d_%s' % (number, name) for number, name in enumerate(names)]
+
+
+def marked(item, source, name):
+    for mark, kind, value in (('source', 'file', source), ('object', 'output', name + '.o'), ('deps', 'deps', name + '.d')):
         if item.endswith(MARKS[mark]):
             return arg(kind, value, item[:-len(MARKS[mark])])
     if INPUT in item:
@@ -196,49 +248,130 @@ def makers_of(artifact, mine, makers, index):
     return list(dict.fromkeys(found))
 
 
+@functools.cache
+def reached_modules(start):
+    found, waiting, here = set(), [Path(start).stem], Path(start).parent
+    while waiting:
+        name = waiting.pop()
+        path = here / (name + '.py')
+        if name in found or not path.is_file():
+            continue
+        found.add(name)
+        try:
+            tree = ast.parse(path.read_bytes())
+        except (SyntaxError, ValueError):
+            continue
+        waiting += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+        waiting += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
+    return sorted((here / (name + '.py')).as_posix() for name in found)
+
+
+def own_modules():
+    return reached_modules(Path(__file__).resolve().as_posix())
+
+
+def filled(text, values, seen=()):
+    for m in shared.NAME.finditer(text):
+        value = values.get(m.group(1))
+        if value is None or m.group(1) in seen or isinstance(value, list) and m.group(2) is None:
+            return False
+        if not all(filled(str(one), values, seen + (m.group(1),)) for one in
+                   (value if isinstance(value, list) else [value])):
+            return False
+    return True
+
+
+def filled_items(items, values):
+    out = []
+    for item in items:
+        whole = shared.NAME.fullmatch(item)
+        if whole and whole.group(2) is None and isinstance(values.get(whole.group(1)), list):
+            out += filled_items(values[whole.group(1)], values)
+        elif filled(item, values):
+            out.append(expand(item, values))
+    return out
+
+
+def named_files(steps, mine, root, out, given):
+    found = []
+    for step in steps:
+        if 'run' not in step or not filled(step.get('cwd', ''), mine):
+            continue
+        folder, values = root / expand(step.get('cwd', ''), mine), rooted(mine) if 'cwd' in step else mine
+        for item in filled_items(step['run'][:1], values)[1:] + filled_items(step['run'][1:], values):
+            near = Path(os.path.normpath(folder / item)).as_posix()
+            if near in given:
+                found.append(near)
+                continue
+            if not os.path.isfile(near):
+                continue
+            path = Path(near).resolve()
+            if not path.is_relative_to(out):
+                found.append(path.as_posix())
+    return list(dict.fromkeys(found))
+
+
+def artifact_step(plan, index, makers, values, memo):
+    artifact, kind, mine, spec = plan
+    root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
+    steps = []
+    name = mine['name']
+    links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
+    missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
+               if path not in makers and not path.is_file()]
+    if missing and 'unlinked' not in kind:
+        die('%s is not there, and %s is linked with it' % (missing[0], name))
+    if missing:
+        print('compiled, not linked: %s: %s is not there' % (name, missing[0]))
+    objects, inputs = [], makers_of(artifact, mine, makers, index)
+    marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
+    names = object_names(mine['plain']) if 'each' in kind else []
+    for number in range(len(mine['sources']) if 'each' in kind else 0):
+        source, include, defines = shaped(mine, number, memo)
+        argv = expanded(kind['each']['run'], dict(marks, include=include, defines=defines))
+        steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
+                      'args': [marked(item, source, names[number]) for item in argv[1:]]})
+        objects.append(arg('made', 'c%d_%d' % (index, number)))
+    tool = Path(__file__).resolve().as_posix()
+    args = [arg('file', tool), arg('text', '--one'), arg('file', spec.resolve().as_posix())]
+    args += [arg('input', module) for module in own_modules() if module != tool]
+    args += objects
+    args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix()) for path in ([] if missing else links)]
+    args += [arg('folder', maker) for maker in inputs]
+    inputs = [(root / source).as_posix() for source in mine['sources']] + expanded(mine.get('runtime', []), mine)
+    args += [arg('input', Path(root / item).as_posix()) for item in inputs]
+    key = 'unlinked' if missing else 'steps'
+    given = {item['value'] for item in args}
+    named = named_files(kind.get(key, []), mine, root, out, given)
+    named += [module for path in named if path.endswith('.py') for module in reached_modules(path)
+              if not Path(module).is_relative_to(out)]
+    args += [arg('input', path) for path in dict.fromkeys(named) if path not in given]
+    args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
+    step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
+    if not missing:
+        step['install'] = Path(mine['output']).resolve().relative_to(out).as_posix()
+    steps.append(step)
+    return steps, missing
+
+
 def graphed(config, values, chosen, tree=None):
     if not chosen:
         return []
-    root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
+    out = Path(values['out']).resolve()
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
-    steps, done = [], []
-    for index, (artifact, kind, mine, spec) in enumerate(plans):
-        name = mine['name']
-        links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
-        missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
-                   if path not in makers and not path.is_file()]
-        if missing and 'unlinked' not in kind:
-            die('%s is not there, and %s is linked with it' % (missing[0], name))
-        if missing:
-            print('compiled, not linked: %s: %s is not there' % (name, missing[0]))
-        objects, inputs = [], makers_of(artifact, mine, makers, index)
-        marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
-        for number, source in enumerate(mine['sources'] if 'each' in kind else []):
-            argv = expanded(kind['each']['run'], marks)
-            steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
-                          'args': [marked(item, source, number) for item in argv[1:]]})
-            objects.append(arg('made', 'c%d_%d' % (index, number)))
-        args = [arg('text', Path(__file__).resolve().as_posix()), arg('text', '--one'), arg('file', spec.resolve().as_posix())]
-        args += objects
-        args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix()) for path in ([] if missing else links)]
-        args += [arg('folder', maker) for maker in inputs]
-        inputs = [(root / source).as_posix() for source in mine['sources']] + expanded(mine.get('runtime', []), mine)
-        args += [arg('input', Path(root / item).as_posix()) for item in inputs]
-        args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
-        step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
-        if not missing:
-            step['install'] = Path(mine['output']).resolve().relative_to(out).as_posix()
-        steps.append(step)
-        done.append((artifact, mine, missing))
+    steps, done, memo = [], [], {}
+    for index, plan in enumerate(plans):
+        more, missing = artifact_step(plan, index, makers, values, memo)
+        steps += more
+        done.append((plan[0], plan[2], missing))
     graph = out / 'obj' / 'graph.json'
     graph.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
         graph.write_text(text, encoding='utf-8')
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file', (shared.HERE / '.toolchain' / 'graph.zig').as_posix(),
-         '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
+         '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ))
     found = []
     for artifact, mine, missing in done:
         said = Path(mine['work'] + '.said')
@@ -478,8 +611,7 @@ def prepared(args, here=False):
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
-    cache, root = (shared.HERE / config['build']['cache']).resolve(), Path(args.root).resolve()
-    cache = cache.relative_to(root) if cache.is_relative_to(root) else cache
+    cache = Path(os.path.abspath(shared.HERE / config['build']['cache']))
     os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
     zig = fetch.zig_found(config['zig']) or die('zig %s is neither fetched nor on the path' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)

@@ -173,14 +173,14 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 
 | Function | Result |
 | --- | --- |
-| `os_reserve` | Reserves `reserve` bytes of address space, and makes the first `commit` bytes readable, writable and zero. The system rounds `commit` up to whole pages. The rest, from the next page on, faults when touched, which a caller can use as a guard after a block. Gives `nullptr` on failure. |
-| `os_commit` | Makes the first `bytes` of a reservation readable and writable. A byte that no earlier commit gave is zero. The system rounds `bytes` up to whole pages. Thus a caller grows its memory, up to the reservation. Gives 0 on success. |
+| `os_reserve` | Reserves `reserve` bytes of address space, and makes the first `commit` bytes readable, writable and zero. The system rounds `commit` up to whole pages. A `commit` of 0 commits no page. The rest, from the next page on, faults when touched, which a caller can use as a guard after a block. Gives `nullptr` on failure. |
+| `os_commit` | Makes the first `bytes` of a reservation readable and writable. A byte that no earlier commit gave is zero. The system rounds `bytes` up to whole pages. 0 `bytes` commit no page and give 0. Thus a caller grows its memory, up to the reservation. Gives 0 on success. |
 | `os_release` | Gives back all of a reservation. Each caller passes a base that `os_reserve` gave. |
 | `os_lib_open` | Opens a shared library, or gives `nullptr`. For a path, the loader opens the library at that path. For a bare name, the loader uses the search of the operating system. *The libraries* tells where the loader looks for what the library needs. |
 | `os_lib_get_symbol` | Gives where a library has what it exports as `name`, or `nullptr`. |
 | `os_lib_close` | Closes a library. Each caller passes a library that `os_lib_open` gave. |
 | `os_lib_pin` | Keeps the open library of `path` in the process until its end. A later `os_lib_close` closes the handle, and the library stays. A second pin of a library changes nothing. A process can pin any number of libraries. Gives 0, or -1 if no library of `path` is open. |
-| `os_thread_start` | Starts a thread that runs `fn(arg)` on a stack of at least `stack` bytes. The system can give more, because it rounds the size up to its unit and to its least stack. On Linux, glibc can also give the larger stack of a thread that ended. It also keeps a small part of the stack for itself. Gives `nullptr` on failure, for example for a stack that does not fit in the address space. |
+| `os_thread_start` | Starts a thread that runs `fn(arg)` on a stack of at least `stack` bytes. The system can give more, because it rounds the size up to its unit and to its least stack. On Linux, glibc can also give the larger stack of a thread that ended. It also keeps a small part of the stack for itself. Gives `nullptr` on failure, for example for a stack that does not fit in the address space. On POSIX, a stack above half of `SIZE_MAX` gives `nullptr` before any allocation, with no code of error. |
 | `os_thread_join` | Waits for a thread to end, and frees what `os_thread_start` gave. |
 | `os_thread_stack_left` | Gives the bytes of stack that the calling thread can still use below the call, as *The stack of a thread* tells. Gives 0 if the system does not tell the stack of the thread. |
 | `os_get_thread_id` | Gives a number for the calling thread that no other live thread has. It is never 0. |
@@ -559,6 +559,12 @@ The sources of a durable write:
 | -1 | The call failed. |
 
 `os_path_move` gives the file or the folder `from` the path `to`, and replaces a file at `to`.
+After the move, `from` names nothing and `to` names the file, on each system. This is also true when `from` and `to` are 2 hard links of one file.
+
+Some volumes take 2 texts as one name, for example 2 cases, or NFC and NFD. Then `from` and `to` can be one entry, and `from` still names it after the move.
+On macOS and Windows, the entry gets the text of `to`. On Linux, ext4 with casefold and vfat can keep the old text.
+On Linux and macOS, a move onto a hard link of the same file leaves `from` when the folder stores a name as other text. Thus the move never loses the file.
+
 The two paths must be on one volume, else the move fails.
 
 The move also replaces a file at `to` that another program holds open:

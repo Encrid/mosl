@@ -2,6 +2,8 @@
 version = "0.17.1"
 folder = "build/zig"
 url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
+mirrors = "https://ziglang.org/download/community-mirrors.txt"
+source = "zig-fetch"
 
 [zig.archives]
 x86_64-windows-gnu = { host = "x86_64-windows", format = "zip", sha256 = "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e" }
@@ -14,6 +16,10 @@ aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", sha256 = "4789
 [fetch]
 archives = "build/archives"
 timeout = 60
+mirror_timeout = 10
+mirror_rate = 1000000
+mirror_size = 1000000000
+mirrors_age = 86400
 
 [build]
 folder = "build"

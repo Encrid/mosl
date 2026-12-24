@@ -12,35 +12,42 @@ concurrency:
 
 jobs:
   gate:
-    name: ${{ matrix.gate.name }} (${{ matrix.platform.target }})
+    name: gate (${{ matrix.target }}, ${{ matrix.gates }})
     strategy:
       fail-fast: false
       matrix:
-        platform:
+        include:
           - target: x86_64-linux-gnu
             runner: ubuntu-latest
             architecture: x64
+            gates: test break branches leaks
           - target: aarch64-linux-gnu
             runner: ubuntu-24.04-arm
             architecture: arm64
+            gates: test break branches leaks
           - target: aarch64-macos
             runner: macos-latest
             architecture: arm64
+            gates: test break branches leaks
           - target: x86_64-macos
             runner: macos-15-intel
             architecture: x64
+            gates: test break branches leaks
           - target: x86_64-windows-gnu
             runner: windows-latest
             architecture: x64
+            gates: test break branches leaks
           - target: aarch64-windows-gnu
             runner: windows-11-arm
             architecture: arm64
-        gate: ${{ fromJSON(github.base_ref == 'main' && '[{"name":"test","run":"test"},{"name":"break","run":"test --break"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"}]' || '[{"name":"test","run":"test"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"}]') }}
-        exclude: ${{ fromJSON(github.base_ref == 'main' && '[]' || '[{"platform":{"target":"x86_64-windows-gnu","runner":"windows-latest","architecture":"x64"},"gate":{"name":"branches","run":"test --branches"}},{"platform":{"target":"x86_64-windows-gnu","runner":"windows-latest","architecture":"x64"},"gate":{"name":"leaks","run":"test --leaks"}},{"platform":{"target":"aarch64-windows-gnu","runner":"windows-11-arm","architecture":"arm64"},"gate":{"name":"branches","run":"test --branches"}},{"platform":{"target":"aarch64-windows-gnu","runner":"windows-11-arm","architecture":"arm64"},"gate":{"name":"leaks","run":"test --leaks"}}]') }}
-    runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 60
+            gates: test break branches leaks
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
     env:
       PYTHONUNBUFFERED: '1'
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      INTO: ${{ github.base_ref }}
     defaults:
       run:
         shell: bash
@@ -52,39 +59,80 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
-          architecture: ${{ matrix.platform.architecture }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ matrix.platform.target }}
+          key: zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-
+            zig-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            build/zig-cache/local
+          key: zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-local-${{ matrix.target }}-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-
       - name: Runner
         run: |
-          python .toolchain/tools/runner.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
+          python .toolchain/tools/runner.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archive
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
       - name: Fetch
+        id: fetch
         run: python project.py fetch
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.archive.outputs.cache-hit != 'true'
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
       - name: Check
-        if: matrix.gate.name == 'test'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+        if: contains(matrix.gates, 'test')
         run: python project.py check --commits "$BASE..$HEAD"
-      - name: Gate
+      - name: Scope
+        id: scope
+        if: ${{ !cancelled() && steps.fetch.outcome == 'success' }}
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          INTO: ${{ github.base_ref }}
+          GATES: ${{ matrix.gates }}
         run: |
           git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
           groups=$(python .toolchain/tools/scope.py --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
           if [ -z "$groups" ]; then
             echo "no case group tests this change"
           else
-            python project.py ${{ matrix.gate.run }} $groups
+            echo "groups=$groups" >> "$GITHUB_OUTPUT"
+            echo "gates=$GATES" >> "$GITHUB_OUTPUT"
           fi
+      - name: Test
+        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'test') }}
+        env:
+          PICKED: ${{ steps.scope.outputs.groups }}
+        run: python project.py test $PICKED
+      - name: Break
+        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'break') }}
+        env:
+          PICKED: ${{ steps.scope.outputs.groups }}
+        run: python project.py test --break --masks all $PICKED
+      - name: Branches
+        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'branches') && (env.INTO == 'main' || runner.os != 'Windows') }}
+        env:
+          PICKED: ${{ steps.scope.outputs.groups }}
+        run: python project.py test --branches $PICKED
+      - name: Leaks
+        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'leaks') && (env.INTO == 'main' || runner.os != 'Windows') }}
+        env:
+          PICKED: ${{ steps.scope.outputs.groups }}
+        run: python project.py test --leaks $PICKED
       - name: Pack
-        if: matrix.gate.name == 'test'
-        run: python project.py pack --target ${{ matrix.platform.target }}
+        if: contains(matrix.gates, 'test')
+        run: python project.py pack --target ${{ matrix.target }}
   check:
     needs: gate
     if: always()

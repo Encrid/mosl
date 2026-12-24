@@ -10,6 +10,16 @@
 
 #include "os_types.h"
 
+#if defined(MOSL_CUT_WRAP) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_WRAP cuts a check of the layer: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_WRAP
+constexpr size_t STACK_MOST = SIZE_MAX;
+#else
+constexpr size_t STACK_MOST = SIZE_MAX / 2;
+#endif
+
 static void *run_thread(void *p)
 {
     os_thread_t *t = p;
@@ -22,7 +32,7 @@ os_thread_t *os_thread_start(os_thread_fn_t fn, void *arg, size_t stack)
 {
     size_t page = (size_t)sysconf(_SC_PAGESIZE);
     size_t least = stack < PTHREAD_STACK_MIN ? PTHREAD_STACK_MIN : stack;
-    os_thread_t *t = malloc(sizeof(*t));
+    os_thread_t *t = least > STACK_MOST ? nullptr : malloc(sizeof(*t));
     pthread_attr_t attr;
     int failed;
 

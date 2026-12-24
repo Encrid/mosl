@@ -7,14 +7,19 @@ It holds the parts that these runs share.
 ## The steps
 
 1. `sources` finds each artifact that the build makes for this target.
+   A configuration with the key `dumped` holds a narrower configuration: `sources` then finds only its artifacts: `.toolchain/docs/test.py.md`, *A changed run*.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
+   It takes no file of an artifact whose kind has no step `each`, since such a kind compiles nothing. Its `flags` can be text that is no flag of the compiler.
 
    The command of an artifact with `inputs` holds `--embed-dir=<work>.inputs`, the folder of its stand-ins. Each artifact has a different folder.
-   Thus 2 artifacts with `inputs` that compile 1 file give 2 jobs, also with the same flags.
+   Thus 2 artifacts with `inputs` that compile 1 file give 2 jobs, and the key of both holds no `--embed-dir`.
 
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
-3. `each` runs the command of each job, `{jobs}` jobs at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*. It gives each syntax tree to the run, and gives the parts of the file with its result.
+   With `dumped`, the parts still come from each artifact of the whole configuration. Thus a file that the narrower configuration dumps keeps the parts of each artifact that compiles it.
+3. `each` gives the jobs to `dumps`, which makes 1 tree for each key: *The kept trees*.
+   It makes `{jobs}` trees at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
+   It gives each tree to the run, and gives the parts of the file with its result.
 4. `united` joins the results of `found` for 1 file: the functions that each tree uses, and their declarations.
 5. `copied` copies `src` and `include` into `<build>/<run>/tree`, and writes the area: *The area*. The run then writes its changes into the copies.
 
@@ -124,6 +129,68 @@ Thus `stood_in` writes a file of 1 zero byte for each file of `inputs`, into `<w
 The dump has `--embed-dir=<work>.inputs` in `{inputs}`. The syntax tree needs no byte of an input.
 The build of the copies embeds the files that the run builds.
 
+## The kept trees
+
+The leaks run of Bridge has about 5800 jobs, as a test source gets a job for each variant of each artifact.
+Most variants differ only by a `-D` that the file never reads. So `dumps` makes 1 tree for each key, and not 1 for each job.
+
+`key_of` gives the key of a job, a SHA-256 of these parts:
+
+- the path of the source, and each flag of `dump` before `-o`, as `split` of `scan.py` writes it, but no `--embed-dir`;
+- of the `-D` and `-U` flags, each macro that a file of the job names or can make with `##`, and each of `system_read`;
+- of `-fPIC`, `-fpic`, `-fPIE` and `-fpie`, only the flag whose macro a file of the job names, such as `__PIC__`. `-fPIE` also defines `__PIC__`;
+- no `-fvisibility=`, `-falign-functions` or `-falign-loops`, `CODE_ONLY`: they change the code that the compiler makes, and never a tree;
+- no `-I` folder, unless a file of the job names `__has_include`, `__has_include_next`, `include_next` or `__has_embed`, `PROBES`;
+- the path and the SHA-256 of each file that the source or a forced header includes or embeds;
+- each name that the scan looks for, with the paths of the files that it finds, in order, also when it finds none;
+- the SHA-256 of `rewrite.py` and of `scan.py`, `OWN`: a change of the code that reads a tree makes each tree again.
+
+`.toolchain/docs/scan.py.md` tells the flags, the scan, and the macros of the headers of zig.
+A common macro of a project that these headers also name, for example `DEBUG`, thus stays in each key.
+
+The key holds the found paths of each name of the scan. So a new file that a name finds changes the key.
+Thus a file that appears in a folder of `-I`, for an `#include` or for `__has_include`, makes the tree again.
+
+When 1 name finds 2 files, the order of the folders selects the file. The key holds these files in that order, so a new order of the folders gives a new key.
+A `-I` folder changes a tree only by the files that it gives. Thus the library, the archive and a test program that compile 1 source share 1 tree.
+An embedded file of a stand-in has the path of its artifact, so each artifact that embeds it has a key of its own.
+
+The scan reads an `#include` of a macro with a literal value, such as `#define VOLK_SOURCE "volk.c"`, as an `#include` of that file.
+When `scanned` of `scan.py` gives `None`, or `unscannable` is true, the key is in `UNSCANNED`.
+It is the whole command with no output and the SHA-256 of the source, after that mark.
+Examples are a macro of no literal value, a `-D` of the macro, and `-include-pch`: `.toolchain/docs/scan.py.md`, *The include of a macro*.
+Such a key holds no digest of the included files, so `kept_tree` makes its tree again in each run.
+A missing source, or a missing forced header, stops the run with `the dump of <source> needs <file>, and it is not there`.
+
+`kept_tree` keeps the tree of each key, after `parsed`, in `<build>/trees/<key>.json`. A later run with the same key reads it, and dumps nothing.
+A file of the scan that changes, or a new file that a name of the scan finds, changes the key.
+Thus `kept_tree` reads a kept tree only when the source, each file of the scan and each counted flag are the same.
+`clean` removes the folder with the rest of `<build>`.
+
+A read of a kept tree sets the time of its file to now.
+At the end of the phase, `pruned` removes each kept tree that no run read for 14 days, `UNREAD_DAYS`, unless this run needs it.
+It writes `the trees: removed <count> trees that no run read for 14 days`.
+Thus the folder holds the trees of the recent runs only, also when the sources change often.
+
+`kept_tree` writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
+
+## The dump phase
+
+A dump is work of the whole machine. So `kept_tree` takes 1 of the uses `dumps.0` to `dumps.<jobs - 1>` while it dumps: `one_of` of `.toolchain/docs/locks.py.md`.
+Thus at most `<jobs>` dumps of the runs with the same temporary folder run at the same time.
+The runs of other repositories and worktrees share these uses.
+When each use is held, a run writes `the trees: waits for a use dumps, which other runs hold`, and waits.
+
+`kept_tree` also takes the use `trees.<the last 2 characters of the key>` for each key that it dumps.
+The lock of that use is in `<build>/trees/locks`, next to the trees that it guards.
+A run that needs a key that another run of the same build folder dumps then waits for that key only, and reads its tree. It dumps it again only for a key of `UNSCANNED`.
+A run of another worktree, or of another build folder, has its own trees. So it never waits for the key of this run.
+
+At its end, the phase writes `the trees: waited <seconds> s for other runs`.
+When it starts, the phase writes `the trees: <jobs> jobs need <trees> trees, <kept> of them kept from a run before, <jobs> at a time`.
+`<kept>` counts no key of `UNSCANNED`, since `kept_tree` dumps such a key again.
+Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 seconds, `WHEN`, until the phase ends. Thus a long phase is never silent, also while 1 dump takes all the time.
+
 ## Limits
 
 - A case that crashes, or that stops before its end, writes no line.
@@ -144,8 +211,17 @@ The build of the copies embeds the files that the run builds.
 | `owned(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
 | `dumped(command, root)` | Runs the command `dump`, and gives the syntax tree, with the file of each location. |
 | `stood_in(artifact, mine)` | Writes a file of 1 zero byte for each file of `inputs`, and gives the flag `--embed-dir` of their folder, or no flag. |
-| `sources(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
-| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, `{jobs}` jobs at the same time. |
+| `compiled_rows(config, values)` | Gives each artifact of this target whose kind has a step `each`, with its kind and its values. |
+| `sources(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. With the key `dumped`, only its artifacts give jobs: *The steps*. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
+| `counted(flag, files, memo, zig)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. `zig` is the first word of the dump. |
+| `key_of(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
+| `Told(total)` | Counts the trees made. Its thread writes the count each 30 seconds: *The dump phase*. |
+| `read_tree(path, key)` | Gives the kept tree of a key, and sets the time of its file to now. It gives `None` for a key of `UNSCANNED` or with no file. |
+| `pruned(folder, keys)` | Removes each kept tree that is not of `keys` and that no run read for `UNREAD_DAYS`, and gives the count: *The kept trees*. |
+| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it and keeps it in `folder`. The dump holds the use of the key in `<folder>/locks`, and 1 use `dumps.<n>`. |
+| `dumping(jobs, told, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase. It runs the thread of `told`: *The dump phase*. |
+| `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. The count of the kept trees takes no key of `UNSCANNED`. Then it runs `pruned`. |
+| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
 | `copied(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |

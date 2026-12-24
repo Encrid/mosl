@@ -55,7 +55,7 @@ If the command is not in the table, `project.py` stops with the message
 | `--pack` | Puts the package into a zip file. The command `pack` gives this option to `.toolchain/tools/build.py`. |
 | `--join` | Joins the zips of the targets. The command `join` gives this option to `.toolchain/tools/build.py`. |
 | `--break` | Runs the false variant of each case. It is an option of `test` only. |
-| `-k <text>` | Runs only the cases whose name contains `<text>`. It is an option of `test` only. |
+| `-k <text>` | Runs only the cases whose name contains `<text>`. It can come more than one time, and it picks only in the groups of `--group` and `--part`: `.toolchain/docs/test.py.md`. It is an option of `test` only. |
 | `--copies <number>` | Runs this number of copies of each case at the same time. It is an option of `test` only. |
 | `--rounds <number>` | Runs all the cases this number of times. It is an option of `test` only. |
 | `--toolchain` | Runs the cases of the toolchain, in place of the cases of the project. Only the repository `mc23t` has them. It is an option of `test` only. |

@@ -45,17 +45,19 @@ The workflow `release` then makes the release. `.toolchain/docs/workflows.py.md`
 3. If no group tests the change, run no case.
 4. Read the full change, and remove each part that the change does not need.
 5. Make sure that the documents describe the change, and that a case checks each new behavior.
+6. Make sure that a new case tests a rule over made inputs, or an exact contract. Its false variant breaks the rule: `docs/contributing/tests.md`, *The method*.
+7. If the change removes an outcome case, name the case and its rule. That rule must fail when the fix of the case is cut out.
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
 It runs `test` only for the groups that `scope.py` gives: `.toolchain/docs/scope.py.md`.
-Into `dev`, it also runs `test --branches` and `test --leaks` for these groups, on the targets of Linux and macOS. The cases of Windows reach their branches on the machine of the author, but the cases of Linux and macOS often do not.
+Into `dev`, it also runs `test --break --masks all` for these groups on each target, and `test --branches` and `test --leaks` on the targets of Linux and macOS. The cases of Windows reach their branches on the machine of the author, but the cases of Linux and macOS often do not.
 
 When `dev` goes into `main`, it runs the 4 test commands. They run for the groups of each path that changed since `main`, and for the groups of the whole:
 
 - `python project.py test`;
-- `python project.py test --break`: each case fails, as it must;
+- `python project.py test --break --masks all`: each case fails, as it must, and each row of a table fails by its own false input;
 - `python project.py test --branches`: each branch of the code runs in a case;
 - `python project.py test --leaks`: each case gives back what the code takes.
 

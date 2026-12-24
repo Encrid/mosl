@@ -17,13 +17,15 @@ WAIT = 0.2
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'claims', 'false', 'alone',
-                 'ignore', 'rows', 'sweep', 'process', 'systems'},
-        'row': {'name', 'in', 'claims', 'false'},
-        'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output'},
-        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'ignore'},
+                 'ignore', 'rows', 'sweep', 'process', 'systems', 'seeds'},
+        'row': {'name', 'in', 'claims', 'false', 'refused'},
+        'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'refused'},
+        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'ignore',
+                  'refused'},
         'helper': {'run', 'wait', 'stdin', 'claims'},
         'script': {'wait', 'put', 'remove', 'type', 'close', 'signal', 'pause'},
-        'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'files'},
+        'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'files',
+                   'refused'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'kind': {'takes', 'gives'}}
@@ -274,8 +276,8 @@ def arguments(*valued, **flags):
     ap.add_argument('--out', type=Path)
     ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     for option in valued:
-        name, kind = option if isinstance(option, tuple) else (option, str)
-        ap.add_argument(name, type=kind)
+        name, kind, *how = option if isinstance(option, tuple) else (option, str)
+        ap.add_argument(name, type=kind, action=how[0] if how else 'store')
     for name, flag in flags.items():
         ap.add_argument(flag, dest=name, action='store_true')
     args = ap.parse_args()

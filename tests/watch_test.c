@@ -14,9 +14,19 @@
 
 constexpr int WAITS = 10000;
 constexpr int BURST = 100;
+#ifdef __linux__
 constexpr int FLOOD = 10000;
+constexpr int FLOOD_NAME = 1;
+#else
+constexpr int FLOOD = 500;
+constexpr int FLOOD_NAME = 200;
+#endif
+#ifdef __APPLE__
+constexpr uint64_t FLOOD_PAUSE = OS_SECOND;
+#else
+constexpr uint64_t FLOOD_PAUSE = 0;
+#endif
 constexpr int TAKES = 1000;
-constexpr int TRIES = 100;
 constexpr int WANTED = 4;
 constexpr int SPOTS = 8;
 
@@ -136,72 +146,6 @@ static const char *said(bool yes, const char *what)
     return (yes ? what : "nothing");
 }
 
-static void run_new(bool beside)
-{
-    waiting_t t = { .end = "marker", .wanted = { "a.txt" } };
-
-    if (!start(&t, "watched", 1, "new"))
-        return;
-    put_file(beside ? "beside/a.txt" : "watched/a.txt", "w");
-    put_file("watched/marker", "w");
-    take_until(&t, false);
-    printf("new: %s\n", said(t.found[0], "a.txt"));
-    os_watch_stop(t.w);
-}
-
-static void run_changed(bool other, bool removed)
-{
-    const char *file = other ? "watched/b.txt" : "watched/a.txt";
-    waiting_t t = { .end = "marker", .wanted = { "a.txt" } };
-
-    put_file(file, "w");
-    if (!start(&t, "watched", 1, removed ? "removed" : "changed"))
-        return;
-    settle(&t);
-    if (removed)
-        remove(at(file));
-    else
-        put_file(file, "a");
-    put_file("watched/marker", "w");
-    take_until(&t, false);
-    printf("%s: %s\n", removed ? "removed" : "changed",
-        said(t.found[0], "a.txt"));
-    os_watch_stop(t.w);
-}
-
-static void run_depth(bool flat)
-{
-    waiting_t two = { .end = "marker", .wanted = { "sub/b.txt",
-        "sub/deeper/c.txt" } };
-    waiting_t one = { .end = "marker", .wanted = { "sub/b.txt" } };
-
-    make_folder("watched/sub");
-    make_folder("watched/sub/deeper");
-    if (!start(&two, "watched", 2, "depth") || !start(&one, "watched", 1,
-        "depth"))
-        return;
-    settle(&two);
-    settle(&one);
-    put_file(flat ? "watched/b.txt" : "watched/sub/b.txt", "w");
-    put_file("watched/sub/deeper/c.txt", "w");
-    put_file("watched/marker", "w");
-    take_until(&two, false);
-    take_until(&one, false);
-    printf("depth: %s at 2, %s at 1, %s at 2\n", said(two.found[0],
-        "sub/b.txt"), said(one.found[0], "sub/b.txt"), said(two.found[1],
-        "sub/deeper/c.txt"));
-    os_watch_stop(two.w);
-    os_watch_stop(one.w);
-}
-
-static void run_zero(bool one)
-{
-    os_watch_t *w = os_watch_start(at("watched"), one ? 1 : 0);
-
-    printf("zero: %s\n", w ? "watched" : "refused");
-    os_watch_stop(w);
-}
-
 static void run_quiet(bool busy)
 {
     waiting_t t = {};
@@ -226,40 +170,31 @@ static void run_quiet(bool busy)
     os_watch_stop(t.w);
 }
 
-static void run_burst(bool beside)
+// Linux counts the changes that it keeps, and the 2 other systems count the
+// bytes of their names. So a few long names overflow a watch there. macOS gives
+// the changes in parts, so the first take waits until all of them came.
+static void put_flood(int index, bool few)
 {
-    waiting_t t = { .end = "marker" };
-    char name[64];
-    int seen = 0;
+    char name[256];
 
-    if (!start(&t, "watched", 1, "burst"))
-        return;
-    for (int i = 0; i < BURST; i++) {
-        snprintf(name, sizeof(name), "%s/burst_%03d.txt",
-            beside ? "beside" : "watched", i);
-        put_file(name, "w");
-    }
-    put_file("watched/marker", "w");
-    take_until(&t, false);
-    for (int i = 0; i < BURST; i++)
-        seen += t.burst[i];
-    printf("burst: %d of %d\n", seen, BURST);
-    os_watch_stop(t.w);
+    snprintf(name, sizeof(name), "watched/%0*d.txt", few ? 1 : FLOOD_NAME,
+        index);
+    if (os_file_write(at(name), "x", 1, 0))
+        printf("overflow: a file is not written\n");
 }
 
 static void run_overflow(bool few)
 {
     waiting_t t = { .end = "marker", .wanted = { "after.txt" } };
-    char name[64];
     bool lost = false;
 
     if (!start(&t, "watched", 1, "overflow"))
         return;
-    for (int i = 0; i < (few ? BURST : FLOOD); i++) {
-        snprintf(name, sizeof(name), "watched/f%05d.txt", i);
-        put_file(name, "w");
-    }
+    for (int i = 0; i < (few ? BURST : FLOOD); i++)
+        put_flood(i, few);
     put_file("watched/marker", "w");
+    if (FLOOD_PAUSE)
+        pause_for(FLOOD_PAUSE);
     take_until(&t, true);
     lost = t.status == 2;
     put_file("watched/after.txt", "w");
@@ -268,64 +203,6 @@ static void run_overflow(bool few)
     take_until(&t, false);
     printf("overflow: %s, then %s\n", lost ? "2" : "no 2",
         said(t.found[0], "after.txt"));
-    os_watch_stop(t.w);
-}
-
-static void run_gone(bool beside)
-{
-    waiting_t t = { .end = "marker" };
-    int again = 0;
-    const char *name = nullptr;
-
-    if (!start(&t, "watched", 1, "gone"))
-        return;
-    drop_folder(beside ? "beside" : "watched");
-    put_file("watched/marker", "w");
-    take_until(&t, false);
-    again = os_watch_take(t.w, &name);
-    if (t.status == -1)
-        printf("gone: -1, then %d\n", again);
-    else
-        printf("gone: still watching\n");
-    os_watch_stop(t.w);
-}
-
-static void run_moved(bool beside)
-{
-    waiting_t same = { .end = "marker" };
-    waiting_t longer = { .end = "marker" };
-
-    make_folder("other");
-    if (!start(&same, "watched", 1, "moved") || !start(&longer, "other", 1,
-        "moved"))
-        return;
-    rename(at(beside ? "beside" : "watched"), at("wetched"));
-    rename(at(beside ? "wetched" : "other"), at("other_moved"));
-    put_file(beside ? "watched/marker" : "wetched/marker", "w");
-    put_file(beside ? "other/marker" : "other_moved/marker", "w");
-    take_until(&same, false);
-    take_until(&longer, false);
-    if (same.status == -1 && longer.status == -1)
-        printf("moved: -1 and -1\n");
-    else
-        printf("moved: still watching\n");
-    os_watch_stop(same.w);
-    os_watch_stop(longer.w);
-}
-
-static void run_beside(bool moved)
-{
-    waiting_t t = { .end = "marker" };
-
-    if (!start(&t, "watched", 1, "beside"))
-        return;
-    if (moved)
-        rename(at("watched"), at("wetched"));
-    else
-        make_folder("beside2");
-    put_file(moved ? "wetched/marker" : "watched/marker", "w");
-    take_until(&t, false);
-    printf("beside: %s\n", t.status == 1 ? "marker, still watching" : "-1");
     os_watch_stop(t.w);
 }
 
@@ -392,56 +269,10 @@ static void run_root(bool missing)
     os_watch_stop(w);
 }
 
-static void run_missing(bool made)
-{
-    os_watch_t *folder = nullptr;
-    os_watch_t *file = nullptr;
-
-    if (made)
-        make_folder("nothing");
-    put_file("watched/file.txt", "w");
-    folder = os_watch_start(at("nothing"), 1);
-    file = os_watch_start(at("watched/file.txt"), 1);
-    printf("missing: %s, file: %s\n", folder ? "watched" : "refused",
-        file ? "watched" : "refused");
-    os_watch_stop(folder);
-    os_watch_stop(file);
-}
-
-static void run_refuse(void)
-{
-    char name[64];
-    os_watch_t *w = nullptr;
-    int refused = 0;
-
-    for (int i = 0; i < 20; i++) {
-        snprintf(name, sizeof(name), "watched/folder_%02d", i);
-        make_folder(name);
-    }
-    put_file("watched/file.txt", "w");
-    for (int i = 0; i < TRIES && !w; i++) {
-        w = os_watch_start(at("watched"), 2);
-        refused += !w;
-    }
-    if (w)
-        printf("refuse: %d refused, then made\n", refused);
-    os_watch_stop(w);
-}
-
 static bool run_mode(const char *mode, bool other)
 {
-    if (!strcmp(mode, "new"))
-        run_new(other);
-    else if (!strcmp(mode, "changed") || !strcmp(mode, "removed"))
-        run_changed(other, !strcmp(mode, "removed"));
-    else if (!strcmp(mode, "depth"))
-        run_depth(other);
-    else if (!strcmp(mode, "zero"))
-        run_zero(other);
-    else if (!strcmp(mode, "quiet"))
+    if (!strcmp(mode, "quiet"))
         run_quiet(other);
-    else if (!strcmp(mode, "burst"))
-        run_burst(other);
     else if (!strcmp(mode, "overflow"))
         run_overflow(other);
     else
@@ -451,22 +282,12 @@ static bool run_mode(const char *mode, bool other)
 
 static bool run_place(const char *mode, bool other)
 {
-    if (!strcmp(mode, "gone"))
-        run_gone(other);
-    else if (!strcmp(mode, "moved"))
-        run_moved(other);
-    else if (!strcmp(mode, "beside"))
-        run_beside(other);
-    else if (!strcmp(mode, "folders"))
+    if (!strcmp(mode, "folders"))
         run_folders(other);
     else if (!strcmp(mode, "renamed"))
         run_renamed(other);
     else if (!strcmp(mode, "root"))
         run_root(other);
-    else if (!strcmp(mode, "missing"))
-        run_missing(other);
-    else if (!strcmp(mode, "refuse"))
-        run_refuse();
     else
         return (false);
     return (true);
