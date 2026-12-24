@@ -1,6 +1,6 @@
 [[branches.exception]]
 path = "src/windows/library.c"
-line = 21
+line = 22
 col = 13
 side = "false"
 system = "windows"
@@ -8,11 +8,27 @@ why = "GetFullPathNameW gives zero only for a path it cannot resolve; widened ha
 
 [[branches.exception]]
 path = "src/windows/library.c"
-line = 21
+line = 22
 col = 20
 side = "false"
 system = "windows"
 why = "The reachable refusal of an over-long path is at MultiByteToWideChar; a wide path that fits yet whose full form passes MAX_PATH depends on the working directory, which the tests do not force."
+
+[[branches.exception]]
+path = "src/windows/folder_open.c"
+line = 35
+col = 35
+side = "false"
+system = "windows"
+why = "The second length passes the first one only when a different thread changes the folder of the process between the 2 calls, and the tests do not force that moment."
+
+[[branches.exception]]
+path = "src/windows/path.c"
+line = 18
+col = 16
+side = "false"
+system = "windows"
+why = "The second length passes the first one only when a different thread changes the folder of the process between the 2 calls, and the tests do not force that moment."
 
 [[dup.exception]]
 paths = ["docs/contributing/coding_style.md", "docs/contributing/coding_style_cxx.md"]

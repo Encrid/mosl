@@ -62,7 +62,7 @@ After its steps, the rule `tree` checks paths that the steps do not draw:
 
 - The root of the drive or `/`.
 - A null path for each call that takes one. The calls that change nothing come first, and the remove comes last. Thus a layer with a fault breaks the rule before it removes an entry.
-- 5 entries with 0 to 2 separators at the end of their paths: a file, a folder, and 3 links to a folder. Each moves, comes back and goes. The 3 targets are a name, a whole path and a path from the root with no drive. The target of a link must stay.
+- 6 entries with 0 to 2 separators at the end of their paths: a file, a folder, and 4 links to a folder. Each moves, comes back and goes. The targets are a name, a whole path, and a path from the root with no drive, by each separator. The target of a link must stay.
 - 20 names, which *The drawn names* tells.
 - A link to a folder that goes, a name of 300 bytes, and a path of separators past each limit.
 

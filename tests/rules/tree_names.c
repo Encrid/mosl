@@ -11,7 +11,7 @@
 
 constexpr unsigned TRIES = 20;
 constexpr unsigned DOTS = 2;
-constexpr unsigned ENDED = 5;
+constexpr unsigned ENDED = 6;
 constexpr unsigned NULLS = 32;
 constexpr size_t NAMES_PATH = TREE_PATH + 64;
 
@@ -206,7 +206,8 @@ static void check_name(names_t *n)
 }
 
 // A file, a folder, and a link to a folder: beside it, whole, or from the root
-// with no drive. A target past the path limit of the system makes no link.
+// with no drive, by each separator. A target past the path limit of the system
+// makes no link.
 static int make_ended(const names_t *n, const char *path, unsigned kind)
 {
     char target[NAMES_PATH];
@@ -218,7 +219,11 @@ static int make_ended(const names_t *n, const char *path, unsigned kind)
     join(target, n, "x");
     if (kind == 2 || n->t->deep)
         return (os_link_make(path, "x"));
-    return (os_link_make(path, target + (kind == 4 && target[1] == ':'
+    for (char *at = target; kind == 5 && *at; at++) {
+        if (*at == '\\')
+            *at = '/';
+    }
+    return (os_link_make(path, target + (kind >= 4 && target[1] == ':'
         ? 2 : 0)));
 }
 
@@ -259,6 +264,7 @@ static void check_bytes_past(const names_t *n)
 {
     char path[NAMES_PATH];
     uint64_t size = 0;
+    size_t len = 0;
     os_folder_t *f;
 
     join(path, n, "x");
@@ -267,6 +273,8 @@ static void check_bytes_past(const names_t *n)
         os_path_entry("\xFF") == TREE_FILE, 0);
     rules_expect(n->t->run, "the size of a name that is not UTF-8", f
         ? os_folder_entry_size(f, "\xFF", &size) : 0, -1);
+    rules_expect(n->t->run, "a read of a name that is not UTF-8", f
+        && os_folder_read_file(f, "\xFF", &len), 0);
     os_folder_close(f);
 }
 
