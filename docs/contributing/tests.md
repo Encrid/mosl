@@ -265,7 +265,8 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `kind` | The reason why the case or the row is written by hand: *The reason of a row*. A row can state it too. |
 | `catches` | Only with the `kind` `whole`: the fault that no rule of a part can see. *The reason of a row* tells more. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
-| `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
+| `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`.Its worlds of `--break` run one after the other. |
+| `apart` | Only with `rows`: `true` if the table has no second run in the reverse order. |
 
 Each case starts in an empty folder, `{case}`. The command runs in the folder of the project.
 `test` replaces the variables in all the texts of a case, also in the texts of `files`.
@@ -551,6 +552,7 @@ Thus a compile error in the code of a different target shows before CI.
 | `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
 | `writers` | The functions that write the messages of the code, for example `fprintf`. |
 | `masks` | Optional. The count of bits that split the rows of a table into the worlds of `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: `.toolchain/docs/test.py.md`, *The masks of a table*. |
+| `thread_start` | Optional. The seconds in which a thread of `test.py` must start. The default is 60: `.toolchain/docs/watch.py.md`. |
 | `refusal` | Optional. The pattern of a line of output that names a refusal. A case with such a line fails, unless a claim names the refusal: *Refusals*. The default is none. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
 | `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |

@@ -3,7 +3,7 @@ name = "mosl"
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-macos", "aarch64-linux-gnu", "aarch64-windows-gnu"]
 
 [test]
-no_reason = 215
+no_reason = 171
 refusal = '^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:|Assertion failed:|Assertion .+ failed\.|^usage: |^setup: a call failed$|^FAIL: |: no mode |: no start$|^a row is too long$'
 cases = "tests/shared/cases"
 timeout = 120

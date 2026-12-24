@@ -1,11 +1,13 @@
 # .toolchain/tools/watch.py
 
-`watch.py` holds time limits of a run: `rewrite.py` gives one to the start of each of its threads. `test.py` limits its commands itself.
+`watch.py` holds the time limits of a run: `test.py` gives one to each command. `test.py` and `rewrite.py` give one to the start of each thread.
 1 thread, the watcher, holds all of them. It starts with the first limit, before the first command of the run.
 
 `Thread.start` of Python waits with no limit until the new thread tells that it runs. On a machine with no free memory, a thread can end with `MemoryError` before it tells so.
 Then `Thread.start` waits for ever. A run with 1 timer thread for each command met this: the thread that did not start was the time limit itself.
-Thus each start of a thread of `rewrite.py` has a limit of `START`, 60 seconds.
+Thus no command starts a timer thread.
+
+Each start of a thread of `test.py` and `rewrite.py` has a limit of `START`, 60 seconds. `[test] thread_start` sets another limit.
 
 ## Functions
 
