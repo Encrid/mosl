@@ -167,6 +167,7 @@ These keys are `run`, `env`, `fail`, `hold`, `folders`, `files`, `stdin`, `scrip
 In `folders`, each item is the path of a program. Each text that starts with the case folder gets the folder `<case>/<n>` of its row.
 
 `tests/case_rows.py` runs each row as such a case, in a process of its own, at the same time as the other rows.
+It makes the files and the folders of all rows before it starts the first process.
 It starts the process, the script and the signals with `.toolchain/tools/signals.py`, as `test` does. It sets `C23_FAIL` from `fail` and `hold`.
 
 The answer of a row is the line `status <code>`, then each line of the output of its command that is not empty. A command that does not end in 110 seconds gives `status None`.
