@@ -17,7 +17,7 @@ A second `open` of the file in the same process gives a different open file desc
 
 `os_unlock` gives `LOCK_UN` to `flock`, closes the file and frees the handle.
 
-The define `MOSL_CUT_LOCK_PATH` opens the whole path with `open`, which refuses a path past `PATH_MAX`. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+The define `MOSL_CUT_LOCK` asks `flock` for a shared lock, so a second process gets 0 for a held file. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 ## Functions
 

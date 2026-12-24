@@ -14,19 +14,9 @@
 #endif
 
 #ifdef MOSL_CUT_WHOLE
-static bool is_fitting(wchar_t *text, DWORD got, DWORD)
-{
-    if (!got)
-        text[0] = L'\0';
-    return (true);
-}
-
+constexpr DWORD FAILED = (DWORD)-1;
 #else
-static bool is_fitting(const wchar_t *, DWORD got, DWORD size)
-{
-    return (got && got < size);
-}
-
+constexpr DWORD FAILED = 0;
 #endif
 
 wchar_t *os_get_whole(const char *path)
@@ -34,13 +24,15 @@ wchar_t *os_get_whole(const char *path)
     wchar_t *wide = os_widen(path);
     wchar_t *whole = nullptr;
     DWORD size = 0;
+    DWORD got = 0;
 
     if (wide)
         size = GetFullPathNameW(wide, 0, nullptr, nullptr);
     if (size)
-        whole = malloc((OS_PLACE + size + 1 + OS_NAME_ROOM) * sizeof(*whole));
-    if (whole && is_fitting(whole + OS_PLACE, GetFullPathNameW(wide, size,
-        whole + OS_PLACE, nullptr), size))
+        whole = calloc(OS_PLACE + size + 1 + OS_NAME_ROOM, sizeof(*whole));
+    if (whole)
+        got = GetFullPathNameW(wide, size, whole + OS_PLACE, nullptr);
+    if (whole && got != FAILED && got < size)
         os_mark_whole(whole, size);
     else {
         free(whole);

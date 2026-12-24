@@ -121,7 +121,7 @@ The test build `rules_cut_steps` sets these cuts:
 | Cut | Rule | The fault |
 | --- | --- | --- |
 | `MOSL_CUT_DEADLINE` | `starts` | A time that wraps the clock ends a read and a wait at once. |
-| `MOSL_CUT_LOCK_PATH` | `holders` | `os_lock` takes no name of UTF-8 on Windows, and no path past the limit of the system. |
+| `MOSL_CUT_LOCK` | `holders` | `os_lock` takes no path past the limit of the system on Windows. On Linux and macOS, it asks for a shared lock. |
 | `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_AGAIN` | `rooms` | On Linux and macOS, a signal ends a wait on a socket with -1. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
