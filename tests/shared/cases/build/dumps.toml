@@ -1,9 +1,11 @@
-code = ["tests/build/dump_keys.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/scan.py", ".toolchain/tools/locks.py", ".toolchain/tools/build.py", ".toolchain/tools/shared.py"]
+code = ["tests/build/dump_jobs.py", "tests/build/runs.py", "tests/shared/guard.py", "tests/shared/digests.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/scan.py", ".toolchain/tools/locks.py", ".toolchain/tools/build.py", ".toolchain/tools/shared.py"]
 
 [[case]]
-name = "the trees of the rewrite runs"
-run = ["{python}", "{root}/tests/build/dump_keys.py", "{root}", "{case}"]
-claims = { status = 0 }
+name = "for each generated project, the rewrite runs dump the sources of the artifacts that the compiler makes"
+run = ["{python}", "{root}/tests/build/dump_jobs.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
 rows = [
-    { name = "dumps-a-kind-with-no-step-each-gives-no-dump-job", in = "eachless", claims = { line = ["a kind with no step each gives no dump job: yes"] }, false = "eachless cut" },
+    { name = "a kind with no step each gives no dump job", in = "kept", claims = { matches = ["the dump jobs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of only other artifacts: [1-9][0-9]*"] }, false = "no-each" },
+    { name = "each C source of a kind with a step each gives a dump job", in = "kept", claims = { matches = ["the dump jobs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of compiled and other artifacts: [1-9][0-9]*"] }, false = "no-kind" },
 ]
