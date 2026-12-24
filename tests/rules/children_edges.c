@@ -26,6 +26,7 @@ constexpr size_t INPUT_MOST = 1 << 22;
 constexpr uint64_t BRIEF = OS_SECOND / 100;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
 constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
+constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
 
 #ifdef _WIN32
@@ -321,7 +322,42 @@ static void check_long(const edges_t *e)
     rules_expect(e->run, "the time of a long wait", told, INFINITE - 1);
     os_process_free(p);
 }
+
+// The first wait is refused, and the second one takes the set. So the error
+// of the first tells the time that the event asks of the system.
+static void check_event(const edges_t *e, uint64_t ms)
+{
+    os_event_t *set = os_event_create();
+    DWORD told = 0;
+
+    rules_expect(e->run, "an event for a wait", set != nullptr, 1);
+    if (!set)
+        return;
+    os_event_set(set);
+    rules_refuse("WaitForSingleObject", 1);
+    SetLastError(ERROR_SUCCESS);
+    os_event_wait(set, ms * MS - rules_below(e->run, MS));
+    told = GetLastError();
+    rules_plan("");
+    rules_took(e->run, ms);
+    rules_expect(e->run, "the time of a wait on an event",
+        told, ms < INFINITE ? (int64_t)ms : INFINITE);
+    os_event_free(set);
+}
+
+static void check_events(const edges_t *e)
+{
+    check_event(e, 1000 + rules_below(e->run, 1000));
+    check_event(e, 1000 + rules_below(e->run, INFINITE - 1000));
+    check_event(e, INFINITE - 1);
+    check_event(e, INFINITE + rules_below(e->run, 2));
+    check_event(e, INFINITE + rules_below(e->run, INFINITE));
+}
 #else
+static void check_events(const edges_t *)
+{
+}
+
 static void check_long(const edges_t *)
 {
 }
@@ -497,6 +533,7 @@ void rules_check_starts(rules_run_t *run)
     else {
         check_short(&e);
         check_long(&e);
+        check_events(&e);
     }
     ring(false);
     if (rules_turn(run) % PARTS == 3)
