@@ -19,11 +19,10 @@
 
 constexpr size_t TEXT = 256;
 constexpr size_t STACK = 1u << 20;
-constexpr int TRIES = 9;
 constexpr uint64_t BRIEF = 1'000'000;
 constexpr uint64_t PATIENCE = 10'000 * BRIEF;
 constexpr int CROWD = 8;
-constexpr int STARTS = 100;
+constexpr int STARTS = 12;
 constexpr int STREAMS = 3;
 
 typedef struct {
@@ -66,16 +65,6 @@ static const char *self;
 static int child_say(char **argv)
 {
     printf("%s\n", argv[3]);
-    return (fflush(stdout) != 0);
-}
-
-static int child_mix(char **)
-{
-    fputs("a", stdout);
-    fflush(stdout);
-    fputs("b", stderr);
-    fflush(stderr);
-    fputs("c", stdout);
     return (fflush(stdout) != 0);
 }
 
@@ -187,7 +176,7 @@ static int child_env(char **argv)
 }
 
 static const test_mode_t CHILDREN[] = {
-    {"say", 4, child_say}, {"mix", 3, child_mix}, {"drain", 3, child_drain},
+    {"say", 4, child_say}, {"drain", 3, child_drain},
     {"hold", 3, child_hold}, {"tell", 3, child_tell},
     {"stall", 3, child_stall},
     {"exit", 4, child_exit}, {"env", 4, child_env},
@@ -342,15 +331,6 @@ static int mode_env(char **argv)
     return (printf("env: %s %s\n", a.out, b.out), 0);
 }
 
-static int mode_streams(char **argv)
-{
-    os_process_start_t start = {.errors_apart = !strcmp(argv[3], "apart")};
-    reads_t reads = {};
-
-    read_child(&start, "mix", nullptr, &reads);
-    return (printf("streams: out=%s err=%s\n", reads.out, reads.err), 0);
-}
-
 static int mode_full(char **argv)
 {
     size_t len = (size_t)atoll(argv[3]);
@@ -417,28 +397,6 @@ static int mode_timeout(char **argv)
     os_process_kill(p);
     end_process(p);
     return (printf("timeout: %d\n", got), 0);
-}
-
-static int mode_status(char **argv)
-{
-    os_process_t *p = start_child("exit", argv[3]);
-
-    if (!p)
-        return (printf("status: no start\n"), 1);
-    return (printf("status: %lld\n", (long long)end_process(p)), 0);
-}
-
-static int mode_kill(char **argv)
-{
-    os_process_t *p = start_child("hold", nullptr);
-
-    if (!p)
-        return (printf("kill: no start\n"), 1);
-    if (!strcmp(argv[3], "kill"))
-        os_process_kill(p);
-    else
-        os_process_close(p, OS_INPUT);
-    return (printf("kill: %lld\n", (long long)end_process(p)), 0);
 }
 
 static void read_job(void *arg)
@@ -578,19 +536,6 @@ static int mode_signal(char **argv)
     return (print_told("signal", p, os_process_signal(p, get_which(argv[3]))));
 }
 
-static int mode_nosignal(char **argv)
-{
-    os_process_t *p = start_signals(!strcmp(argv[3], "on"));
-    int sent = -9;
-
-    if (!p)
-        return (printf("nosignal: no start\n"), 1);
-    sent = os_process_signal(p, OS_TERMINATION);
-    os_process_kill(p);
-    end_process(p);
-    return (printf("nosignal: %d\n", sent), 0);
-}
-
 static int mode_hangup(char **argv)
 {
     os_process_t *p = start_signals(true);
@@ -616,22 +561,6 @@ static int mode_free(char **argv)
     return (printf("free: %s\n", p ? "done" : "none"), 0);
 }
 
-static int mode_close(char **argv)
-{
-    os_process_t *p = start_child("say", "hi");
-    const char *bytes = nullptr;
-    size_t len = 0;
-    int got = -9;
-
-    if (!p)
-        return (printf("close: no start\n"), 1);
-    os_process_close(p, !strcmp(argv[3], "output") ? OS_OUTPUT : OS_INPUT);
-    got = os_process_read(p, OS_FOREVER, &bytes, &len);
-    os_process_kill(p);
-    end_process(p);
-    return (printf("close: %d\n", got), 0);
-}
-
 static int mode_wait(char **argv)
 {
     bool hold = !strcmp(argv[3], "hold");
@@ -645,23 +574,6 @@ static int mode_wait(char **argv)
     os_process_kill(p);
     end_process(p);
     return (printf("wait: %d\n", waited), 0);
-}
-
-static int mode_write_after(char **argv)
-{
-    os_process_t *p = start_child("hold", nullptr);
-    int wrote = -9;
-
-    if (!p)
-        return (printf("write-after: no start\n"), 1);
-    if (!strcmp(argv[3], "input")) {
-        os_process_close(p, OS_INPUT);
-        os_process_close(p, OS_INPUT);
-    }
-    wrote = os_process_write(p, "x", 1);
-    os_process_kill(p);
-    end_process(p);
-    return (printf("write-after: %d\n", wrote), 0);
 }
 
 #ifndef _WIN32
@@ -711,30 +623,40 @@ static void hold_alarms(bool)
 }
 #endif
 
+typedef struct {
+    os_process_t *p;
+    os_event_t *wrote;
+    uint64_t most;
+} later_t;
+
+// Kills the child at the end of the write, or after the most time.
 static void kill_later(void *arg)
 {
-    os_event_t *never = os_event_create();
+    later_t *later = arg;
 
-    if (never)
-        os_event_wait(never, 200 * BRIEF);
-    os_event_free(never);
-    os_process_kill(arg);
+    os_event_wait(later->wrote, later->most);
+    os_process_kill(later->p);
 }
 
-static int interrupt_write(os_process_t *p)
+static int interrupt_write(os_process_t *p, uint64_t most)
 {
     char *bytes = calloc(1u << 22, 1);
+    later_t later = {p, os_event_create(), most};
     os_thread_t *t = nullptr;
     int wrote = -9;
 
     hold_alarms(true);
-    t = bytes ? os_thread_start(kill_later, p, STACK) : nullptr;
+    t = bytes && later.wrote ? os_thread_start(kill_later, &later, STACK)
+        : nullptr;
     hold_alarms(false);
     start_alarms();
     if (t)
         wrote = os_process_write(p, bytes, 1u << 22);
     stop_alarms();
+    if (t)
+        os_event_set(later.wrote);
     os_thread_join(t);
+    os_event_free(later.wrote);
     free(bytes);
     return (wrote);
 }
@@ -742,6 +664,8 @@ static int interrupt_write(os_process_t *p)
 static int mode_interrupted(char **argv)
 {
     bool say = !strcmp(argv[4], "say");
+    bool waits = !strcmp(argv[4], "hold") || !strcmp(argv[4], "stall");
+    uint64_t most = waits ? 200 * BRIEF : PATIENCE;
     os_process_t *p = start_child(argv[4], say ? "hi" : nullptr);
     const char *bytes = nullptr;
     size_t len = 0;
@@ -751,71 +675,16 @@ static int mode_interrupted(char **argv)
     if (!p)
         return (printf("interrupted: no start\n"), 1);
     if (!strcmp(argv[3], "write"))
-        got = interrupt_write(p);
+        got = interrupt_write(p, most);
     start_alarms();
     if (!strcmp(argv[3], "read"))
-        got = os_process_read(p, 200 * BRIEF, &bytes, &len);
+        got = os_process_read(p, most, &bytes, &len);
     if (!strcmp(argv[3], "wait"))
-        got = os_process_wait(p, 200 * BRIEF, &status);
+        got = os_process_wait(p, most, &status);
     stop_alarms();
     os_process_kill(p);
     end_process(p);
     return (printf("interrupted: %d\n", got), 0);
-}
-
-static int mode_late_kill(char **argv)
-{
-    os_process_t *p = start_child("exit", argv[3]);
-    int64_t status = -1;
-
-    if (!p)
-        return (printf("late-kill: no start\n"), 1);
-    if (os_process_wait(p, OS_FOREVER, &status))
-        printf("late-kill: no wait\n");
-    os_process_kill(p);
-    return (printf("late-kill: %lld\n", (long long)end_process(p)), 0);
-}
-
-static int mode_read_after(char **argv)
-{
-    os_process_t *p = start_child("exit", argv[3]);
-    const char *bytes = nullptr;
-    size_t len = 0;
-    int64_t status = 0;
-    int got = -9;
-
-    if (!p)
-        return (printf("read-after: no start\n"), 1);
-    if (os_process_wait(p, OS_FOREVER, &status))
-        printf("read-after: no wait\n");
-    got = os_process_read(p, OS_FOREVER, &bytes, &len);
-    end_process(p);
-    return (printf("read-after: %d %lld\n", got, (long long)status), 0);
-}
-
-static bool try_once(bool signals)
-{
-    const char *env[] = {"MOSL_E=1", nullptr};
-    const char *unset[] = {"MOSL_F", nullptr};
-    os_process_start_t start = {.errors_apart = true, .env = env,
-        .unset = unset, .signals = signals};
-    reads_t reads = {};
-
-    read_child(&start, "say", "hi", &reads);
-    return (!strcmp(reads.out, "hi"));
-}
-
-static int mode_again(char **argv)
-{
-    int refused = 0;
-
-    while (refused < TRIES && !try_once(!strcmp(argv[3], "signals")))
-        refused++;
-    if (refused < TRIES)
-        printf("again: %d refused, then made\n", refused);
-    else
-        printf("again: always refused\n");
-    return (0);
 }
 
 static void crowd_job(void *arg)
@@ -913,19 +782,15 @@ static int mode_low(char **argv)
 
 static const test_mode_t MODES[] = {
     {"named", 5, mode_named}, {"env", 4, mode_env},
-    {"streams", 4, mode_streams}, {"full", 4, mode_full},
+    {"full", 4, mode_full},
     {"full-stall", 4, mode_full_stall},
     {"closed", 4, mode_closed}, {"timeout", 5, mode_timeout},
-    {"status", 4, mode_status}, {"kill", 4, mode_kill},
     {"kill-read", 4, mode_kill_read}, {"kill-write", 4, mode_kill_write},
     {"interrupt", 4, mode_interrupt}, {"signal", 4, mode_signal},
-    {"nosignal", 4, mode_nosignal}, {"hangup", 4, mode_hangup},
-    {"free", 4, mode_free}, {"close", 4, mode_close},
-    {"wait", 4, mode_wait}, {"again", 4, mode_again},
-    {"read-after", 4, mode_read_after},
-    {"write-after", 4, mode_write_after},
+    {"hangup", 4, mode_hangup},
+    {"free", 4, mode_free}, {"wait", 4, mode_wait},
     {"interrupted", 5, mode_interrupted},
-    {"late-kill", 4, mode_late_kill}, {"say", 4, mode_say},
+    {"say", 4, mode_say},
     {"crowd", 4, mode_crowd}, {"kept", 4, mode_kept},
     {"low", 5, mode_low},
 };

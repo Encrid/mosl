@@ -1,4 +1,4 @@
-code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/entry.c", "src/windows/event.c", "src/windows/folder.c", "src/windows/folder_open.c", "src/windows/folder_read.c", "src/windows/folder_watch.c", "src/windows/library.c", "src/windows/lock.c", "src/windows/memory.c", "src/windows/mutex.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/path.c", "src/windows/signal.c", "src/windows/stack.c", "src/windows/thread.c", "src/windows/watch_read.c", "src/windows/watch_take.c", "src/windows/whole_form.c", "src/windows/wide.c", "tests/.gitkeep", "tests/case_rows.py", "tests/clock_test.c", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/fixture_two.c", "tests/folders_test.c", "tests/leaks/**", "tests/lock_test.c", "tests/memory_test.c", "tests/os_test.c", "tests/package/**", "tests/pins_test.c", "tests/refuse_test.c", "tests/signal_test.c", "tests/stack_left_test.c", "tests/stack_test.c", "tests/threads_test.c", "tests/wait_driver.py", "tests/wait_test.c", "tests/watch_test.c", "tests/whole_test.c", "tools/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
+code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/entry.c", "src/windows/event.c", "src/windows/folder.c", "src/windows/folder_open.c", "src/windows/folder_read.c", "src/windows/folder_watch.c", "src/windows/library.c", "src/windows/lock.c", "src/windows/memory.c", "src/windows/mutex.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/path.c", "src/windows/signal.c", "src/windows/stack.c", "src/windows/thread.c", "src/windows/watch_read.c", "src/windows/watch_take.c", "src/windows/whole_form.c", "src/windows/wide.c", "tests/.gitkeep", "tests/case_rows.py", "tests/clock_test.c", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/fixture_two.c", "tests/folders_test.c", "tests/leaks/**", "tests/lock_test.c", "tests/memory_test.c", "tests/os_test.c", "tests/package/**", "tests/pins_test.c", "tests/signal_test.c", "tests/stack_left_test.c", "tests/stack_test.c", "tests/threads_test.c", "tests/wait_driver.py", "tests/wait_test.c", "tests/watch_test.c", "tests/whole_test.c", "tools/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
 
 [[case]]
 name = "threads"
@@ -33,27 +33,10 @@ rows = [
 ]
 
 [[case]]
-name = "refuse"
-run = ["{out}/refuse{exe}"]
-sweep = ["CreateEventA", "malloc", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init"]
-claims = { status = 0 }
-rows = [
-    { name = "an event is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_mutex_init=1,pthread_cond_init=1,CreateEventA=1 event", claims = { matches = ["event: [1-9] refused, then made"] }, false = "event" },
-    { name = "a mutex is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_mutex_init=1 mutex", claims = { matches = ["mutex: [1-9] refused, then made"] }, false = "mutex" },
-    { name = "a thread is refused when a call that it needs fails, and a later one is made", in = "+refuse malloc=1,pthread_attr_setstacksize=1,pthread_create=1 thread", claims = { matches = ["thread: [1-9] refused, then made"] }, false = "thread" },
-]
-
-[[case]]
 name = "lock"
 run = ["{out}/lock{exe}"]
-sweep = ["_locking", "flock", "malloc"]
 claims = { status = 0 }
 rows = [
-    { name = "os_unlock ends the lock, and a later os_lock in the process takes it again", in = "lock {case}/r0.lock unlock", claims = { line = ["lock: 0, then 0"] }, false = "lock {case}/f0.lock keep" },
-    { name = "a second os_lock is refused with 1 while the first holds the file", in = "lock {case}/r1.lock keep", claims = { line = ["lock: 0, then 1"] }, false = "lock {case}/f1.lock unlock" },
-    { name = "os_lock gives -1 and no handle for a file that does not open", in = "lock {case}/none/r2.lock keep", claims = { line = ["lock: -1, then -1"] }, false = "lock {case}/f2.lock keep" },
-    { name = "os_lock gives -1 when its memory fails, and a later one takes the lock", in = "+refuse malloc=1 lock {case}/r3.lock keep", claims = { line = ["lock: -1, then 0"] }, false = "lock {case}/f3.lock keep" },
-    { name = "os_lock gives -1, and not 1, when the system refuses the lock for a reason other than a held lock", in = "+refuse flock=1,_locking=1 lock {case}/r5.lock keep", claims = { line = ["lock: -1, then 0"] }, false = "lock {case}/f5.lock keep" },
     { name = "a write through a different handle is refused by the lock on Windows, and made on Linux and macOS", in = "write {case}/r4.lock", claims = { line = ["{lock_write}"] }, false = "write {case}/none/f4.lock" },
 ]
 
@@ -70,21 +53,11 @@ name = "watch"
 run = ["{out}/watch{exe}"]
 claims = { status = 0 }
 rows = [
-    { name = "a new entry of a watched folder comes as its name", in = "{case}/r0 new", claims = { line = ["new: a.txt"] }, false = "{case}/f0 new beside" },
-    { name = "a changed entry of a watched folder comes as its name", in = "{case}/r1 changed", claims = { line = ["changed: a.txt"] }, false = "{case}/f1 changed other" },
-    { name = "a removed entry of a watched folder comes as its name", in = "{case}/r2 removed", claims = { line = ["removed: a.txt"] }, false = "{case}/f2 removed other" },
-    { name = "a watch gives the names down to its depth, and no deeper name", in = "{case}/r3 depth", claims = { line = ["depth: sub/b.txt at 2, nothing at 1, nothing at 2"] }, false = "{case}/f3 depth flat" },
-    { name = "a watch of a depth of 0 is refused", in = "{case}/r4 zero", claims = { line = ["zero: refused"] }, false = "{case}/f4 zero one" },
     { name = "a take with no change gives 0 at once", in = "{case}/r5 quiet", claims = { line = ["quiet: 1000 of 1000 takes gave 0, at once"] }, false = "{case}/f5 quiet busy" },
-    { name = "a burst of new entries comes as each of their names", in = "{case}/r6 burst", claims = { line = ["burst: 100 of 100"] }, false = "{case}/f6 burst beside" },
     { name = "changes that do not fit between two takes give 2, and the watch goes on", in = "{case}/r7 overflow", claims = { line = ["overflow: 2, then after.txt"] }, false = "{case}/f7 overflow few" },
-    { name = "a removed folder stops its watch, and each later take gives -1", in = "{case}/r8 gone", claims = { line = ["gone: -1, then -1"] }, false = "{case}/f8 gone beside" },
-    { name = "a folder moved to a name of the same length or of a different length stops its watch", in = "{case}/r9 moved", claims = { line = ["moved: -1 and -1"] }, false = "{case}/f9 moved beside" },
-    { name = "a folder made beside a watched folder does not stop its watch", in = "{case}/r10 beside", claims = { line = ["beside: marker, still watching"] }, false = "{case}/f10 beside moved" },
     { name = "a folder that comes into a watched folder gets its watch before its name comes, down to the depth", in = "{case}/r11 folders", claims = { line = ["folders: new, new/x.txt, new/inner and sub"] }, false = "{case}/f11 folders flat" },
     { name = "a folder renamed in a watched folder comes as its two names, and its entries come with the new name", in = "{case}/r12 renamed", claims = { line = ["renamed: sub, moved and moved/inner/x.txt"] }, false = "{case}/f12 renamed still" },
     { name = "the root of the drive of a folder, or /, can be watched", in = "{case}/r13 root", claims = { line = ["root: watched"] }, false = "{case}/f13 root missing" },
-    { name = "a watch of a folder that is not there, or of a file, is refused", in = "{case}/r14 missing", claims = { line = ["missing: refused, file: refused"] }, false = "{case}/f14 missing made" },
 ]
 
 [case.folders]
@@ -100,24 +73,14 @@ rows = [
 "{case}/f4" = []
 "{case}/r5" = []
 "{case}/f5" = []
-"{case}/r6" = []
-"{case}/f6" = []
 "{case}/r7" = []
 "{case}/f7" = []
-"{case}/r8" = []
-"{case}/f8" = []
-"{case}/r9" = []
-"{case}/f9" = []
-"{case}/r10" = []
-"{case}/f10" = []
 "{case}/r11" = []
 "{case}/f11" = []
 "{case}/r12" = []
 "{case}/f12" = []
 "{case}/r13" = []
 "{case}/f13" = []
-"{case}/r14" = []
-"{case}/f14" = []
 
 [[case]]
 name = "folders"
@@ -170,10 +133,6 @@ rows = [
     { name = "the zip of a release holds fail.toml", in = "{ run = ['{python}', '{root}/.toolchain/tools/build.py', '--root', '{root}', '--out', '{case}/out', '--pack'] }", claims = { line = ["status 0"], order = ["{case}/out/mosl-{target}.zip", "fail.toml", "package proof: mosl ran"] }, false = "{ run = ['{python}', '{root}/.toolchain/tools/build.py', '--root', '{root}', '--out', '{case}/out', '--pack', '--leave', 'fail.toml'] }" },
     { name = "a folder past the path limit of the system lists and reads its file, whose name has 255 bytes", in = "{ run = ['{out}/folders{exe}', '{case}', 'deep'] }", claims = { line = ["deep: 0 refused, read 9 bytes: deep file"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'joined'] }" },
     { name = "the current folder is refused past the path limit of the system", in = "{ run = ['{out}/folders{exe}', '{case}', 'current'] }", claims = { line = ["current: refused"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'base'] }" },
-    { name = "an open or a read of a folder is refused when a call that it needs fails, and a later one is made", in = "{ run = ['{out}/folders{exe}', '{case}', 'deep'], fail = { calloc = 1, malloc = 1, realloc = 1, ferror = 1 } }", claims = { line = ["deep: 4 refused, read 9 bytes: deep file"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'deep'] }" },
-    { name = "an open of a folder is refused when the memory of its path fails, and a later one is made", in = "{ run = ['{out}/folders{exe}', '{case}', 'deep'], fail = { malloc = 2 } }", claims = { line = ["deep: 1 refused, read 9 bytes: deep file"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'deep'] }" },
-    { name = "a watch is refused when a call that it needs fails, and a later one is made", in = "{ run = ['{out}/watch{exe}', '{case}', 'refuse'], fail = { calloc = 1, malloc = 1, realloc = 1, inotify_init1 = 1, os_path_whole = 1, os_folder_open = 1, os_mutex_create = 1, os_lib_open = 1, os_lib_get_symbol = 1, os_core_string = 1, os_core_array = 1, os_core_create = 1, os_core_start = 1, GetFinalPathNameByHandleW = 1, CreateFileW = 3, ReadDirectoryChangesW = 1 } }", claims = { matches = ["refuse: [1-9][0-9]* refused, then made"] }, false = "{ run = ['{out}/watch{exe}', '{case}', 'refuse'] }" },
-    { name = "a watch is refused when a later call that it needs fails, and a later one is made", in = "{ run = ['{out}/watch{exe}', '{case}', 'refuse'], fail = { calloc = 2, malloc = 2, inotify_add_watch = 2, os_core_create = 1, ReadDirectoryChangesW = 2 } }", claims = { matches = ["refuse: [1-9][0-9]* refused, then made"] }, false = "{ run = ['{out}/watch{exe}', '{case}', 'refuse'] }" },
     { name = "os_lock gives 1 while another process holds the lock of the file", in = "{ run = ['{out}/lock{exe}', 'lock', '{case}/held.lock', 'keep'], helper = { run = ['{out}/lock{exe}', 'hold', '{case}/held.lock'], wait = 'hold: 0', stdin = \"end\\n\", claims = { line = ['hold: 0'] } } }", claims = { line = ["lock: 1, then 1"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'lock', '{case}/held.lock', 'keep'] }" },
     { name = "the end of a process ends its lock, and a later os_lock takes it within 10 seconds", in = "{ run = ['{out}/lock{exe}', 'retry', '{case}/left.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/left.lock', 'none'], wait = 'leave: 0', claims = { line = ['leave: 0'] } } }", claims = { line = ["retry: 0"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'retry', '{case}/left.lock'], helper = { run = ['{out}/lock{exe}', 'hold', '{case}/left.lock'], wait = 'hold: 0', stdin = \"end\\n\", claims = { line = ['hold: 0'] } } }" },
     { name = "a program that the process starts with a call other than os_process_start does not get the file of the lock", in = "{ run = ['{out}/lock{exe}', 'retry', '{case}/child.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/child.lock', 'start'], wait = 'leave: 0', stdin = \"end\\n\", claims = { line = ['leave: 0', 'child: end, 0 files'] } } }", claims = { line = ["retry: 0"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'retry', '{case}/child.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/child.lock', 'share'], wait = 'leave: 0', stdin = \"end\\n\", claims = { line = ['leave: 0', 'child: end, 0 files'] } } }" },

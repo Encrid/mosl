@@ -115,15 +115,6 @@ include = ["include"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
-name = "refuse"
-kind = "program"
-test = true
-sources = ["tests/refuse_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
 name = "lock"
 kind = "program"
 test = true

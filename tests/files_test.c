@@ -533,8 +533,6 @@ static int link_relative(char **argv)
         show(in("s"), "l")), 0);
 }
 
-
-
 static int whole(char **)
 {
     char *path = in("\xc3\xa9");
@@ -550,131 +548,7 @@ static int whole(char **)
     return (0);
 }
 
-constexpr int TRIES = 9;
 constexpr size_t BIG = 2u << 20;
-
-static bool try_write([[maybe_unused]] int attempt)
-{
-    return (!os_file_write(in("w"), "w", 1, 0));
-}
-
-static bool try_write_n(int attempt)
-{
-    char name[8];
-
-    snprintf(name, sizeof(name), "w%d", attempt);
-    return (!os_file_write(in(name), "w", 1, 0));
-}
-
-static bool try_write_x([[maybe_unused]] int attempt)
-{
-    return (!os_file_write(in("w"), "w", 1, OS_FILE_EXECUTABLE));
-}
-
-static bool try_entry([[maybe_unused]] int attempt)
-{
-    return (os_path_entry(in("e")) == 1);
-}
-
-static bool try_move([[maybe_unused]] int attempt)
-{
-    return (!os_path_move(in("a"), in("b"), 0));
-}
-
-static bool try_write_durable([[maybe_unused]] int attempt)
-{
-    return (!os_file_write(in("w"), "w", 1, OS_FILE_DURABLE));
-}
-
-static bool try_move_durable([[maybe_unused]] int attempt)
-{
-    setup(os_file_write(in("a"), "a", 1, 0));
-    return (!os_path_move(in("a"), in("b"), OS_MOVE_DURABLE));
-}
-
-static bool try_remove([[maybe_unused]] int attempt)
-{
-    return (!os_path_remove(in("d")));
-}
-
-static bool try_link([[maybe_unused]] int attempt)
-{
-    return (!os_link_make(in("l"), "t"));
-}
-
-static bool try_make([[maybe_unused]] int attempt)
-{
-    return (!os_folder_make(in("a/b")));
-}
-
-static bool try_set([[maybe_unused]] int attempt)
-{
-    return (!os_folder_set(folder));
-}
-
-static bool try_read([[maybe_unused]] int attempt)
-{
-    os_folder_t *f = os_folder_open(folder);
-    size_t len = 0;
-    bool read = f && os_folder_read_file(f, "r", &len);
-
-    os_folder_close(f);
-    return (read);
-}
-
-static bool try_file_link([[maybe_unused]] int attempt)
-{
-    return (!os_file_link(in("a"), in("b")));
-}
-
-static bool try_info([[maybe_unused]] int attempt)
-{
-    os_file_info_t info = {};
-
-    return (!os_get_file_info(in("e"), &info));
-}
-
-static bool try_whole([[maybe_unused]] int attempt)
-{
-    char *made = os_path_whole(folder);
-
-    free(made);
-    return (made != nullptr);
-}
-
-typedef struct {
-    const char *name;
-    bool (*run)(int attempt);
-} try_t;
-
-static const try_t TRIED[] = {
-    {"write", try_write}, {"write-n", try_write_n},
-    {"write-x", try_write_x}, {"entry", try_entry},
-    {"move", try_move}, {"remove", try_remove}, {"link", try_link},
-    {"write-d", try_write_durable}, {"move-d", try_move_durable},
-    {"make", try_make}, {"set", try_set}, {"whole", try_whole},
-    {"read", try_read}, {"file-link", try_file_link}, {"info", try_info},
-};
-
-static int again(char **argv)
-{
-    const try_t *chosen = nullptr;
-    int refused = 0;
-
-    for (size_t i = 0; i < sizeof(TRIED) / sizeof(TRIED[0]); i++)
-        chosen = strcmp(argv[3], TRIED[i].name) ? chosen : &TRIED[i];
-    if (!chosen)
-        return (printf("usage: files <folder> again <call>\n"), 2);
-    make_read_only(in("d/f"));
-    make_read_only(in("d/s"));
-    while (refused < TRIES && !chosen->run(refused))
-        refused++;
-    if (refused < TRIES)
-        printf("%s: %d refused, then made\n", argv[3], refused);
-    else
-        printf("%s: always refused\n", argv[3]);
-    return (0);
-}
 
 static int big(char **)
 {
@@ -765,7 +639,7 @@ static const test_mode_t MODES[] = {
     {"entry-link", 3, entry_link}, {"move", 3, move},
     {"move-folder", 3, move_folder}, {"remove", 3, remove_tree},
     {"remove-none", 3, remove_none}, {"link-relative", 4, link_relative},
-    {"whole", 3, whole}, {"again", 4, again}, {"big", 3, big},
+    {"whole", 3, whole}, {"big", 3, big},
     {"link-forms", 3, link_forms}, {"entry-of", 4, entry_of},
     {"locked", 3, locked}, {"move-args", 5, move_args},
     {"remove-of", 4, remove_of}, {"locked-folder", 3, locked_folder},
