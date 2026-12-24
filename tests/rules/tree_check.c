@@ -222,6 +222,23 @@ static void check_hanging(const tree_t *t)
     rules_expect(t->run, "a remove of the link", os_path_remove(link), 0);
 }
 
+// The root of the drive of the tree, or `/`, opens and has an entry.
+static void check_root(const tree_t *t)
+{
+    char root[4] = "/";
+    bool is_folder = false;
+    os_folder_t *f;
+
+    if (t->base[1] == ':')
+        snprintf(root, sizeof(root), "%c:/", t->base[0]);
+    f = os_folder_open(root);
+    if (!rules_expect(t->run, "an open of the root", f != nullptr, 1))
+        return;
+    rules_expect(t->run, "an entry of the root", os_folder_read_entry(f,
+        &is_folder) != nullptr, 1);
+    os_folder_close(f);
+}
+
 // The name past the limit of the system, the name that Windows refuses, and a
 // path of separators that is longer than each limit.
 void tree_check_edges(tree_t *t)
@@ -237,6 +254,7 @@ void tree_check_edges(tree_t *t)
     constexpr int SEPARATORS = TREE_FOLDER;
 #endif
 
+    check_root(t);
     check_hanging(t);
     memset(path + at, 'n', NAME_PAST);
     path[at + NAME_PAST] = '\0';
