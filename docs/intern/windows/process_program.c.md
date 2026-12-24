@@ -4,6 +4,7 @@ This file turns the program, the arguments, the environment and the folder of a 
 
 ## The program
 
+A null `argv[0]` is no program, and gives `nullptr`.
 A name with no `\\` and no `/` goes to `os_find_text` of `src/windows/find.c`, which finds it on the `PATH` with `PATHEXT`.
 Else the name is a path. `join_folder` puts `folder` before a relative path, because `CreateProcessW` starts a relative path in the folder of the caller.
 A whole path starts with a separator, or has a `:` after its first character, as a letter of a drive does. Then `os_whole_text` makes the path whole, and `os_widen` turns it into UTF-16.

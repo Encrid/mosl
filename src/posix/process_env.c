@@ -50,9 +50,11 @@ char **os_build_env(const char *const *env, const char *const *unset)
 
 char *os_find_program(const char *name)
 {
-    size_t size = strlen(name) + 1;
+    size_t size = name ? strlen(name) + 1 : 0;
     char *copy = nullptr;
 
+    if (!name)
+        return (nullptr);
     if (!strchr(name, '/'))
         return (os_path_find(name));
     copy = malloc(size);
