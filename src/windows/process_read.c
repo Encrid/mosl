@@ -66,7 +66,7 @@ static int read_once(os_process_t *p, uint64_t deadline, size_t *len)
         return (queued < 0 ? -1 : 0);
     got = WaitForMultipleObjects(count, waits, FALSE, os_get_wait(deadline));
     if (got == WAIT_TIMEOUT)
-        return (-2);
+        return (os_is_over(deadline) ? -2 : 1);
     if (got == WAIT_OBJECT_0 || got >= WAIT_OBJECT_0 + count)
         return (got == WAIT_OBJECT_0 ? 0 : -1);
     return (take_bytes(p, indexes[got - WAIT_OBJECT_0], len));
