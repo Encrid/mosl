@@ -234,6 +234,16 @@ defines = ["{paths}", "MOSL_CUT_DEADLINE", "MOSL_CUT_EARLY", "MOSL_CUT_LOCK_PATH
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
+name = "rules_cut_start"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/{system}/process_start.c"]
+link = ["{out}/os.a"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}", "MOSL_CUT_SIGNALS", "MOSL_TEST_BUILD"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
 name = "rules_cut_link"
 kind = "program"
 test = true

@@ -11,7 +11,17 @@
 
 #include "os_types.h"
 
+#if defined(MOSL_CUT_SIGNALS) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_SIGNALS cuts a step: only a test build sets it"
+#endif
+
 constexpr int CHILD_END[OS_PIPES] = {0, 1, 1, 0, 1};
+
+#ifdef MOSL_CUT_SIGNALS
+constexpr int HOLD = SIG_UNBLOCK;
+#else
+constexpr int HOLD = SIG_SETMASK;
+#endif
 
 static int open_pipes(os_process_t *p, const os_process_start_t *start,
     int pipes[][2])
@@ -69,22 +79,23 @@ static int start_child(os_process_t *p, const os_process_start_t *start,
 {
     sigset_t all;
     sigset_t old;
+    int started = -1;
 
     sigfillset(&all);
-    pthread_sigmask(SIG_SETMASK, &all, &old);
+    pthread_sigmask(HOLD, &all, &old);
     p->pid = fork();
     if (p->pid == 0)
         os_run_child(start, launch);
-    pthread_sigmask(SIG_SETMASK, &old, nullptr);
-    if (p->pid < 0)
-        return (-1);
-    for (int i = 0; i < OS_PIPES; i++) {
+    for (int i = 0; p->pid > 0 && i < OS_PIPES; i++) {
         if (i == OS_PIPE_GATE)
             continue;
         close(launch->pipes[i][CHILD_END[i]]);
         launch->pipes[i][CHILD_END[i]] = -1;
     }
-    return (finish_start(p, start, launch->pipes));
+    if (p->pid > 0)
+        started = finish_start(p, start, launch->pipes);
+    pthread_sigmask(SIG_SETMASK, &old, nullptr);
+    return (started);
 }
 
 os_process_t *os_process_start(const os_process_start_t *start)
