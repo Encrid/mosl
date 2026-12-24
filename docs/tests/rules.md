@@ -51,7 +51,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `rooms` | `docs/extern/os.h.md`, *The sockets*. | A datagram that fits its room or not. A wait with no datagram. A datagram to a port with no socket, then a datagram back. A full connection, a connection that the other side ended, and a port with no listener. | The build `rules_cut_steps`. |
 | `edges` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 1 to 3 levels that comes into the watched folder and gets a new name. A take with no change. Files that come and go, and nobody takes the changes: 500 of them, then 2 times as many, up to 16000. | The take after the changes that do not fit must give 0. |
 | `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name and by a path, from threads at one time, and with no stream of the caller. A read, a write and a wait with a time that wraps the clock, which a kill ends. Reads and waits of 0 to 4 ms. On Linux and macOS, a caught signal comes each 1 ms. | The build `rules_cut_steps`. On Linux and macOS also the build `rules_cut_start`. |
-| `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full or a closed output. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. A child that fills its output takes no part in it. | No second signal comes, and the child must end with 1. |
+| `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full or a closed output. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. A child that fills its output takes no part in it. Then each seed sends an interrupt or a termination to a second child, which ends at once when the flag is set. In 1 draw of 3, Windows refuses the thread that writes the line. | No second signal comes, and the child must end with 1. |
 
 ## The reach
 
@@ -82,7 +82,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `holders` | A free file, a held file, a write to a locked file, the end of a holder, and the 2 kinds of a path. | Each odd seed has the long path. |
 | `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | A seed that 16 divides connects to a port with no listener, since Windows takes 2 s for it. |
 | `edges` | A take with no change, and changes that do not fit. | 1 seed in 4 makes the changes that do not fit. |
-| `signals` | Each signal, each state of the child, a second signal, and an ignored interrupt. | The rest of the seed by 4 selects the state. |
+| `signals` | Each signal, each state of the child, a second signal, an ignored interrupt, a child that ends at the flag, and a refused thread. | The rest of the seed by 4 selects the state. |
 
 The rule `process` has 3 cuts. `cut1` drops the last argument. `cut2` adds 1 to the exit code. `cut3` writes 1 byte less of the input.
 
@@ -100,6 +100,7 @@ The test build `rules_cut_steps` sets these cuts:
 | `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_ROUND` | `rooms` | On Linux and macOS, a wait on a socket ends before its nanoseconds. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
+| `MOSL_CUT_LINE` | `signals` | On Windows, a program that ends at the flag ends before its line. |
 | `MOSL_CUT_WHOLE` | `refusals` | On Windows, a refused second `GetFullPathNameW` gives a path that is not whole. |
 
 The test build `rules_cut_start` sets `MOSL_CUT_SIGNALS`. On Linux and macOS, a caught signal then cuts the start, and a start that fails gives a process.

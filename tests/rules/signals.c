@@ -13,6 +13,10 @@ constexpr size_t LINE = 32;
 constexpr size_t SAID = 256;
 constexpr uint64_t PATIENCE = 20 * OS_SECOND;
 constexpr uint64_t QUIET = OS_SECOND / 4;
+constexpr uint64_t STEP = OS_SECOND / 500;
+constexpr uint64_t FILLS = OS_SECOND / 50;
+constexpr uint64_t LATE = OS_SECOND / 20;
+static const char FLAG[] = "MOSL_FLAG";
 constexpr int64_t ENDED = 7;
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
@@ -35,6 +39,7 @@ typedef struct {
     char line[LINE];
     char out[SAID];
     char err[SAID];
+    char flag[RULES_PATH];
     size_t out_len;
     size_t err_len;
     act_t act;
@@ -46,35 +51,59 @@ static void tell(const char *text)
     fflush(stderr);
 }
 
-static void tell_flag(void *)
+static void rest(uint64_t nanos)
 {
     os_event_t *pause = os_event_create();
 
+    if (pause)
+        os_event_wait(pause, nanos);
+    os_event_free(pause);
+}
+
+static void tell_flag(void *)
+{
+    os_event_t *pause = os_event_create();
+    char *path = os_env_get(FLAG);
+
     while (pause && !os_signal_is_caught())
-        os_event_wait(pause, OS_SECOND / 500);
+        os_event_wait(pause, STEP);
+    if (path)
+        (void)os_file_write(path, "", 0, 0);
     tell("flag\n");
+    free(path);
     os_event_free(pause);
 }
 
 // The child tells on its errors, so its output can be full or closed. It ends
 // at the end of its input. A command `w` writes on the output, a command `f`
-// fills it, and a command `b` works with no end.
+// fills it, and a command `b` works with no end. A command `q` ends the child
+// at once when the flag is set, and a command `l` ends it 50 ms after that.
+// With a last argument, Windows refuses the thread that writes the line.
 int rules_signalled(int argc, char **argv)
 {
     static char said[LINE];
     int c = 0;
     volatile unsigned work = 0;
 
-    if (argc != 4)
+    if (argc != 4 && argc != 5)
         return (2);
     snprintf(said, sizeof(said), "%s\n", argv[3]);
     if (os_signal_catch(said) || !os_thread_start(tell_flag, nullptr,
         RULES_STACK))
         return (3);
+    if (argc == 5)
+        rules_refuse("CreateThread", 1);
     tell("ready\n");
     c = fgetc(stdin);
     while (c == 'b')
         work = work + 1;
+    while (c == 'q' || c == 'l') {
+        if (!os_signal_is_caught())
+            continue;
+        if (c == 'l')
+            rest(LATE);
+        _Exit((int)ENDED);
+    }
     while (c == 'f')
         fputs("the output is full\n", stdout);
     while (c != EOF) {
@@ -108,6 +137,7 @@ static int take(signals_t *s, uint64_t nanos)
     return (got);
 }
 
+// The errors of a child have the line end of its system, so `want` has none.
 static void wait_text(signals_t *s, const char *what, const char *text,
     const char *want)
 {
@@ -151,7 +181,7 @@ static void prepare(signals_t *s)
 {
     static const char *const COMMANDS[] = {"w", "w", "f", "b"};
 
-    wait_text(s, "the start of the child", s->err, "ready\n");
+    wait_text(s, "the start of the child", s->err, "ready");
     if (s->act == ACT_CLOSED)
         os_process_close(s->p, OS_OUTPUT);
     if (s->act == ACT_FULL || s->act == ACT_BUSY)
@@ -159,8 +189,25 @@ static void prepare(signals_t *s)
             COMMANDS[s->act], 1), 0);
 }
 
+// Nobody reads the output here, so it stays full. The flag then comes in a file.
+static void check_full(signals_t *s, int which)
+{
+    uint64_t end = os_get_now() + PATIENCE;
+
+    rest(FILLS);
+    send(s, which);
+    while (os_path_entry(s->flag) != 1 && os_get_now() < end)
+        rest(STEP);
+    rules_expect(s->run, "the flag with a full output",
+        os_path_entry(s->flag), 1);
+}
+
 static void check_first(signals_t *s, int which)
 {
+    if (s->act == ACT_FULL) {
+        check_full(s, which);
+        return;
+    }
     send(s, which);
     if (which == OS_HANG_UP)
         rules_expect(s->run, "a signal after a hang-up",
@@ -169,17 +216,18 @@ static void check_first(signals_t *s, int which)
         wait_text(s, "the line of the signal", s->out, s->line);
     if (which == OS_HANG_UP && WINDOWS)
         return;
-    wait_text(s, "the flag of the signal", s->err, "flag\n");
+    wait_text(s, "the flag of the signal", s->err, "flag");
     if (s->act == ACT_PLAIN || s->act == ACT_CLOSED) {
         rules_expect(s->run, "a command after a signal",
             os_process_write(s->p, "w", 1), 0);
-        wait_text(s, "the work after a signal", s->err, "wrote\n");
+        wait_text(s, "the work after a signal", s->err, "wrote");
     }
 }
 
 static void check_signals(signals_t *s, bool ignored)
 {
-    uint64_t draw = rules_below(s->run, ignored ? 1 : 3);
+    uint64_t draw = rules_below(s->run, ignored ? 1 : s->act == ACT_FULL ? 2
+        : 3);
     int first = ignored ? OS_TERMINATION : OS_INTERRUPT + (int)draw;
     bool again = s->act == ACT_FULL || s->act == ACT_BUSY
         || rules_below(s->run, 2);
@@ -190,7 +238,7 @@ static void check_signals(signals_t *s, bool ignored)
     rules_reach(s->run, (unsigned)first - 1);
     check_first(s, first);
     if (first == OS_HANG_UP) {
-        if (s->act == ACT_FULL || s->act == ACT_BUSY)
+        if (s->act == ACT_BUSY)
             os_process_kill(s->p);
         os_process_close(s->p, OS_INPUT);
         if (s->act == ACT_PLAIN || s->act == ACT_CLOSED)
@@ -209,24 +257,59 @@ static void check_signals(signals_t *s, bool ignored)
     expect_end(s, s->run->cut ? 1 : ENDED);
 }
 
+// A program that ends as soon as it sees the flag still gives the line.
+static void check_leaving(rules_run_t *run, const os_process_start_t *with,
+    const char *line)
+{
+    signals_t s = {.run = run, .p = os_process_start(with)};
+    int which = OS_INTERRUPT + (int)rules_below(run, 3);
+
+    snprintf(s.line, sizeof(s.line), "%s", line);
+    if (!rules_expect(run, "a start of a child that leaves", s.p != nullptr,
+        1))
+        return;
+    wait_text(&s, "the start of a child that leaves", s.err, "ready");
+    rules_expect(run, "a command to leave", os_process_write(s.p,
+        which == OS_HANG_UP ? "l" : "q", 1), 0);
+    send(&s, which);
+    while (take(&s, PATIENCE) > 0)
+        continue;
+    rules_reach(run, 9);
+    rules_expect(run, "the line of a program that ends at the flag",
+        strstr(s.out, line) != nullptr, 1);
+    expect_end(&s, ENDED);
+    os_process_free(s.p);
+}
+
 void rules_check_signals(rules_run_t *run)
 {
     signals_t s = {.run = run, .act = (act_t)(run->seed % 4)};
     char *self = os_get_program_path();
-    const char *argv[] = {self, "child", "signal", s.line, nullptr};
+    bool refused = s.act != ACT_FULL && rules_below(run, 3) == 0;
+    const char *argv[] = {self, "child", "signal", s.line, refused
+        ? "refuse" : nullptr, nullptr};
     bool ignored = run->seed / 4 % 4 == 0 && s.act != ACT_FULL;
-    os_process_start_t with = {.argv = argv, .signals = true,
+    char flag[RULES_PATH + 16];
+    const char *env[] = {flag, nullptr};
+    os_process_start_t with = {.argv = argv, .env = env, .signals = true,
         .errors_apart = true, .ignore_interrupt = ignored};
 
     snprintf(s.line, sizeof(s.line), "stop %llu",
         (unsigned long long)rules_next(run));
+    rules_join(s.flag, run->folder, "flag");
+    snprintf(flag, sizeof(flag), "%s=%s", FLAG, s.flag);
     s.p = self ? os_process_start(&with) : nullptr;
-    free(self);
     rules_reach(run, 3 + (unsigned)s.act);
     if (ignored)
         rules_reach(run, 8);
-    if (!rules_expect(run, "a start with signals", s.p != nullptr, 1))
-        return;
-    check_signals(&s, ignored);
-    os_process_free(s.p);
+    if (refused)
+        rules_reach(run, 10);
+    if (rules_expect(run, "a start with signals", s.p != nullptr, 1)) {
+        check_signals(&s, ignored);
+        os_process_free(s.p);
+        argv[4] = nullptr;
+        with.ignore_interrupt = false;
+        check_leaving(run, &with, s.line);
+    }
+    free(self);
 }

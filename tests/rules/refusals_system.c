@@ -221,6 +221,7 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {"pthread_mutex_init", .on = REFUSALS_POSIX}}},
     {"a start of a thread", 6, nullptr, start_thread,
         {{"malloc", .on = REFUSALS_EVERY},
+        {"CreateThread", .on = REFUSALS_WINDOWS},
         {"pthread_attr_setstacksize", .on = REFUSALS_POSIX},
         {"pthread_create", .on = REFUSALS_POSIX}}},
     {"a start of a watch", 8, put_folders, start_watch,
