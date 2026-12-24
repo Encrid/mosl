@@ -70,18 +70,33 @@ Each case, and each row of a table, is a rule or states its `kind`. `check` refu
 A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
 A row takes the `kind` and the `catches` of its table, unless it states its own.
 
-A case that states `seeds` is a rule. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row is a rule in these conditions:
+A case that states `seeds` holds seeds. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row holds seeds in these conditions:
 
 1. The `run` of the case or the `in` of the row holds `--seeds <count>`, with a count of 1 or more.
 2. A text of `line` or `matches` holds the word `seeds` or `seed`, and this count.
 
 This text is a claim of the case, of the row, or of a row of the table with the same `in`. An example is `delta: seeds 1 to 8: 8 passed`.
 
-`--seeds` alone does not make a row a rule: `test` checks the claim that the program ran the seeds. The review checks that the program makes its inputs from them.
+A row that holds seeds is a rule when it also claims `inputs`: *The inputs of a rule*.
 
-`[test] no_reason` states how many rows with no reason a project still has. `check` fails if the count is different.
-The number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each row with no reason is a fault.
+A row of a case with `sweep` is a rule too, if it claims `inputs` and the same end for each refused call. Thus it does not claim `order` or `output`, which write the steps one by one.
+A row of the same table that refuses no call is written by hand.
+
+`[test] no_reason` states how many rows with no reason a project still has. `[test] no_inputs` states how many rows hold seeds and do not claim `inputs`. `check` fails if a count is different.
+
+A number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each such row is a fault.
 `.toolchain/docs/reasons.py.md` gives the messages.
+
+## The inputs of a rule
+
+A program can take seeds, print them, and still test the same input each time. The claim `inputs = true` refuses such a program.
+
+The program writes a line `inputs: ` with 1 digest for each seed, for example `inputs: 5f0c91aa 11d27be3`. A digest is a hash of the bytes that the generator made, and not of the seed.
+A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
+
+`test` reads the line in the output of the case, or in the answer of the row. The case fails if the line is not there, or if all of its digests are equal.
+Thus a rule case needs 2 seeds or more. A false variant needs no such line. `test` runs no program a second time for this claim.
+The review checks that the digest comes from the inputs.
 
 ## Test a part
 
@@ -267,6 +282,7 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 | `order` | The output has each text of the list as a line, in this order. The spaces at the start and at the end of a line do not count. |
 | `output` | The output is the same as the text of this file of the project. |
 | `files` | After the command ends, each file contains its text. The key is the path, and the value is the text. |
+| `inputs` | `true`: the output has a line `inputs: ` with 2 digests that differ. *The inputs of a rule* tells more. |
 | `refused` | The output contains each text of the list, and each names a refusal that the case expects: *Refusals*. |
 
 The output is the text that the command writes to its output and to its errors.
@@ -364,6 +380,10 @@ For each line, find the class of inputs or the edge that no rule reaches, and ma
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
+
+A header that only tests include gets its probes there. A file of `src` or `include` with a condition and no probe is a fault: `<path>: this file has a condition and no probe`.
+Write a test that includes the header, or remove the file that nothing compiles.
+For a file of a different language, write an exception with the side `file`. Its reason tells what tests the file instead.
 
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
@@ -531,6 +551,7 @@ Thus a compile error in the code of a different target shows before CI.
 | `refusal` | Optional. The pattern of a line of output that names a refusal. A case with such a line fails, unless a claim names the refusal: *Refusals*. The default is none. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
 | `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |
+| `no_inputs` | Optional. The number of rows that hold seeds and do not claim `inputs`: *The reason of a row*. With no key, the number is 0. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
 
 A rule adds a claim to each case: the output does not contain the text `lacks`.

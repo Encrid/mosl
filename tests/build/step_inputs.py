@@ -3,6 +3,7 @@
 # Under the GNU Affero General Public License, version 3 only: see license.
 import contextlib
 import functools
+import hashlib
 import io
 import shutil
 import sys
@@ -260,6 +261,14 @@ def step_faults(build, tool, own, made, seed, reach):
     return lines
 
 
+def digest_of(folder):
+    whole = hashlib.sha256()
+    for path in sorted(folder.rglob('*')):
+        if path.is_file():
+            whole.update(path.relative_to(folder).as_posix().encode() + b'\0' + path.read_bytes() + b'\0')
+    return whole.hexdigest()[:16]
+
+
 def checked(text, tools_folder, made, seeds):
     reach, failed, faults = {}, 0, 0
     for seed in seeds:
@@ -296,6 +305,7 @@ def main():
     __import__('shared').UNSET['gone'] = '{gone} is unset'
     source = (tools_folder / 'build.py').read_text(encoding='utf-8')
     made, said = folders(seeds, work / 'tools'), {}
+    inputs = ' '.join(digest_of(work / 'tools' / ('seed%d' % seed)) for seed in seeds)
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -308,6 +318,7 @@ def main():
             with contextlib.redirect_stdout(io.StringIO()) as kept:
                 checked(text, tools_folder, made, seeds)
             said[text] = kept.getvalue()
+        print('inputs: ' + inputs)
         print(said[text], end='')
         print('row %d done' % number, flush=True)
 
