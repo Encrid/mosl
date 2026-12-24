@@ -12,9 +12,10 @@ wchar_t *os_widen(const char *text)
     int count = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
     wchar_t *wide = count ? malloc((size_t)count * sizeof(*wide)) : nullptr;
 
-    if (wide)
-        MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, count);
-    return (wide);
+    if (wide && MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, count))
+        return (wide);
+    free(wide);
+    return (nullptr);
 }
 
 char *os_narrow(const wchar_t *wide)
@@ -23,10 +24,11 @@ char *os_narrow(const wchar_t *wide)
         nullptr);
     char *text = size ? malloc((size_t)size) : nullptr;
 
-    if (text)
-        WideCharToMultiByte(CP_UTF8, 0, wide, -1, text, size, nullptr,
-            nullptr);
-    return (text);
+    if (text && WideCharToMultiByte(CP_UTF8, 0, wide, -1, text, size, nullptr,
+        nullptr))
+        return (text);
+    free(text);
+    return (nullptr);
 }
 
 void os_free_texts(wchar_t **texts)
