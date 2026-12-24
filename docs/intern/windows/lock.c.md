@@ -18,12 +18,13 @@ A lock belongs to the handle of the file. Thus a second `_open` in the same proc
 The lock is not advisory: a read or a write of the byte through a different handle fails while the lock holds.
 No call reads or writes the file, so its position stays at the first byte for the unlock.
 
-The define `MOSL_CUT_LOCK_PATH` opens the path with `_open`, which reads it in the code page of the process. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+The define `MOSL_CUT_LOCK` gives `_wopen` the path with no change, so the call takes no path past 260 characters. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 ## Functions
 
 | Function | Result |
 | --- | --- |
+| `WIDEN(path)` | `os_get_whole`, or `os_widen` in the build of the cut. |
 | `open_file(path)` | Opens or makes the file as the step of `_wopen` tells. Gives the file, or -1. |
 | `os_lock(path, lock)` | Locks the byte as *The lock* tells. Gives 0, 1 or -1. |
 | `os_unlock(lock)` | Unlocks the byte, closes the file and frees the handle. A null `lock` does nothing. |

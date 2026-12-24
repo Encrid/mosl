@@ -95,6 +95,7 @@ const refusals_op_t REFUSALS_PROCESSES[] = {
     {"a process", 9, put_self, run_echo,
         {{"calloc", .on = REFUSALS_EVERY},
         {"malloc", .on = REFUSALS_EVERY},
+        {"MultiByteToWideChar", .on = REFUSALS_WINDOWS},
         {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"GetEnvironmentStringsW", .on = REFUSALS_WINDOWS},
         {"CreateEventW", .on = REFUSALS_WINDOWS},

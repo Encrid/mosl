@@ -62,13 +62,13 @@ After its steps, the rule `tree` checks paths that the steps do not draw:
 
 - The root of the drive or `/`.
 - A null path for each call that takes one. The calls that change nothing come first, and the remove comes last. Thus a layer with a fault breaks the rule before it removes an entry.
-- 5 entries with 0 to 2 separators at the end of their paths: a file, a folder, and 3 links to a folder. Each moves, comes back and goes. The 3 targets are a name, a whole path and a path from the root with no drive. The target of a link must stay.
-- 20 names of 1 to 3 drawn parts, which *The drawn names* tells.
+- 6 entries with 0 to 2 separators at the end of their paths: a file, a folder, and 4 links to a folder. Each moves, comes back and goes. The targets are a name, a whole path, and a path from the root with no drive, by each separator. The target of a link must stay.
+- 20 names, which *The drawn names* tells.
 - A link to a folder that goes, a name of 300 bytes, and a path of separators past each limit.
 
 ### The drawn names
 
-The parts are letters, dots, a space, a colon, a stream, a device, a name near a device, and a byte that is not UTF-8.
+The first 2 names of a seed are `.` and `..`, and the others have 1 to 3 parts. The parts are letters, dots, a space, a colon, a stream, a device, a name near a device, and a byte that is not UTF-8.
 A name starts at the current folder, at a folder of it, at the root, or on Windows at the drive. Some paths go through `.`, `..` or a folder with a dot at its end.
 
 Each name gets a write, 2 moves and a remove. A call acts on the entry that has the name byte for byte, or it fails and changes no entry.
@@ -121,7 +121,7 @@ The test build `rules_cut_steps` sets these cuts:
 | Cut | Rule | The fault |
 | --- | --- | --- |
 | `MOSL_CUT_DEADLINE` | `starts` | A time that wraps the clock ends a read and a wait at once. |
-| `MOSL_CUT_LOCK_PATH` | `holders` | `os_lock` takes no name of UTF-8 on Windows, and no path past the limit of the system. |
+| `MOSL_CUT_LOCK` | `holders` | `os_lock` takes no path past the limit of the system on Windows. On Linux and macOS, it asks for a shared lock. |
 | `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_AGAIN` | `rooms` | On Linux and macOS, a signal ends a wait on a socket with -1. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
