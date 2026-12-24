@@ -13,8 +13,9 @@ char *os_whole_text(const char *path)
     DWORD size = wide ? GetFullPathNameW(wide, 0, nullptr, nullptr) : 0;
     wchar_t *whole = size ? malloc(size * sizeof(*whole)) : nullptr;
     char *text = nullptr;
+    DWORD got = whole ? GetFullPathNameW(wide, size, whole, nullptr) : 0;
 
-    if (whole && GetFullPathNameW(wide, size, whole, nullptr))
+    if (got && got < size)
         text = os_narrow(whole);
     free(wide);
     free(whole);

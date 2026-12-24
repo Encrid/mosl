@@ -28,35 +28,40 @@ static void put_source(const refusals_try_t *t)
 
     refusals_join(path, t, "to");
     (void)os_file_write(path, "", 0, 0);
+    refusals_join(path, t, "v");
+    (void)os_folder_make(path);
+    refusals_join(path, t, "v/to");
+    (void)os_file_write(path, "", 0, 0);
     refusals_join(path, t, "from");
     (void)os_file_write(path, t->text, t->len, 0);
 }
 
-static int move(const refusals_try_t *t, uint32_t flags)
+static int move(const refusals_try_t *t, const char *name, uint32_t flags)
 {
     char from[REFUSALS_PATH];
     char to[REFUSALS_PATH];
     int moved;
 
     refusals_join(from, t, "from");
-    refusals_join(to, t, "to");
+    refusals_join(to, t, name);
     moved = os_path_move(from, to, flags);
     refusals_end();
     if (moved == -1)
-        return (refusals_holds(t, "from") || refusals_holds(t, "to")
+        return (refusals_holds(t, "from") || refusals_holds(t, name)
             ? REFUSALS_REFUSED : REFUSALS_WRONG);
     return (refusals_kind(false, !moved && !os_path_entry(from)
-        && refusals_holds(t, "to")));
+        && refusals_holds(t, name)));
 }
 
 static int move_plain(const refusals_try_t *t)
 {
-    return (move(t, 0));
+    return (move(t, "to", 0));
 }
 
+// The 2 names are in 2 folders, and the system can refuse the flush of each.
 static int move_durable(const refusals_try_t *t)
 {
-    return (move(t, OS_MOVE_DURABLE));
+    return (move(t, "v/to", OS_MOVE_DURABLE));
 }
 
 static void put_tree(const refusals_try_t *t)
@@ -130,7 +135,7 @@ const refusals_op_t REFUSALS_PATHS[] = {
         {"SetFileInformationByHandle", .on = REFUSALS_WINDOWS, .may = true},
         {"MoveFileExW", .on = REFUSALS_WINDOWS, .most = 1,
             .also = "SetFileInformationByHandle=1"},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"renameat", .on = REFUSALS_POSIX},
         {"fstatat", .on = REFUSALS_POSIX}}},
     {"a durable move", 3, put_source, move_durable,
@@ -152,13 +157,13 @@ const refusals_op_t REFUSALS_PATHS[] = {
         {"fchmodat", .on = REFUSALS_POSIX | REFUSALS_SHALLOW},
         {"fdopendir", .on = REFUSALS_POSIX},
         {"readdir", .on = REFUSALS_POSIX, .may = true},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {"a make of folders", 3, drop_folders, make_folders,
         {{"malloc", .on = REFUSALS_WINDOWS},
         {"CreateDirectoryW", .on = REFUSALS_WINDOWS, .may = true},
         {"GetFileAttributesW", .on = REFUSALS_WINDOWS},
         {"mkdirat", .on = REFUSALS_POSIX, .may = true},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {"a set of the folder of the process", 3, nullptr, set_folder,
         {{"malloc", .on = REFUSALS_WINDOWS},
         {"SetCurrentDirectoryW", .on = REFUSALS_WINDOWS},
