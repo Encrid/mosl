@@ -224,6 +224,16 @@ defines = ["{paths}", "MOSL_CUT_WRAP", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
+name = "rules_cut_steps"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/common/deadline.c", "src/{system}/lock.c", "src/{system}/net_*.c", "src/{system}/folder*.c"]
+link = ["{out}/os.a"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}", "MOSL_CUT_DEADLINE", "MOSL_TEST_BUILD"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
 name = "rules_cut_link"
 kind = "program"
 test = true

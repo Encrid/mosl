@@ -1,0 +1,417 @@
+/*
+** Copyright (C) 2026 Enkrid
+**
+** Under the GNU Affero General Public License, version 3 only: see license.
+*/
+#ifdef _WIN32
+    #include <io.h>
+#else
+    #include <signal.h>
+    #include <sys/time.h>
+    #include <unistd.h>
+#endif
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "rules.h"
+
+constexpr size_t STARTERS = 8;
+constexpr size_t STREAMS = 3;
+constexpr size_t SAID = 4096;
+constexpr size_t INPUT_MOST = 1 << 22;
+constexpr uint64_t BRIEF = OS_SECOND / 100;
+constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
+
+#ifdef _WIN32
+constexpr bool WINDOWS = true;
+#else
+constexpr bool WINDOWS = false;
+#endif
+
+typedef struct {
+    rules_run_t *run;
+    char self[RULES_PATH];
+    char folder[RULES_PATH];
+    char name[RULES_NAME];
+} edges_t;
+
+typedef enum {
+    JOB_READ,
+    JOB_WRITE,
+    JOB_WAIT,
+    JOBS,
+} act_t;
+
+typedef struct {
+    os_process_t *p;
+    int result;
+    act_t act;
+    uint64_t nanos;
+    atomic_bool began;
+} job_t;
+
+typedef struct {
+    const char *self;
+    unsigned number;
+    int broken;
+} starter_t;
+
+// Gives the output of a child, or the text `none` for no start.
+static void take(const os_process_start_t *with, const char *input, char *said)
+{
+    os_process_t *p = os_process_start(with);
+    const char *bytes = nullptr;
+    size_t len = 0;
+    size_t at = 0;
+    int64_t status = 0;
+
+    snprintf(said, SAID, "none");
+    if (!p)
+        return;
+    if (input && os_process_write(p, input, strlen(input)))
+        at = SAID;
+    os_process_close(p, OS_INPUT);
+    while (os_process_read(p, OS_FOREVER, &bytes, &len) > 0) {
+        if (at + len < SAID)
+            memcpy(said + at, bytes, len);
+        at += len;
+    }
+    said[at < SAID ? at : 0] = '\0';
+    if (os_process_wait(p, OS_FOREVER, &status) || status)
+        snprintf(said, SAID, "status %d", (int)status);
+    os_process_free(p);
+}
+
+static void expect_said(const edges_t *e, const char *what,
+    const os_process_start_t *with, const char *want)
+{
+    char said[SAID];
+
+    take(with, nullptr, said);
+    rules_expect(e->run, what, strcmp(said, want), 0);
+}
+
+// A name with no separator is found on the PATH. A relative path starts in
+// the folder of the process, or in the folder of the caller if there is none.
+static void check_names(const edges_t *e)
+{
+    char mark[16];
+    char want[17];
+    char name[RULES_PATH];
+    const char *argv[] = {e->name, "child", "said", mark, nullptr};
+    os_process_start_t with = {.argv = argv, .folder = e->folder};
+    char *kept = os_env_get("PATH");
+    char *here = os_path_whole(".");
+    unsigned number = (unsigned)rules_below(e->run, 100'000);
+
+    snprintf(want, sizeof(want), "=%u", number);
+    snprintf(mark, sizeof(mark), "%u", number + e->run->cut);
+    rules_put("PATH", e->folder);
+    expect_said(e, "a start of a name of the PATH", &with, want);
+    rules_put("PATH", kept);
+    snprintf(name, sizeof(name), "./%s", e->name);
+    argv[0] = name;
+    expect_said(e, "a start of a path in the folder", &with, want);
+    with.folder = nullptr;
+    expect_said(e, "a start of a path that is not there", &with, "none");
+    if (here && !os_folder_set(e->folder)) {
+        expect_said(e, "a start in the folder of the caller", &with, want);
+        rules_expect(e->run, "a set of the folder", os_folder_set(here), 0);
+    }
+    snprintf(name, sizeof(name), "/%s", e->name);
+    with.folder = e->folder;
+    expect_said(e, "a start of a path from the root", &with, "none");
+    free(kept);
+    free(here);
+}
+
+// The names of variables have no case on Windows, and their case on Linux and
+// macOS.
+static void check_case(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "shown", "MOSL_CASE_A",
+        "MOSL_CASE_B", nullptr};
+    const char *env[] = {"mosl_case_a=new", nullptr};
+    const char *unset[] = {"mosl_case_b", nullptr};
+    os_process_start_t with = {.argv = argv, .env = env, .unset = unset};
+
+    rules_put("MOSL_CASE_A", "old");
+    rules_put("MOSL_CASE_B", "old");
+    expect_said(e, "the case of the names of variables", &with, WINDOWS
+        ? "new;none;" : "old;old;");
+    rules_put("MOSL_CASE_A", nullptr);
+    rules_put("MOSL_CASE_B", nullptr);
+}
+
+static void start_some(void *arg)
+{
+    starter_t *s = arg;
+    char mark[16];
+    char want[17];
+    char said[SAID];
+    const char *argv[] = {s->self, "child", "said", mark, nullptr};
+
+    for (unsigned i = 0; i < 2; i++) {
+        snprintf(mark, sizeof(mark), "%u", s->number * 10 + i);
+        snprintf(want, sizeof(want), "=%s", mark);
+        take(&(os_process_start_t){.argv = argv}, nullptr, said);
+        s->broken += strcmp(said, want) != 0;
+    }
+}
+
+static void check_crowd(const edges_t *e)
+{
+    starter_t starters[STARTERS] = {};
+    os_thread_t *threads[STARTERS] = {};
+    size_t count = 2 + rules_below(e->run, STARTERS - 1);
+
+    for (size_t i = 0; i < count; i++) {
+        starters[i] = (starter_t){e->self, (unsigned)i, 0};
+        threads[i] = os_thread_start(start_some, &starters[i], RULES_STACK);
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (threads[i])
+            os_thread_join(threads[i]);
+        rules_expect(e->run, "the starts of a thread", threads[i]
+            ? starters[i].broken : -1, 0);
+    }
+}
+
+static void wait_job(void *arg)
+{
+    job_t *job = arg;
+    const char *bytes = nullptr;
+    char *input = calloc(INPUT_MOST, 1);
+    size_t len = 0;
+    int64_t status = 0;
+
+    atomic_store(&job->began, true);
+    if (job->act == JOB_WAIT)
+        job->result = os_process_wait(job->p, job->nanos, &status);
+    else if (job->act == JOB_WRITE)
+        job->result = input ? os_process_write(job->p, input, INPUT_MOST) : -9;
+    else
+        job->result = os_process_read(job->p, job->nanos, &bytes, &len);
+    free(input);
+}
+
+// Gives OS_FOREVER, or a time so long that its sum with the clock is past
+// UINT64_MAX.
+static uint64_t get_long(rules_run_t *run)
+{
+    if (!rules_below(run, 4))
+        return (OS_FOREVER);
+    return (OS_FOREVER - 1 - rules_below(run, os_get_now() / 2));
+}
+
+// A kill from this thread ends a read, a write or a wait of a different
+// thread, and no time ends it before. The child reads and writes nothing.
+static void check_killed(const edges_t *e, act_t act)
+{
+    static const char *const WHAT[JOBS] = {"a read that a kill ends",
+        "a write that a kill ends", "a wait that a kill ends"};
+    const char *argv[] = {e->self, "child", "stall", nullptr};
+    job_t job = {.act = act, .result = -8, .nanos = get_long(e->run),
+        .p = os_process_start(&(os_process_start_t){.argv = argv})};
+    os_event_t *pause = os_event_create();
+    os_thread_t *t = job.p && pause ? os_thread_start(wait_job, &job,
+        RULES_STACK) : nullptr;
+
+    rules_expect(e->run, "a start of a thread that waits", t != nullptr, 1);
+    while (t && !atomic_load(&job.began))
+        continue;
+    if (pause)
+        os_event_wait(pause, BRIEF);
+    if (job.p)
+        os_process_kill(job.p);
+    if (t)
+        os_thread_join(t);
+    rules_expect(e->run, WHAT[act], job.result, act == JOB_WRITE ? -1 : 0);
+    os_process_free(job.p);
+    os_process_free(nullptr);
+    os_event_free(pause);
+}
+
+// A read and a wait of a child that does nothing end by their time, and not
+// before it.
+static void check_short(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "stall", nullptr};
+    os_process_t *p = os_process_start(&(os_process_start_t){.argv = argv});
+    const char *bytes = nullptr;
+    size_t len = 0;
+    int64_t status = 0;
+    uint64_t nanos;
+    uint64_t start;
+
+    rules_expect(e->run, "a start of a child that stalls", p != nullptr, 1);
+    for (unsigned i = 0; p && i < 4; i++) {
+        nanos = rules_below(e->run, SHORT_MOST);
+        start = os_get_now();
+        rules_expect(e->run, "a read that ends by its time",
+            os_process_read(p, nanos, &bytes, &len), -2);
+        rules_expect(e->run, "a read that ends before its time",
+            os_get_now() - start < nanos, 0);
+        start = os_get_now();
+        rules_expect(e->run, "a wait that ends by its time",
+            os_process_wait(p, nanos, &status), 1);
+        rules_expect(e->run, "a wait that ends before its time",
+            os_get_now() - start < nanos, 0);
+    }
+    os_process_free(p);
+}
+
+#ifdef _WIN32
+static int copy_stream(int stream)
+{
+    return (_dup(stream));
+}
+
+static void move_stream(int from, int to)
+{
+    _dup2(from, to);
+    _close(from);
+}
+
+static void drop_stream(int stream)
+{
+    _close(stream);
+}
+#else
+static int copy_stream(int stream)
+{
+    return (dup(stream));
+}
+
+static void move_stream(int from, int to)
+{
+    dup2(from, to);
+    close(from);
+}
+
+static void drop_stream(int stream)
+{
+    close(stream);
+}
+#endif
+
+// A start works while the caller has none of its first streams, and a start
+// that fails keeps the streams of the caller.
+static void check_streams(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "echo", nullptr};
+    const char *none[] = {"mosl_none", nullptr};
+    os_process_start_t with = {.argv = argv};
+    int kept[STREAMS] = {-1, -1, -1};
+    size_t count = 1 + rules_below(e->run, STREAMS);
+    char said[SAID];
+    int copy;
+
+    fflush(stdout);
+    for (size_t i = 0; i < STREAMS; i++)
+        kept[i] = copy_stream((int)i);
+    for (size_t i = 0; i < count; i++)
+        drop_stream((int)i);
+    take(&with, "back", said);
+    for (size_t i = 0; i < STREAMS; i++) {
+        if (kept[i] >= 0)
+            move_stream(kept[i], (int)i);
+    }
+    rules_expect(e->run, "a child of a caller with no streams",
+        strcmp(said, "back"), 0);
+    with.argv = none;
+    take(&with, nullptr, said);
+    copy = copy_stream(0);
+    rules_expect(e->run, "the input of the caller after a start that fails",
+        copy >= 0, 1);
+    if (copy >= 0)
+        drop_stream(copy);
+}
+
+#ifdef _WIN32
+static void ring(bool)
+{
+}
+#else
+static void do_nothing(int)
+{
+}
+
+// A signal that the caller catches comes each 3 ms, and ends no call of the
+// layer.
+static void ring(bool on)
+{
+    struct sigaction act = {.sa_handler = do_nothing};
+    struct itimerval every = {{0, on ? 3000 : 0}, {0, on ? 3000 : 0}};
+
+    sigemptyset(&act.sa_mask);
+    sigaction(SIGALRM, &act, nullptr);
+    setitimer(ITIMER_REAL, &every, nullptr);
+}
+#endif
+
+int rules_said(int argc, char **argv)
+{
+    for (int i = 3; i < argc; i++)
+        printf("=%s", argv[i]);
+    return (0);
+}
+
+int rules_shown(int argc, char **argv)
+{
+    const char *value;
+
+    for (int i = 3; i < argc; i++) {
+        value = getenv(argv[i]);
+        printf("%s;", value ? value : "none");
+    }
+    return (0);
+}
+
+int rules_stall(int, char **)
+{
+    os_event_t *never = os_event_create();
+
+    if (never)
+        os_event_wait(never, OS_FOREVER);
+    return (0);
+}
+
+static bool copy_self(edges_t *e)
+{
+    char *self = os_get_program_path();
+    char *folder = os_path_whole(e->run->folder);
+    char path[RULES_PATH];
+    const char *end = WINDOWS ? ".exe" : "";
+    bool made = false;
+
+    if (self && folder) {
+        snprintf(e->self, sizeof(e->self), "%s", self);
+        snprintf(e->folder, sizeof(e->folder), "%s/bin", folder);
+        snprintf(e->name, sizeof(e->name), "mosl_copy%s", end);
+        rules_join(path, e->folder, e->name);
+        made = !os_folder_make(e->folder) && rules_copy(self, path);
+    }
+    free(self);
+    free(folder);
+    return (made);
+}
+
+void rules_check_starts(rules_run_t *run)
+{
+    static edges_t e;
+
+    e = (edges_t){.run = run};
+    if (!rules_expect(run, "a second name of the program", copy_self(&e), 1))
+        return;
+    ring(true);
+    check_names(&e);
+    check_case(&e);
+    check_crowd(&e);
+    for (act_t act = JOB_READ; act < JOBS; act++)
+        check_killed(&e, act);
+    check_short(&e);
+    ring(false);
+    check_streams(&e);
+}

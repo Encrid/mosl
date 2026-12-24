@@ -39,7 +39,7 @@ void os_process_kill(os_process_t *p)
 
 int os_process_wait(os_process_t *p, uint64_t nanos, int64_t *status)
 {
-    uint64_t deadline = nanos == OS_FOREVER ? OS_FOREVER : os_get_now() + nanos;
+    uint64_t deadline = os_get_deadline(nanos);
     int ended = p->taken || p->ended ? 0 : os_wait_exit(p, deadline);
     siginfo_t info = {};
 
