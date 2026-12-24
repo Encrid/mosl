@@ -13,6 +13,7 @@
     #include <sched.h>
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"

@@ -4,11 +4,14 @@
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
 #ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
     #include <process.h>
+    #include <windows.h>
 #else
     #include <spawn.h>
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"
