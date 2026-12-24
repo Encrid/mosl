@@ -10,7 +10,8 @@
 #include "rules.h"
 
 constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
-constexpr uint64_t BURST_MOST = 40'000;
+constexpr uint64_t BURST_LEAST = 500;
+constexpr uint64_t BURST_MOST = 16'000;
 constexpr size_t LONG_NAME = 180;
 
 typedef struct {
@@ -19,28 +20,6 @@ typedef struct {
     os_event_t *pause;
     char folder[RULES_PATH];
 } edges_t;
-
-// Takes names until `end` comes, and tells if `want` came before it.
-static bool take_until(edges_t *t, const char *want, const char *end)
-{
-    uint64_t end_at = os_get_now() + WAIT_MOST;
-    const char *name = nullptr;
-    bool came = false;
-    int got = 0;
-
-    while (os_get_now() < end_at) {
-        got = os_watch_take(t->w, &name);
-        if (got == 1 && !strcmp(name, want))
-            came = true;
-        if (got == 1 && !strcmp(name, end))
-            return (came);
-        if (got == -1)
-            return (false);
-        if (!got)
-            os_event_wait(t->pause, OS_SECOND / 1000);
-    }
-    return (false);
-}
 
 static void put(const edges_t *t, const char *name)
 {
@@ -71,56 +50,87 @@ static void check_quiet(edges_t *t)
     rules_expect(t->run, "a take with no change", got, 0);
 }
 
+// Takes names until both came, in any order. No system states the order of 2
+// names.
+static bool take_both(edges_t *t, const char *a, const char *b)
+{
+    uint64_t end_at = os_get_now() + WAIT_MOST;
+    const char *name = nullptr;
+    bool came[2] = {};
+    int got = 0;
+
+    while (!(came[0] && came[1]) && got != -1 && os_get_now() < end_at) {
+        got = os_watch_take(t->w, &name);
+        if (got == 1) {
+            came[0] |= !strcmp(name, a);
+            came[1] |= !strcmp(name, b);
+        } else if (!got)
+            os_event_wait(t->pause, OS_SECOND / 1000);
+    }
+    return (came[0] && came[1]);
+}
+
 // A folder with folders in it comes into the watched folder. Then it gets a
 // new name. Each change in it comes with the present name, down to the depth.
 static void check_moved(edges_t *t, size_t levels)
 {
     static const char *const BELOW[] = {"", "/s", "/s/s"};
+    char in[RULES_NAME / 4];
+    char now[RULES_NAME / 4];
     char name[RULES_NAME];
     char end[RULES_NAME];
 
+    snprintf(in, sizeof(in), "in%u", (unsigned)rules_below(t->run, 1000));
+    snprintf(now, sizeof(now), "now%u", (unsigned)rules_below(t->run, 1000));
     snprintf(name, sizeof(name), "../out%s", BELOW[levels - 1]);
     rules_join(end, t->folder, name);
     rules_expect(t->run, "a folder outside", os_folder_make(end), 0);
-    move(t, "../out", "in");
-    rules_expect(t->run, "the name of the folder that came", take_until(t,
-        "in", "in"), 1);
-    snprintf(name, sizeof(name), "in%s/f", BELOW[levels - 1]);
+    move(t, "../out", in);
+    rules_expect(t->run, "the name of the folder that came", take_both(t, in,
+        in), 1);
+    snprintf(name, sizeof(name), "%s%s/f", in, BELOW[levels - 1]);
     put(t, name);
     put(t, "end1");
-    rules_expect(t->run, "a change in the folder that came", take_until(t,
-        name, name), 1);
-    move(t, "in", "now");
+    rules_expect(t->run, "a change in the folder that came", take_both(t,
+        name, "end1"), 1);
+    move(t, in, now);
     put(t, "end2");
-    rules_expect(t->run, "the old name of the folder", take_until(t, "in",
+    rules_expect(t->run, "the old name of the folder", take_both(t, in,
         "end2"), 1);
-    snprintf(name, sizeof(name), "now%s/g", BELOW[levels - 1]);
+    snprintf(name, sizeof(name), "%s%s/g", now, BELOW[levels - 1]);
     put(t, name);
-    rules_expect(t->run, "a change with the new name", take_until(t, name,
+    rules_expect(t->run, "a change with the new name", take_both(t, name,
         name), 1);
 }
 
-// Changes that nobody takes fill the room of the system. Then a take gives 2,
-// and the watch goes on.
-static void check_dropped(edges_t *t)
+// Makes a file and removes it, count times, with a new name each time. No take
+// comes between them.
+static void change(const edges_t *t, uint64_t count)
 {
-    char name[LONG_NAME + 16];
+    char name[LONG_NAME + 24];
     char path[RULES_PATH];
-    const char *taken = nullptr;
-    uint64_t made = 0;
-    int got = 0;
 
     memset(name, 'n', LONG_NAME);
-    while (got != 2 && got != -1 && made < BURST_MOST) {
-        for (int i = 0; i < 1000; i++) {
-            snprintf(name + LONG_NAME, 16, "%llu",
-                (unsigned long long)(made++ % 7));
-            rules_join(path, t->folder, name);
-            if (made % 14 < 7)
-                (void)os_file_write(path, "x", 1, 0);
-            else
-                (void)os_path_remove(path);
-        }
+    for (uint64_t i = 0; i < count; i++) {
+        snprintf(name + LONG_NAME, 24, "%llu", (unsigned long long)i);
+        rules_join(path, t->folder, name);
+        (void)os_file_write(path, "x", 1, 0);
+        (void)os_path_remove(path);
+    }
+}
+
+// Changes that nobody takes fill the room of the system, which is not the same
+// on each one. So each try makes 2 times the changes of the one before. Then a
+// take gives 2, and the watch goes on.
+static void check_dropped(edges_t *t)
+{
+    const char *taken = nullptr;
+    uint64_t count = BURST_LEAST;
+    int got = 0;
+
+    while (got != 2 && got != -1 && count <= BURST_MOST) {
+        change(t, count);
+        count *= 2;
         do {
             got = os_watch_take(t->w, &taken);
         } while (got == 1);
@@ -128,7 +138,7 @@ static void check_dropped(edges_t *t)
     rules_expect(t->run, "a take after changes that do not fit", got,
         t->run->cut ? 0 : 2);
     put(t, "later");
-    rules_expect(t->run, "a change after a take of 2", take_until(t, "later",
+    rules_expect(t->run, "a change after a take of 2", take_both(t, "later",
         "later"), 1);
 }
 
@@ -155,7 +165,7 @@ static void check_top(rules_run_t *run)
 void rules_check_edges(rules_run_t *run)
 {
     edges_t t = {.run = run, .pause = os_event_create()};
-    size_t levels = 1 + run->seed % 3;
+    size_t levels = 1 + rules_below(run, 3);
     char path[RULES_PATH];
 
     rules_join(t.folder, run->folder, "watched");
@@ -164,7 +174,7 @@ void rules_check_edges(rules_run_t *run)
     if (rules_expect(run, "a start of the watch", t.w && t.pause, 1)) {
         check_quiet(&t);
         check_moved(&t, levels);
-        if (run->seed % 4 == 0 || run->cut) {
+        if (rules_below(run, 4) == 0 || run->cut) {
             rules_reach(run, 1);
             check_dropped(&t);
         }

@@ -5,6 +5,7 @@
 */
 #ifndef _WIN32
     #include <dlfcn.h>
+    #include <stdatomic.h>
     #include <time.h>
 #endif
 #include <stdio.h>
@@ -30,14 +31,26 @@ typedef struct {
 static int64_t behind;
 
 #ifndef _WIN32
+typedef int (*clock_call_t)(clockid_t, struct timespec *);
+
+static clock_call_t get_clock_call(void)
+{
+    static _Atomic(void *) kept;
+    void *found = atomic_load(&kept);
+    clock_call_t call;
+
+    if (!found) {
+        found = dlsym(RTLD_NEXT, "clock_gettime");
+        atomic_store(&kept, found);
+    }
+    memcpy(&call, &found, sizeof(call));
+    return (call);
+}
+
 int clock_gettime(clockid_t clock, struct timespec *now)
 {
-    void *found = dlsym(RTLD_NEXT, "clock_gettime");
-    int (*read_clock)(clockid_t, struct timespec *);
-    int result;
+    int result = get_clock_call()(clock, now);
 
-    memcpy(&read_clock, &found, sizeof(read_clock));
-    result = read_clock(clock, now);
     if (clock == CLOCK_REALTIME)
         now->tv_sec -= behind;
     return (result);

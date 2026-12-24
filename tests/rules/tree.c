@@ -58,7 +58,7 @@ bool tree_is_locked(const tree_t *t, int folder)
     (void)folder;
     return (false);
 #else
-    return (folder >= 0 && t->nodes[folder].read_only);
+    return (folder >= 0 && t->nodes[folder].read_only && geteuid());
 #endif
 }
 
@@ -150,8 +150,9 @@ static void make_base(tree_t *t)
 }
 
 // A folder above the tree grants only the search of its names, or all rights.
+// A make of a folder opens each folder above it to read, so it needs all.
 // Windows opens no folder above the last one, so it has no such right.
-static void grant(const tree_t *t, bool all)
+void tree_grant(const tree_t *t, bool all)
 {
 #ifdef _WIN32
     (void)t;
@@ -196,7 +197,7 @@ void rules_check_tree(rules_run_t *run)
     make_base(&t);
     if (t.deep)
         rules_reach(run, 0);
-    grant(&t, false);
+    tree_grant(&t, false);
     for (uint64_t step = 0; step < STEPS && !run->broken; step++)
         tree_step(&t, step);
     for (int slot = 0; slot < (int)TREE_SLOTS && !run->broken; slot++)
@@ -208,7 +209,7 @@ void rules_check_tree(rules_run_t *run)
         rules_expect(run, "a remove at the end", os_path_remove(path),
             t.nodes[slot].kind == TREE_NONE ? 1 : 0);
     }
-    grant(&t, true);
+    tree_grant(&t, true);
     rules_expect(run, "the files that the calls keep open",
         count_open() - held < HELD_MOST, 1);
 }

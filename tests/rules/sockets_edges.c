@@ -25,12 +25,13 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     size_t size = rules_below(run, 2) ? len : 1 + rules_below(run, len - 1);
     bool fits = size == len;
     uint64_t nanos = rules_below(run, NO_WAIT);
-    uint64_t start = os_get_now();
+    uint64_t start;
 
     rules_reach(run, fits ? 0 : 1);
     rules_fill(run, bytes, len);
     rules_expect(run, "a receive with no datagram", os_udp_receive(b, nullptr,
         room, size), 0);
+    start = os_get_now();
     rules_expect(run, "a wait with no datagram", os_socket_wait(b, nanos), 1);
     rules_expect(run, "a wait that ends before its time",
         os_get_now() - start < nanos, 0);

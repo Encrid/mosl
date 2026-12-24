@@ -37,7 +37,8 @@ def outputs(draw):
 
 
 def faults(find, made):
-    return ['%r is %s' % (text, 'no refusal' if want else 'a refusal') for text, want in made if bool(find(text)) != want]
+    return ['the output %d of a seed must be %s' % (at, 'a refusal' if want else 'no refusal')
+            for at, (text, want) in enumerate(made) if bool(find(text)) != want]
 
 
 def main():

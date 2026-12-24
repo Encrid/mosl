@@ -71,6 +71,8 @@ void tree_fill(char *bytes, size_t len, unsigned mark);
 
 void tree_check(tree_t *t, int slot);
 
+void tree_grant(const tree_t *t, bool all);
+
 void tree_step(tree_t *t, uint64_t step);
 
 void tree_check_edges(tree_t *t);

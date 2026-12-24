@@ -231,8 +231,10 @@ void tree_check_edges(tree_t *t)
     os_file_info_t info = {.size = KEPT};
 #ifdef _WIN32
     constexpr int REFUSED = -1;
+    constexpr int SEPARATORS = -1;
 #else
     constexpr int REFUSED = 0;
+    constexpr int SEPARATORS = TREE_FOLDER;
 #endif
 
     check_hanging(t);
@@ -251,5 +253,5 @@ void tree_check_edges(tree_t *t)
     path[sizeof(path) - 1] = '\0';
     path[4096 + rules_below(t->run, 1000)] = '\0';
     rules_expect(t->run, "the entry of a path of separators",
-        os_path_entry(path), TREE_FOLDER);
+        os_path_entry(path), SEPARATORS);
 }

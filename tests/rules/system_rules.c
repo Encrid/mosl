@@ -165,20 +165,21 @@ static void check_counts(rules_run_t *run)
     limit(run, true);
 }
 
+// A different program can take the port first, so a second port can stand in.
 static void check_ports(rules_run_t *run)
 {
     os_address_t at = RULES_LOOPBACK;
-    os_socket_t *s;
+    os_socket_t *s = nullptr;
     int port;
 
-    for (unsigned i = 0; i < PORTS; i++) {
+    for (unsigned i = 0; !s && i < PORTS; i++) {
         port = os_get_free_port();
         rules_expect(run, "a free port", port > 0 && port < 65536, 1);
         at.port = (uint16_t)port;
         s = os_tcp_listen(&at, 1);
-        rules_expect(run, "a listener at the free port", s != nullptr, 1);
-        os_socket_close(s);
     }
+    rules_expect(run, "a listener at the free port", s != nullptr, 1);
+    os_socket_close(s);
 }
 
 void rules_check_system(rules_run_t *run)
