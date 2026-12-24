@@ -39,7 +39,7 @@ typedef struct {
 
 static const child_mode_t MODES[] = {
     {"script", rules_script}, {"out", rules_out}, {"signal", rules_signalled},
-    {"deep", rules_deep}, {"said", rules_said},
+    {"holder", rules_holder}, {"deep", rules_deep}, {"said", rules_said},
     {"shown", rules_shown}, {"stall", rules_stall},
     {"brief", rules_brief},
 };
