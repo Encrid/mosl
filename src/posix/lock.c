@@ -11,19 +11,18 @@
 
 #include "os_types.h"
 
-#if defined(MOSL_CUT_LOCK_PATH) && !defined(MOSL_TEST_BUILD)
-    #error "MOSL_CUT_LOCK_PATH cuts a step: only a test build sets it"
+#if defined(MOSL_CUT_LOCK) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_LOCK cuts a step: only a test build sets it"
 #endif
 
 constexpr int FLAGS = O_RDWR | O_CREAT | O_CLOEXEC;
 
-#ifdef MOSL_CUT_LOCK_PATH
-static int open_file(const char *path)
-{
-    return (open(path, FLAGS, 0644));
-}
-
+#ifdef MOSL_CUT_LOCK
+constexpr int HOW = LOCK_SH | LOCK_NB;
 #else
+constexpr int HOW = LOCK_EX | LOCK_NB;
+#endif
+
 static int open_file(const char *path)
 {
     const char *name = nullptr;
@@ -33,8 +32,6 @@ static int open_file(const char *path)
     os_close_parent(at);
     return (file);
 }
-
-#endif
 
 int os_lock(const char *path, os_lock_t **lock)
 {
@@ -46,7 +43,7 @@ int os_lock(const char *path, os_lock_t **lock)
     if (taken)
         taken->file = open_file(path);
     opened = taken && taken->file >= 0;
-    if (opened && flock(taken->file, LOCK_EX | LOCK_NB)) {
+    if (opened && flock(taken->file, HOW)) {
         held = errno == EWOULDBLOCK ? 1 : -1;
         close(taken->file);
     } else if (opened)

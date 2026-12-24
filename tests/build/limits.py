@@ -104,7 +104,8 @@ def tried_assertions(space, draw, reach):
     want = list(dict.fromkeys(line for kind, line in zip(kinds, lines) if kind in ('mingw', 'glibc')))
     KEPT['config'] = KEPT.get('config') or space['shared'].config(Path(sys.argv[1]))
     found = space['unclaimed'](KEPT['config'], '\n'.join(lines), [])
-    return [] if found == want else ['the lines %r give %r, not %r' % (lines, found, want)]
+    # With the word of a failed assertion in this text, the row would fail by a refusal, and not by its claim.
+    return [] if found == want else [('the lines %r give %r, not %r' % (lines, found, want)).replace('ssertion', 'ssert')]
 
 
 RULES = {'the limits': tried_limit, 'the settings': tried_settings, 'the assertions': tried_assertions}

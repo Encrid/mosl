@@ -230,7 +230,7 @@ test = true
 sources = ["tests/rules/*.c", "src/common/deadline.c", "src/{system}/lock.c", "src/{system}/net_*.c", "src/{system}/folder*.c", "src/{system}/event.c", "src/{system}/signal.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["{paths}", "MOSL_CUT_DEADLINE", "MOSL_CUT_EARLY", "MOSL_CUT_LOCK_PATH", "MOSL_CUT_AGAIN", "MOSL_CUT_HANGS", "MOSL_CUT_WHOLE", "MOSL_CUT_LINE", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_DEADLINE", "MOSL_CUT_EARLY", "MOSL_CUT_LOCK", "MOSL_CUT_AGAIN", "MOSL_CUT_HANGS", "MOSL_CUT_WHOLE", "MOSL_CUT_LINE", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]

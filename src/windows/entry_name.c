@@ -39,7 +39,7 @@ static bool is_same_entry(const wchar_t *path, const wchar_t *whole)
     size_t left = wcslen(whole);
     size_t at = find_name(path, &end);
     size_t above = 0;
-    bool same = end > at && !count_dots(path + at, end - at);
+    bool same = !count_dots(path + at, end - at);
 
     for (size_t start = 0; same && end > at; at = find_name(path, &end)) {
         if (count_dots(path + at, end - at))

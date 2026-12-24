@@ -26,11 +26,11 @@ constexpr size_t INPUT_MOST = 1 << 22;
 constexpr uint64_t BRIEF = OS_SECOND / 100;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
 constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
-constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
 
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
+constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr uint64_t WAIT_WRAP = 0x1'0000'0000 * 1'000'000;
 #else
 constexpr bool WINDOWS = false;
@@ -529,7 +529,10 @@ void rules_check_starts(rules_run_t *run)
     static edges_t e;
 
     e = (edges_t){.run = run};
-    if (!rules_expect(run, "a second name of the program", copy_self(&e), 1))
+    // A wait with no end would hang the parts below, so its claim comes first.
+    check_events(&e);
+    if (run->broken || !rules_expect(run, "a second name of the program",
+        copy_self(&e), 1))
         return;
     ring(true);
     if (rules_turn(run) % PARTS == 0) {
@@ -542,7 +545,6 @@ void rules_check_starts(rules_run_t *run)
     else {
         check_short(&e);
         check_long(&e);
-        check_events(&e);
     }
     ring(false);
     if (rules_turn(run) % PARTS == 3)

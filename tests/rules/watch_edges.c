@@ -13,6 +13,7 @@ constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
 constexpr uint64_t BURST_LEAST = 500;
 constexpr uint64_t BURST_MOST = 16'000;
 constexpr size_t LONG_NAME = 180;
+constexpr unsigned TOP_TAKES = 3;
 
 typedef struct {
     rules_run_t *run;
@@ -145,6 +146,7 @@ static void check_dropped(edges_t *t)
 static void check_top(rules_run_t *run)
 {
     char top[4] = "/";
+    const char *name = nullptr;
     char *whole = os_path_whole(run->folder);
     os_watch_t *w;
     os_folder_t *f;
@@ -155,6 +157,9 @@ static void check_top(rules_run_t *run)
     free(whole);
     w = os_watch_start(top, 1);
     rules_expect(run, "a watch of the top folder", w != nullptr, 1);
+    for (unsigned i = 0; w && i < TOP_TAKES; i++)
+        rules_expect(run, "a take of the top folder", os_watch_take(w, &name)
+            == -1, 0);
     os_watch_stop(w);
     f = os_folder_open(top);
     rules_expect(run, "a list of the top folder", f

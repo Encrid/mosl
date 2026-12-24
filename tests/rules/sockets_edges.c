@@ -12,6 +12,7 @@ constexpr size_t FULL_CHUNK = 1 << 16;
 constexpr unsigned FULL_MOST = 1 << 12;
 constexpr unsigned TAKES = 8;
 constexpr uint64_t LONG_WAIT = 20 * OS_SECOND;
+constexpr uint64_t YEARS = 0x8000'0000 * OS_SECOND;
 constexpr uint64_t NO_WAIT = OS_SECOND / 100;
 
 #ifdef _WIN32
@@ -47,9 +48,12 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     if (early && (!WINDOWS || rules_is_refused()))
         rules_reach(run, 4);
     rules_plan("");
+    rules_expect(run, "a wait of no time", os_socket_wait(b, 0), 1);
     rules_expect(run, "a send", os_udp_send(a, to, bytes, len), (int64_t)len);
     rules_expect(run, "a wait for a datagram", os_socket_wait(b, LONG_WAIT),
         0);
+    rules_expect(run, "a wait of many years for a datagram that came",
+        os_socket_wait(b, YEARS + rules_below(run, YEARS)), 0);
     rules_expect(run, "a receive in a short room", os_udp_receive(b, nullptr,
         room, size), fits && !run->cut ? (int64_t)len : -1);
     if (fits)
