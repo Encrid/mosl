@@ -130,6 +130,7 @@ void rules_check_scale(rules_run_t *run)
         rules_expect(run, "the folders of the entries", -1, 0);
         return;
     }
+    rules_took(run, count);
     for (size_t op = 0; op < sizeof(OPS) / sizeof(OPS[0]); op++)
         check_op(run, op, alone, crowd);
 }

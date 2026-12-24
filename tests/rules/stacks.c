@@ -160,6 +160,9 @@ void rules_check_stacks(rules_run_t *run)
     size_t in = commit - 1 - rules_below(run, STACK_UNIT);
     size_t past = run->cut ? in : commit + rules_below(run, STACK_UNIT);
 
+    rules_took(run, size);
+    rules_took(run, in);
+    rules_took(run, past);
     rules_expect(run, "the use of the stack of a thread",
         run_child(run, size, nullptr), USED);
     rules_expect(run, "the use of the stack of the first thread",

@@ -196,6 +196,8 @@ static void check_state(rules_run_t *run, state_t state)
         same = same && at + got <= len && !memcmp(want + at, bytes, got);
         at += got;
     }
+    rules_took(run, state);
+    rules_took(run, at);
     rules_expect(run, "the wait for the child", os_process_wait(p, OS_FOREVER,
         &status), 0);
     rules_expect(run, "the status of the output", status, 0);
