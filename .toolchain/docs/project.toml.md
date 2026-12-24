@@ -249,7 +249,7 @@ A kind with no `each` is one step of the graph, and a header is no input of it.
 
 ## [targets.\<target\>]
 
-`.toolchain/toolchain.toml` gives six targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
+`.toolchain/toolchain.toml` gives 5 targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
 `.toolchain/project.toml` can add more keys to a target. Each key of a target is a variable.
 
 ## [build]
