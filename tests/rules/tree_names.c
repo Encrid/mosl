@@ -10,6 +10,7 @@
 #include "tree.h"
 
 constexpr unsigned TRIES = 20;
+constexpr unsigned DOTS = 2;
 constexpr unsigned ENDED = 5;
 constexpr unsigned NULLS = 32;
 constexpr size_t NAMES_PATH = TREE_PATH + 64;
@@ -88,8 +89,9 @@ static int64_t count_entries(const names_t *n, int64_t *size)
     return (count);
 }
 
-// 1 to 3 parts of a name. A plain name has only parts that each system keeps.
-static void draw_name(names_t *n)
+// 1 to 3 parts of a name, and `.` and `..` first. A plain name has only parts
+// that each system keeps.
+static void draw_name(names_t *n, unsigned at_try)
 {
     static const char *const PARTS[] = {"a", "b", "COM10", ".txt", ".", "...",
         " ", ":", "::$DATA", "::$INDEX_ALLOCATION", "NUL", "\xFF"};
@@ -108,16 +110,22 @@ static void draw_name(names_t *n)
     }
     if (!strcmp(n->name, "a"))
         n->name[0] = 'b';
+    if (at_try < DOTS) {
+        snprintf(n->name, sizeof(n->name), "%s", at_try ? ".." : ".");
+        n->plain = false;
+    }
 }
 
 // The path of the name: from the folder of the process, through a folder that
 // Windows shortens, whole, whole for Windows, or from the drive. Only a path
-// with a folder of its own has a folder in `in`.
-static void draw_path(names_t *n)
+// with a folder of its own has a folder in `in`. The names of dots get a path
+// that names a folder on each system.
+static void draw_path(names_t *n, unsigned at_try)
 {
     static const char *const BEFORE[] = {"", "./", "in/../", "in/", "in./"};
     bool drive = n->folder[1] == ':';
-    unsigned start = (unsigned)rules_below(n->t->run, drive ? 8 : 6);
+    unsigned start = (unsigned)rules_below(n->t->run, at_try < DOTS
+        ? 4 : drive ? 8 : 6);
 
     n->in = start == 3 ? "x/in" : start == 4 || start == 7 ? nullptr : "x";
     if (start < 5)
@@ -282,8 +290,8 @@ void tree_check_names(const tree_t *t)
     if (here && !t->deep && rules_expect(t->run, "a set of the folder",
         os_folder_set(stand), 0)) {
         for (unsigned i = 0; i < TRIES && !t->run->broken; i++) {
-            draw_name(&n);
-            draw_path(&n);
+            draw_name(&n, i);
+            draw_path(&n, i);
             check_name(&n);
         }
         check_bytes_past(&n);
