@@ -95,6 +95,14 @@ static void check_beside(rules_run_t *run, const char *folder)
         strrchr(FIXTURE_TWO_PATH, '/') + 1);
     rules_expect(run, "a copy of the library beside",
         rules_copy(FIXTURE_TWO_PATH, path), 1);
+    // Windows gives this name to a byte that is not UTF-8.
+    snprintf(path, sizeof(path), "%s/beside/\xEF\xBF\xBD%s", folder,
+        BUILT_SUFFIX);
+    rules_expect(run, "a copy of a library with a name of UTF-8",
+        rules_copy(FIXTURE_TWO_PATH, path), 1);
+    snprintf(path, sizeof(path), "%s/beside/\xFF%s", folder, BUILT_SUFFIX);
+    rules_expect(run, "an open of a library by a path that is not UTF-8",
+        os_lib_open(path) != nullptr, 0);
 #ifdef _WIN32
     do_open(run, &needs);
     if (needs.open)

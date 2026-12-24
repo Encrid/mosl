@@ -5,7 +5,7 @@ Each function keeps the contract of `docs/extern/os.h.md`, *Functions*.
 
 ## The path
 
-`widened` turns a path of UTF-8 into the wide form of Windows, with `MultiByteToWideChar`.
+`widened` turns a path of UTF-8 into the wide form of Windows, with `MultiByteToWideChar`. A path that is not UTF-8 fails.
 A name with no `/` and no `\` is a bare name, and `widened` keeps it as it is.
 For a path, it makes the path full with `GetFullPathNameW`, since Windows looks beside a library only for a full path.
 

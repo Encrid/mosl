@@ -31,8 +31,8 @@ const char *os_folder_read_entry(os_folder_t *f, bool *is_folder)
 static bool join_name(os_folder_t *f, const char *name, size_t at)
 {
     f->whole[at] = L'\\';
-    return (MultiByteToWideChar(CP_UTF8, 0, name, -1, f->whole + at + 1,
-        (int)OS_NAME_ROOM) != 0);
+    return (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1,
+        f->whole + at + 1, (int)OS_NAME_ROOM) != 0);
 }
 
 static FILE *open_shared(const wchar_t *whole)

@@ -13,4 +13,4 @@ It includes only `<stddef.h>`, so a program of each system can include it.
 | --- | --- |
 | `os_mark_whole(whole, size)` | Gives the whole path its form: `docs/intern/windows/whole_form.c.md`, *The form*. |
 | `os_get_whole(path)` | Gives the whole path of `path`: `docs/intern/windows/folder_open.c.md`, *The path*. |
-| `os_is_kept(path)` | Tells if Windows keeps each name of `path`: `docs/intern/windows/entry_name.c.md`, *The names*. |
+| `os_get_named(path)` | The whole path for a call that can take bytes away, or `nullptr`: `docs/intern/windows/entry_name.c.md`, *The names*. |
