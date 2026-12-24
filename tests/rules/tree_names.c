@@ -176,13 +176,11 @@ static void check_name(names_t *n)
     bool taken = strcmp(n->name, ".") && strcmp(n->name, "..")
         && !strchr(n->name, '\xFF');
 #endif
-    char from[NAMES_PATH];
-    bool dots = !strcmp(n->name, ".") || !strcmp(n->name, "..");
+    char other[NAMES_PATH];
+    rules_run_t *run = n->t->run;
     int64_t size = -1;
     int64_t count = count_entries(n, &size);
     int wrote = os_file_write(n->path, "nn", 2, 0);
-    bool open = PLAIN && !dots && !strstr(n->path, "in./");
-    rules_run_t *run = n->t->run;
 
     join(other, n, "from");
     if (n->in && taken)
@@ -216,20 +214,31 @@ static int make_ended(const names_t *n, const char *path, unsigned kind)
         ? 2 : 0)));
 }
 
-// A separator at the end changes nothing: a link goes, and its target stays.
+// A separator at the end changes nothing: the link itself moves and goes, and
+// its target stays.
 static void check_ends(const names_t *n, unsigned kind)
 {
     static const char *const ENDS[] = {"", "/", "//"};
     char path[NAMES_PATH];
     char ended[NAMES_PATH + 4];
+    char other[NAMES_PATH];
 
     join(path, n, "ended");
+    join(other, n, "other");
     rules_expect(n->t->run, "a make of an entry", make_ended(n, path, kind),
         0);
     rules_expect(n->t->run, "the kind of an entry", os_path_entry(path),
         kind ? TREE_FOLDER : TREE_FILE);
     snprintf(ended, sizeof(ended), "%s%s", path,
         ENDS[rules_below(n->t->run, 3)]);
+    rules_expect(n->t->run, "a move with separators at the end",
+        os_path_move(ended, other, 0), 0);
+    rules_expect(n->t->run, "the kind of a moved entry", os_path_entry(other),
+        kind ? TREE_FOLDER : TREE_FILE);
+    rules_expect(n->t->run, "the name of a moved entry", os_path_entry(path),
+        0);
+    rules_expect(n->t->run, "a move to separators at the end",
+        os_path_move(other, ended, 0), 0);
     rules_expect(n->t->run, "a remove with separators at the end",
         os_path_remove(ended), 0);
     rules_expect(n->t->run, "a remove of an entry that went",
@@ -237,15 +246,6 @@ static void check_ends(const names_t *n, unsigned kind)
     rules_expect(n->t->run, "the target of the link", is_kept(n), 1);
 }
 
-void tree_check_names(const tree_t *t)
-{
-    static names_t n;
-    char stand[NAMES_PATH];
-    char *here = os_path_whole(".");
-    char *base = t->deep ? nullptr : os_path_whole(t->base);
-
-    n = (names_t){.t = t};
-    snprintf(n.folder, sizeof(n.folder), "%.8000s/names", base ? base
 // The entry with the name that Windows gives to such a byte is there.
 static void check_bytes_past(const names_t *n)
 {
@@ -262,6 +262,15 @@ static void check_bytes_past(const names_t *n)
     os_folder_close(f);
 }
 
+void tree_check_names(const tree_t *t)
+{
+    static names_t n;
+    char stand[NAMES_PATH];
+    char *here = os_path_whole(".");
+    char *base = t->deep ? nullptr : os_path_whole(t->base);
+
+    n = (names_t){.t = t};
+    snprintf(n.folder, sizeof(n.folder), "%.8000s/names", base ? base
         : t->base);
     free(base);
     put_kept(&n);
@@ -274,8 +283,10 @@ static void check_bytes_past(const names_t *n)
         os_folder_set(stand), 0)) {
         for (unsigned i = 0; i < TRIES && !t->run->broken; i++) {
             draw_name(&n);
+            draw_path(&n);
             check_name(&n);
         }
+        check_bytes_past(&n);
         rules_expect(t->run, "a set of the first folder",
             os_folder_set(here), 0);
     }
@@ -283,10 +294,8 @@ static void check_bytes_past(const names_t *n)
     rules_expect(t->run, "a remove of the names", os_path_remove(n.folder),
         0);
 }
-            draw_path(&n);
 
 // The calls that change nothing. A layer that takes the rest of the heap as
-        check_bytes_past(&n);
 // the path gets blocks that held a name.
 static bool is_no_path(void)
 {
