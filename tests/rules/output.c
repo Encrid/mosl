@@ -69,12 +69,12 @@ static HANDLE open_screen(void)
         nullptr));
 }
 
-static bool is_refused(const char *call)
+static bool is_refused(const char *call, unsigned at)
 {
     int wrote;
     bool refused;
 
-    rules_refuse(call, 1);
+    rules_refuse(call, at);
     wrote = os_output_write("x", 1);
     refused = rules_is_refused();
     rules_plan("");
@@ -98,7 +98,9 @@ static int tell_console(const char *text, size_t len)
         info.dwCursorPosition, &got);
     if (got != (DWORD)count || wmemcmp(shown, want, (size_t)count))
         return (3);
-    return (is_refused("WriteConsoleW") && is_refused("malloc") ? 0 : 4);
+    return (is_refused("WriteConsoleW", 1) && is_refused("malloc", 1)
+        && is_refused("MultiByteToWideChar", 1)
+        && is_refused("MultiByteToWideChar", 2) ? 0 : 4);
 }
 
 static int tell_state(state_t state)
