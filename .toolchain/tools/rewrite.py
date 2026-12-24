@@ -17,6 +17,7 @@ from pathlib import Path
 import build
 import locks
 import scan
+import shared
 import watch
 from shared import HERE, die, expanded, status
 
@@ -32,6 +33,7 @@ WHEN = 30
 CODE_ONLY = ('-fvisibility=', '-falign-functions', '-falign-loops')
 MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
           '-fPIE': ('__PIE__', '__pie__', '__PIC__', '__pic__'), '-fpie': ('__PIE__', '__pie__', '__PIC__', '__pic__')}
+SHARED = hashlib.sha256(Path(shared.__file__).read_bytes()).hexdigest()
 OWN = hashlib.sha256(Path(__file__).read_bytes() + scan.OWN).digest()
 PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
@@ -311,7 +313,7 @@ def read_tree(path, key):
     try:
         stored = json.loads(path.read_text(encoding='utf-8'))
         os.utime(path)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         return None
     return stored
 
@@ -328,6 +330,18 @@ def pruned(folder, keys):
     return gone
 
 
+def stored_at(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
+    try:
+        with out:
+            json.dump(value, out)
+        os.replace(out.name, path)
+    except OSError:
+        os.unlink(out.name)
+        raise
+
+
 def kept_tree(root, folder, key, command):
     path = folder / (key + '.json')
     stored = read_tree(path, key)
@@ -339,11 +353,26 @@ def kept_tree(root, folder, key, command):
             return stored
         with locks.one_of('dumps', SLOTS[0], 'the trees'):
             hits = dumped(command, root)
-        folder.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
-            json.dump(hits, out)
-        os.replace(out.name, path)
+        stored_at(path, hits)
     return hits
+
+
+def mark_of(names, callbacks=()):
+    return hashlib.sha256(json.dumps([SHARED, sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
+
+
+def kept_use(root, folder, key, job, use, mark):
+    if mark is None:
+        return use(root, job[0], kept_tree(root, folder, key, job[1]))
+    path, stored = folder / ('%s.%s.json' % (key, mark)), None
+    with contextlib.suppress(OSError):
+        stored = read_tree(path, key)
+    if stored is None:
+        stored = json.loads(json.dumps(use(root, job[0], kept_tree(root, folder, key, job[1]))))
+        if not key.startswith(UNSCANNED):
+            with contextlib.suppress(OSError):
+                stored_at(path, stored)
+    return stored
 
 
 @contextlib.contextmanager
@@ -361,14 +390,14 @@ def dumping(jobs, told, kept, width):
     print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 
-def dumps(root, jobs, width, folder, use):
+def dumps(root, jobs, width, folder, use, mark=None):
     memo = {}
     keys = [tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
     told = Told(len(first))
 
     def made(key):
-        hits = use(root, first[key][0], kept_tree(root, folder, key, first[key][1]))
+        hits = kept_use(root, folder, key, first[key], use, mark)
         told.one()
         return key, hits
     kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
@@ -382,12 +411,12 @@ def dumps(root, jobs, width, folder, use):
     return keys, results
 
 
-def each(config, values, use, tests=False, picked=None):
+def each(config, values, use, tests=False, picked=None, mark=None):
     root = Path(values['root'])
     jobs = [job for job in sources(config, values, tests).items()
             if picked is None or picked(job[0][0], job[1][0])]
     keys, found = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
-                        Path(values['build']) / 'trees', use)
+                        Path(values['build']) / 'trees', use, mark)
     return [(found[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]
 
 

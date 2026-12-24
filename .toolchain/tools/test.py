@@ -381,7 +381,10 @@ def made_false(case):
 
 
 def run_of(case, broken):
-    return made_false(case) if broken else {key: value for key, value in case.items() if key != 'false'}
+    if broken:
+        return made_false(case)
+    rows = [{key: value for key, value in row.items() if key != 'false'} for row in case.get('rows', [])]
+    return dict({key: value for key, value in case.items() if key != 'false'}, **{'rows': rows} if rows else {})
 
 
 def flipped_of(broken, at):
