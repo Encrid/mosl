@@ -97,6 +97,7 @@ The test build `rules_cut_steps` sets these cuts:
 | --- | --- | --- |
 | `MOSL_CUT_DEADLINE` | `starts` | A time that wraps the clock ends a read and a wait at once. |
 | `MOSL_CUT_LOCK_PATH` | `holders` | `os_lock` takes no name of UTF-8 on Windows, and no path past the limit of the system. |
+| `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_ROUND` | `rooms` | On Linux and macOS, a wait on a socket ends before its nanoseconds. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
 | `MOSL_CUT_WHOLE` | `refusals` | On Windows, a refused second `GetFullPathNameW` gives a path that is not whole. |

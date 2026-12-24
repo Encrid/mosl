@@ -7,7 +7,22 @@
 
 #include "os_types.h"
 
+#if defined(MOSL_CUT_EARLY) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_EARLY cuts a step: only a test build sets it"
+#endif
+
 constexpr uint64_t MILLISECOND = 1'000'000;
+
+#ifdef MOSL_CUT_EARLY
+constexpr uint64_t KEPT = 0;
+#else
+constexpr uint64_t KEPT = OS_FOREVER;
+#endif
+
+bool os_is_over(uint64_t deadline)
+{
+    return (os_get_now() >= (deadline & KEPT));
+}
 
 os_event_t *os_event_create(void)
 {
