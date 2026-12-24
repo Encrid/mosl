@@ -4,6 +4,7 @@ This file finds the program of a process, and makes its environment, on Linux an
 
 ## The program
 
+With no name, there is no program, and the start fails.
 `os_find_program` copies `argv[0]` if it holds a `/`. A relative path then starts in `folder`, because the child goes there before `execve`.
 Else `os_path_find` finds the program on the `PATH` of the caller.
 The copy comes from `malloc`, so `test --leaks` counts it with the `free` of the start.

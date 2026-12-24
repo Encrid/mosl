@@ -129,6 +129,8 @@ static void check_names(const edges_t *e)
     snprintf(name, sizeof(name), "/%s", e->name);
     with.folder = e->folder;
     expect_said(e, "a start of a path from the root", &with, "none");
+    argv[0] = nullptr;
+    expect_said(e, "a start of no program", &with, "none");
     free(kept);
     free(here);
 }
