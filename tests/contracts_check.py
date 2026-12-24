@@ -9,6 +9,7 @@ from pathlib import Path
 
 CUT = re.compile(r'\bMOSL_CUT_\w+')
 CALL = re.compile(r'\[\[nodiscard\]\]\s+([\w ]+?)\s*(\**)(os_\w+)\(')
+GUARD = r'%s cuts a (step|check of the layer): only a test build sets it'
 TARGETS = {'windows': 'x86_64-windows-gnu', 'macos': 'aarch64-macos'}
 
 
@@ -35,7 +36,8 @@ def is_guarded(zig, root, path, cut, more):
         '-target', TARGETS.get(system, 'x86_64-linux-gnu'), '-D' + cut,
         '-I' + str(root / 'include'), '-I' + str(root / 'src' / folder),
         *more, str(path)], capture_output=True, text=True)
-    return run.returncode != 0 and cut + ' cuts a ' in run.stderr
+    return run.returncode != 0 and bool(
+        re.search(GUARD % cut, run.stderr))
 
 
 def guards(zig, root, *more):

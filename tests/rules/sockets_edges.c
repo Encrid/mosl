@@ -14,6 +14,12 @@ constexpr unsigned TAKES = 8;
 constexpr uint64_t LONG_WAIT = 20 * OS_SECOND;
 constexpr uint64_t NO_WAIT = OS_SECOND / 100;
 
+#ifdef _WIN32
+constexpr bool WINDOWS = true;
+#else
+constexpr bool WINDOWS = false;
+#endif
+
 // A datagram that is longer than the room is lost, and the receive gives -1. A
 // shorter one is taken, also with no place for its sender.
 static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
@@ -25,16 +31,22 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     size_t size = rules_below(run, 2) ? len : 1 + rules_below(run, len - 1);
     bool fits = size == len;
     uint64_t nanos = rules_below(run, NO_WAIT);
+    bool early = rules_below(run, 2);
     uint64_t start;
 
     rules_reach(run, fits ? 0 : 1);
     rules_fill(run, bytes, len);
     rules_expect(run, "a receive with no datagram", os_udp_receive(b, nullptr,
         room, size), 0);
+    if (early)
+        rules_end_early("select");
     start = os_get_now();
     rules_expect(run, "a wait with no datagram", os_socket_wait(b, nanos), 1);
     rules_expect(run, "a wait that ends before its time",
         os_get_now() - start < nanos, 0);
+    if (early && (!WINDOWS || rules_is_refused()))
+        rules_reach(run, 4);
+    rules_plan("");
     rules_expect(run, "a send", os_udp_send(a, to, bytes, len), (int64_t)len);
     rules_expect(run, "a wait for a datagram", os_socket_wait(b, LONG_WAIT),
         0);

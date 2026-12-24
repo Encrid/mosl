@@ -21,9 +21,24 @@ It holds the parts that these runs share.
    It makes `{jobs}` trees at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
    It gives each tree to the run, and gives the parts of the file with its result.
 4. `united` joins the results of `found` for 1 file: the functions that each tree uses, and their declarations.
-5. `copied` copies `src` and `include` into `<build>/<run>/tree`, and writes the area: *The area*. The run then writes its changes into the copies.
+5. `copy_area` copies `src` and `include` into `<build>/<run>/tree.new`, and writes the area: *The area*. The run then writes its changes into the copies.
+6. `settled` moves into `<build>/<run>/tree` only each copy that changed: *The tree*.
 
 `test.py` then builds the copies, and runs the cases: `.toolchain/docs/test.py.md`.
+
+## The tree
+
+A run writes all its copies again each time, into `<build>/<run>/tree.new`.
+`settled` then keeps each file of `<build>/<run>/tree` that has the same bytes, and replaces only the files that changed.
+The cache of zig sees a new file of the same bytes as a change, and builds its artifact again.
+Thus a file that did not change keeps its stamp, and a run after `test --build` builds nothing: `.toolchain/docs/test.py.md`, *main*.
+
+`settled` keeps each folder of `tree.new`, also an empty one, so a flag `-I` of an empty folder still names a folder.
+It removes the files and the empty folders that the run no longer writes, and removes `tree.new`.
+It compares the names exactly. Thus on Windows, a file whose name changes only in case gets its new name.
+
+A run that stops halfway leaves `tree.new`, and the next run writes it again from the start. Thus `settled` always moves a whole set of copies.
+2 runs on one build folder at the same time share `tree.new`: run them one after the other, as the lanes do.
 
 ## The test sources
 
@@ -31,7 +46,7 @@ A test source is a file `.c` of `tests` that an artifact of the kind `program`, 
 The run of the leaks asks for the test sources: `.toolchain/docs/leaks.py.md`, *What it counts*.
 The run of the branches asks for the test sources of each kind (`EVERY`), and copies none.
 It takes only those that read a header with no probe: `.toolchain/docs/branches.py.md`, *A file with no probe*.
-`copied` then copies the whole folder of each test source, so that a copy still finds a header beside it.
+`copy_area` then copies the whole folder of each test source, so that a copy still finds a header beside it.
 A source of a different kind, for example a module of a kind of the project, gets no copy and no count.
 
 ## The rename
@@ -92,7 +107,7 @@ The constructor finds its library with `dladdr`. It declares `dladdr` and `dlope
 
 ## The area
 
-`copied` writes `c23b_area.c` into the folder of the copies. The kind `wasm_module` adds it to each module of a run, with the key `probed`: `.toolchain/docs/presets.md`, *wasm_module*.
+`copy_area` writes `c23b_area.c` into the folder of the copies. The kind `wasm_module` adds it to each module of a run, with the key `probed`: `.toolchain/docs/presets.md`, *wasm_module*.
 It defines `c23b_outcomes`, the area that a host reads, and `c23b_plan`, the plan of `fail` that a host writes: `.toolchain/docs/outcomes.h.md`, *The area*.
 The area holds the addresses of the sections `c23b` and `c23l`, which the linker gives as `__start_c23b`, `__stop_c23b`, `__start_c23l` and `__stop_c23l`.
 These 4 names are `[[gnu::weak]]`. Thus a module with no chunk in a section gets the address 0 for that section, and links.
@@ -104,7 +119,8 @@ A kind can state its own command `dump`: `.toolchain/docs/toolchain.toml.md`, *[
 `dump` runs `zig cc` with `-fsyntax-only`, and with the other flags of the artifact.
 zig then writes an error ending with `FileNotFound`, because no object is made. `dumped` ignores only such an error.
 If clang writes a different error, `dumped` stops: `the tree of <path> cannot be read:`, and the errors.
-If the output is not JSON, it stops: `the tree of <path> is not JSON`.
+If the output is not JSON, it stops: `the tree of <path> is not JSON: zig ended with <status> and wrote <count> bytes, kept in <path>. Its last lines:`, and the last 5 lines of the errors of zig.
+The file of the output then stays in the folder, with the suffix `.bad`.
 
 `dumped` gives the output of the command to a file of its own in the folder of `<work>`. It reads the tree from that file, and removes it. Thus no pipe holds a tree.
 
@@ -115,7 +131,7 @@ The tree holds each header that the file includes, for example `windows.h`. Thus
 - each declaration of a function, a variable or a `typedef` in a different file, with only its type and the types of its parameters.
 
 `found` reads these declarations. Thus the memory of a tree holds mostly the code of the project, and not the headers of the system.
-The dump writes the file of a location only when it changes. Thus `located` gives each location its file while `parsed` reads the text, in the order of the text.
+The dump writes the file of a location only when it changes. Thus `file_of_location` gives each location its file while `parsed` reads the text, in the order of the text.
 
 A node can continue into the next part. `parsed` then reads the next part, and reads the node again from its start, with the file of the location before the node.
 A tree that ends before the `]` of the top is not JSON.
@@ -136,7 +152,7 @@ The build of the copies embeds the files that the run builds.
 The leaks run of Bridge has about 5800 jobs, as a test source gets a job for each variant of each artifact.
 Most variants differ only by a `-D` that the file never reads. So `dumps` makes 1 tree for each key, and not 1 for each job.
 
-`key_of` gives the key of a job, a SHA-256 of these parts:
+`tree_key` gives the key of a job, a SHA-256 of these parts:
 
 - the path of the source, and each flag of `dump` before `-o`, as `split` of `scan.py` writes it, but no `--embed-dir`;
 - of the `-D` and `-U` flags, each macro that a file of the job names or can make with `##`, and each of `system_read`;
@@ -145,6 +161,7 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - no `-I` folder, unless a file of the job names `__has_include`, `__has_include_next`, `include_next` or `__has_embed`, `PROBES`;
 - the path and the SHA-256 of each file that the source or a forced header includes or embeds;
 - each name that the scan looks for, with the paths of the files that it finds, in order, also when it finds none;
+- the files of each forced header, in the order of the folders, because the order decides which file clang reads;
 - the SHA-256 of `rewrite.py` and of `scan.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
 `.toolchain/docs/scan.py.md` tells the flags, the scan, and the macros of the headers of zig.
@@ -179,8 +196,7 @@ Thus the folder holds the trees of the recent runs only, also when the sources c
 ## The dump phase
 
 A dump is work of the whole machine. So `kept_tree` takes 1 of the uses `dumps.0` to `dumps.<jobs - 1>` while it dumps: `one_of` of `.toolchain/docs/locks.py.md`.
-Thus at most `<jobs>` dumps of the runs with the same temporary folder run at the same time.
-The runs of other repositories and worktrees share these uses.
+Thus at most `<jobs>` dumps run at the same time on the machine, also those of other repositories and worktrees.
 When each use is held, a run writes `the trees: waits for a use dumps, which other runs hold`, and waits.
 
 `kept_tree` also takes the use `trees.<the last 2 characters of the key>` for each key that it dumps.
@@ -205,18 +221,20 @@ Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 secon
 | Function | Result |
 | --- | --- |
 | `tree(values, run)` | Gives the folder of the copies of a run, `<build>/<run>/tree`. |
-| `located(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
+| `new_tree(values, run)` | Gives the folder where a run writes its copies, `<build>/<run>/tree.new`. |
+| `settled(values, run)` | Moves each copy of `new_tree` that changed into `tree`, and makes each folder of `new_tree` in `tree`. It removes the other files and empty folders of `tree`, and removes `new_tree`: *The tree*. |
+| `file_of_location(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
 | `is_ours(node, root)` | Tells if a node of the top of the tree is in `src`, in `include` or in `tests`, also through the expansion of a macro. |
-| `kept(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |
-| `parsed(path, root)` | Reads the syntax tree in the file `path`, 1 node of the top at a time, and keeps the nodes of `kept`. |
+| `top_node(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |
+| `parsed(path, root)` | Reads the syntax tree in the file `path`, 1 node of the top at a time, and keeps the nodes of `top_node`. |
 | `is_macro(loc)` | Tells if a location comes from a macro. |
-| `owned(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
+| `project_path(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
 | `dumped(command, root)` | Runs the command `dump`, and gives the syntax tree, with the file of each location. |
 | `stood_in(artifact, mine)` | Writes a file of 1 zero byte for each file of `inputs`, and gives the flag `--embed-dir` of their folder, or no flag. |
 | `compiled_rows(config, values)` | Gives each artifact of this target whose kind has a step `each`, with its kind and its values. |
 | `sources(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. With the key `dumped`, only its artifacts give jobs: *The steps*. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
-| `counted(flag, files, memo, zig)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. `zig` is the first word of the dump. |
-| `key_of(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
+| `key_counted(flag, files, memo, zig)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. `zig` is the first word of the dump. |
+| `tree_key(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
 | `Told(total)` | Counts the trees made. Its thread writes the count each 30 seconds: *The dump phase*. |
 | `read_tree(path, key)` | Gives the kept tree of a key, and sets the time of its file to now. It gives `None` for a key of `UNSCANNED` or with no file. |
 | `pruned(folder, keys)` | Removes each kept tree that is not of `keys` and that no run read for `UNREAD_DAYS`, and gives the count: *The kept trees*. |
@@ -225,7 +243,7 @@ Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 secon
 | `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. The count of the kept trees takes no key of `UNSCANNED`. Then it runs `pruned`. |
 | `each(config, values, use, tests, picked)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. With `picked`, only the jobs whose source and command pass this function get a tree. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
-| `copied(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
+| `copy_area(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |
 | `spelled(text)` | Gives a type as the declaration spells it, with no nullability mark and no calling convention that *The rename* names. |
 | `declaration(node, typedefs)` | Gives the type of the result and the types of the parameters of the declaration of a function. A result whose type is a name of `typedefs` gets the type of that `typedef`. It also gives the types of the parameters as the declaration spells them, for `signed`. |

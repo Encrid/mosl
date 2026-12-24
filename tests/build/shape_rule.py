@@ -108,7 +108,7 @@ def planned(build, scan, zig, home, seed, counts):
             counts['moves'] += source != mine['sources'][number]
             reached = build.reach(scan.full(home), source, include, shape)
             counts['system'] += sum(1 for one in kept if scan.system_read(one, zig) and reached is not None
-                                    and not scan.used(one, reached, shape))
+                                    and not scan.macro_used(one, reached, shape))
             told = 'seed %d: %s in %s: the command with %s gives another text than the whole command' % (
                 seed, plain[number], 'the tree' if 'tree' in mine else 'the project', ' '.join([source] + include + kept))
             pairs.append(((str(home), *include, *kept, source),
@@ -122,7 +122,7 @@ def failures(pairs, memo):
 
 def cut(build, scan, mode):
     if mode == 'named':
-        scan.used = lambda flag, files, memo: False
+        scan.macro_used = lambda flag, files, memo: False
     if mode == 'tree':
         build.changed_in = lambda root, tree, memo: set()
     if mode == 'system':
@@ -146,10 +146,10 @@ def main():
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
     import scan
-    kept, memo = (scan.used, build.changed_in, scan.system_read), {}
+    kept, memo = (scan.macro_used, build.changed_in, scan.system_read), {}
     if mode == 'cut':
         for one in CUTS:
-            scan.used, build.changed_in, scan.system_read = kept
+            scan.macro_used, build.changed_in, scan.system_read = kept
             found = next((failed for seed in seeds
                           if (failed := checked((build, scan), zig, work, one, [seed], memo)[1])), [])
             print('the cut %s: %s' % (one, found[0] if found else 'no seed finds it'))

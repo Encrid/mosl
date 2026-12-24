@@ -17,7 +17,8 @@ from pathlib import Path
 import build
 import locks
 import scan
-from shared import HERE, die, expanded
+import watch
+from shared import HERE, die, expanded, status
 
 TOPS = ('src/', 'include/')
 RUNTIME = (HERE / '.toolchain' / 'runtime').as_posix()
@@ -98,7 +99,34 @@ def tree(values, run):
     return Path(values['build']) / run / 'tree'
 
 
-def located(item, state):
+def new_tree(values, run):
+    return Path(values['build']) / run / 'tree.new'
+
+
+def settled(values, run):
+    fresh, where = new_tree(values, run), tree(values, run)
+    kept = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_file()}
+    folders = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_dir()}
+    for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
+        name = path.relative_to(where).as_posix()
+        if path.is_file() and name not in kept:
+            path.unlink()
+        elif path.is_dir() and name not in folders and not any(path.iterdir()):
+            path.rmdir()
+    for name in sorted(folders):
+        (where / name).mkdir(parents=True, exist_ok=True)
+    for name in sorted(kept):
+        old, new = where / name, fresh / name
+        if old.is_dir():
+            shutil.rmtree(old)
+        if old.is_file() and old.read_bytes() == new.read_bytes():
+            continue
+        old.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(new, old)
+    shutil.rmtree(fresh)
+
+
+def file_of_location(item, state):
     if 'offset' in item or 'spellingLoc' in item or 'expansionLoc' in item:
         state[0] = item.get('file', state[0])
         item['_file'] = state[0]
@@ -107,11 +135,12 @@ def located(item, state):
 
 def is_ours(node, root):
     sides = [node.get('loc')] + list(node.get('range', {}).values())
-    return any(isinstance(side, dict) and (owned(side, root, KEPT) or owned(side.get('expansionLoc', {}), root, KEPT))
+    return any(isinstance(side, dict) and (project_path(side, root, KEPT) or project_path(side.get('expansionLoc', {}),
+                                                                                          root, KEPT))
                for side in sides)
 
 
-def kept(node, root):
+def top_node(node, root):
     if is_ours(node, root):
         return node
     if node.get('kind') not in DECLARED:
@@ -124,7 +153,7 @@ def kept(node, root):
 
 def parsed(path, root):
     state = [None]
-    decoder = json.JSONDecoder(object_hook=lambda item: located(item, state))
+    decoder = json.JSONDecoder(object_hook=lambda item: file_of_location(item, state))
     with open(path, encoding='utf-8', newline='') as file:
         text = file.read(CHUNK)
         at = text.index('[', text.index('"inner"')) + 1
@@ -143,7 +172,7 @@ def parsed(path, root):
                     raise
                 text, at = text[at:] + more, 0
                 continue
-            node = kept(node, root)
+            node = top_node(node, root)
             if node:
                 top['inner'].append(node)
             if at > CHUNK:
@@ -154,7 +183,7 @@ def is_macro(loc):
     return isinstance(loc, dict) and 'expansionLoc' in loc
 
 
-def owned(loc, root, tops=TOPS):
+def project_path(loc, root, tops=TOPS):
     path = (loc.get('_file') or '').replace('\\', '/')
     whole = root.as_posix() + '/'
     if path.lower().startswith(whole.lower()):
@@ -169,20 +198,22 @@ def dumped(command, root):
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
         done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE)
-    tree = Path(out.name)
-    errors = [line for line in done.stderr.decode('utf-8', 'replace').splitlines()
-              if ' error: ' in line and not line.endswith('FileNotFound')]
+    top, said = Path(out.name), done.stderr.decode('utf-8', 'replace').splitlines()
+    errors = [line for line in said if ' error: ' in line and not line.endswith('FileNotFound')]
     try:
         if errors:
             die('the tree of %s cannot be read:\n%s' % (command[-1], '\n'.join(errors)))
-        found = parsed(tree, Path(root))
+        hits = parsed(top, Path(root))
     except ValueError:
-        die('the tree of %s is not JSON' % command[-1])
+        bad, size = top.with_suffix('.bad'), top.stat().st_size
+        top.replace(bad)
+        die('the tree of %s is not JSON: zig ended with %s and wrote %d bytes, kept in %s. Its last lines:\n%s'
+            % (command[-1], status(done.returncode), size, bad.as_posix(), '\n'.join(said[-5:])))
     except MemoryError:
         die('the tree of %s needs more memory than this machine has free' % command[-1])
     finally:
-        tree.unlink(missing_ok=True)
-    return found
+        top.unlink(missing_ok=True)
+    return hits
 
 
 def stood_in(artifact, mine):
@@ -225,36 +256,37 @@ def sources(config, values, tests=False):
     return jobs
 
 
-def counted(flag, files, memo, zig=None):
+def key_counted(flag, files, memo, zig=None):
     if flag.startswith(CODE_ONLY):
         return False
     if flag.startswith('-I'):
-        return any(scan.used('-D' + name, files, memo) for name in PROBES)
+        return any(scan.macro_used('-D' + name, files, memo) for name in PROBES)
     if flag in MACROS:
-        return any(scan.used('-D' + name, files, memo) for name in MACROS[flag])
-    return not flag.startswith(('-D', '-U')) or scan.used(flag, files, memo) or scan.system_read(flag, zig)
+        return any(scan.macro_used('-D' + name, files, memo) for name in MACROS[flag])
+    return not flag.startswith(('-D', '-U')) or scan.macro_used(flag, files, memo) or scan.system_read(flag, zig)
 
 
-def key_of(root, command, memo):
+def tree_key(root, command, memo):
     at = command.index('-o')
     dirs, flags, forced, embeds = scan.split(root, command[:at])
     starts = [scan.full(root / command[-1])] + forced
     missing = [one for one in starts if not one.is_file()]
     if missing:
         die('the dump of %s needs %s, and it is not there' % (command[-1], missing[0].as_posix()))
-    found = [scan.reached(one, dirs, memo, embeds) for one in starts]
-    if None in found or scan.unscannable(starts, dirs, flags, memo, embeds):
+    hits = [scan.reached(one, dirs, memo, embeds) for one in starts]
+    if None in hits or scan.unscannable(starts, dirs, flags, memo, embeds):
         text = scan.facts(starts[0], memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
-    files = tuple(sorted({path for one in found for path in one}))
+    files = tuple(sorted({path for one in hits for path in one}))
     read = scan.read_files(starts, dirs, memo, embeds)
-    named = [one for one in flags if counted(one, read, memo, command[0])]
+    named = [one for one in flags if key_counted(one, read, memo, command[0])]
     whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
     for path in files:
         whole.update(b'\0' + path.as_posix().encode() + b'\0' + scan.digest(path, memo))
     for name, paths in sorted({pair for one in starts
                                for pair in memo.get(('looked', one, tuple(dirs), tuple(embeds)), ())}):
         whole.update(b'\1' + '\0'.join([name] + [path.as_posix() for path in paths]).encode())
+    whole.update(b'\2' + '\0'.join(path.as_posix() for path in forced).encode())
     return whole.hexdigest()
 
 
@@ -301,17 +333,17 @@ def kept_tree(root, folder, key, command):
     stored = read_tree(path, key)
     if stored is not None:
         return stored
-    with locks.held(['trees.' + key[-2:]], 'the trees', folder / 'locks'):
+    with locks.uses_locked(['trees.' + key[-2:]], 'the trees', folder / 'locks'):
         stored = read_tree(path, key)
         if stored is not None:
             return stored
         with locks.one_of('dumps', SLOTS[0], 'the trees'):
-            found = dumped(command, root)
+            hits = dumped(command, root)
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
-            json.dump(found, out)
+            json.dump(hits, out)
         os.replace(out.name, path)
-    return found
+    return hits
 
 
 @contextlib.contextmanager
@@ -319,7 +351,8 @@ def dumping(jobs, told, kept, width):
     SLOTS[0], before = width, locks.WAITED[0]
     print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
           % (jobs, told.total, kept, width), flush=True)
-    told.thread.start()
+    with watch.starting('the progress of the trees'):
+        told.thread.start()
     try:
         yield
     finally:
@@ -330,17 +363,19 @@ def dumping(jobs, told, kept, width):
 
 def dumps(root, jobs, width, folder, use):
     memo = {}
-    keys = [key_of(root, command, memo) for _, command in jobs]
+    keys = [tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
     told = Told(len(first))
 
     def made(key):
-        found = use(root, first[key][0], kept_tree(root, folder, key, first[key][1]))
+        hits = use(root, first[key][0], kept_tree(root, folder, key, first[key][1]))
         told.one()
-        return key, found
+        return key, hits
     kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
     with dumping(len(jobs), told, kept, width), concurrent.futures.ThreadPoolExecutor(width) as pool:
-        results = dict(pool.map(made, first))
+        with watch.starting('a tree'):
+            made_now = pool.map(made, first)
+        results = dict(made_now)
     gone = pruned(folder, set(first))
     if gone:
         print('the trees: removed %d trees that no run read for %d days' % (gone, UNREAD_DAYS), flush=True)
@@ -364,7 +399,7 @@ def united(files):
     return [(one[:4], one[4]) for one in found.values()]
 
 
-def copied(root, where, more=()):
+def copy_area(root, where, more=()):
     shutil.rmtree(where, ignore_errors=True)
     where.mkdir(parents=True)
     (where / 'c23b_area.c').write_text(AREA, encoding='utf-8')
@@ -421,7 +456,7 @@ def found(root, path, tree, names, callbacks=()):
             name = referenced.get('name') if referenced.get('kind') in ('FunctionDecl', 'VarDecl') else None
             if referenced.get('kind') == 'VarDecl' and name not in declared:
                 name = None
-            if name in names and owned(node.get('range', {}).get('begin', {}), root, None) == path:
+            if name in names and project_path(node.get('range', {}).get('begin', {}), root, None) == path:
                 used.add(name)
         elif kind == 'TypedefDecl':
             typedefs.setdefault(name, plain(node.get('type', {})))
@@ -430,7 +465,7 @@ def found(root, path, tree, names, callbacks=()):
         elif kind == 'FunctionDecl' and name in names and not node.get('isImplicit'):
             declared.setdefault(name, declaration(node, typedefs))
             body = any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
-            if body and owned(node.get('loc', {}), root, None) == path:
+            if body and project_path(node.get('loc', {}), root, None) == path:
                 defined.add(name)
                 end = node.get('range', {}).get('end', {})
                 ends[name] = (end['expansionLoc'] if is_macro(end) else end).get('offset', 0)

@@ -25,7 +25,7 @@ The measure does not probe a constant part: `static_assert`, `sizeof`, `_Generic
    `headers_probed` then looks for the files that got no probe: *A file with no probe*.
 3. `rewrite.found` finds the functions of `listed` of `fail.py` that the file uses. `rewrite.united` joins the trees of a file, and `fail.layer` gives the layer.
 4. With `--part`, `mine` keeps only the probes and the gaps of the files of the named parts. With `--group`, it keeps only those of the code of the named groups.
-5. `written` copies `src` and `include` into `<build>/branches/tree`, and writes the probes and the layers into the copies.
+5. `written` copies `src` and `include` into `<build>/branches/tree.new`, and writes the probes and the layers into the copies.
 
 A header gets the probes of each tree of a file of `src` that includes it.
 A file that 2 artifacts compile with different flags, for example a different `defines`, gets the probes of both trees.
@@ -182,7 +182,7 @@ It must still name a branch of the code: `this exemption names no branch`. A `ma
 | `headers_probed(config, values, found)` | Adds the probes of the headers that only test sources read. It gives the rows of the files that have none: *A file with no probe*. |
 | `mine(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
 | `probed(config, values, named)` | Writes the copies with the probes and the layers, as *The steps* tells. It gives the probes and the branches that are not measured. `named` holds the parts of `--part`, and `claimed` is the function of `--group`. |
-| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copied`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
+| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copy_area`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `joined(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
 | `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match. |

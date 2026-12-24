@@ -380,6 +380,10 @@ def made_false(case):
     return merged
 
 
+def run_of(case, broken):
+    return made_false(case) if broken else {key: value for key, value in case.items() if key != 'false'}
+
+
 def flipped_of(broken, at):
     return at in broken if isinstance(broken, frozenset) else bool(broken)
 
@@ -710,7 +714,7 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
             if stop.is_set():
                 return
             try:
-                with room, locks.held(uses.get(group, []), group):
+                with room, locks.uses_locked(uses.get(group, []), group):
                     start = time.monotonic()
                     found = one(config, values, outputs, group, index, case, broken, copies, counted, failing)
                     future.set_result((found, time.monotonic() - start))
@@ -1036,7 +1040,7 @@ def needed_only(config, values, uses, shipped=False):
 
 def cases_of(config, values, args):
     groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
-    return [case for _, cases in (picked(config, groups, args) if groups else []) for case in cases]
+    return [run_of(case, args.broken) for _, cases in (picked(config, groups, args) if groups else []) for case in cases]
 
 
 def changed(args, run, write, prepared=None, uses=None):
@@ -1044,6 +1048,7 @@ def changed(args, run, write, prepared=None, uses=None):
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     scoped = build.kept(config, set(args.part)) if args.part else config
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
+    rewrite.settled(values, run)
     made = build.made(needed_only(config, values, uses) if uses else config, values, rewrite.tree(values, run))
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
@@ -1148,7 +1153,7 @@ def main():
         if args.part:
             wider.part = sorted(set(args.part) | {name for _, cases in groups for case in cases
                                                   for use in (case, made_false(case)) for name in use.get('fail_parts', [])})
-        sweeps = [use for _, cases in groups for case in cases for use in ((made_false(case) if args.broken else case),)
+        sweeps = [use for _, cases in groups for case in cases for use in (run_of(case, args.broken),)
                   if use.get('fail') or use.get('sweep') or use.get('hold')]
         _, mine, _, outputs, _ = changed(wider, 'fail', fail.failed, (config, values), sweeps)
         failing = mine, outputs
