@@ -6,6 +6,7 @@
 #ifdef _WIN32
     #include <windows.h>
 #endif
+#include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -430,13 +431,20 @@ void rules_plan(const char *calls)
     sweep_plan(calls);
 }
 
-// The next `call` of Windows ends at once, as a wait that ends before its time.
-// Linux and macOS have no such call. A plan with no calls ends this.
-void rules_end_early([[maybe_unused]] const char *call)
+// The next call ends at once: on Windows as a wait that ends before its time,
+// and on Linux and macOS as a call that a signal ends. A null name ends none. A
+// plan with no calls ends this.
+void rules_end_early([[maybe_unused]] const char *windows,
+    [[maybe_unused]] const char *posix)
 {
 #ifdef _WIN32
-    rules_refuse(call, 1);
+    if (windows)
+        rules_refuse(windows, 1);
     SetLastError(WAIT_TIMEOUT);
+#else
+    if (posix)
+        rules_refuse(posix, 1);
+    errno = EINTR;
 #endif
 }
 

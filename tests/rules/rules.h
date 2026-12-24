@@ -93,7 +93,7 @@ void rules_refuse(const char *call, unsigned at);
 
 void rules_plan(const char *calls);
 
-void rules_end_early(const char *call);
+void rules_end_early(const char *windows, const char *posix);
 
 bool rules_is_refused(void);
 

@@ -3,6 +3,7 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#include <errno.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -42,21 +43,23 @@ int os_process_wait(os_process_t *p, uint64_t nanos, int64_t *status)
     uint64_t deadline = os_get_deadline(nanos);
     int ended = p->taken || p->ended ? 0 : os_wait_exit(p, deadline);
     siginfo_t info = {};
+    bool failed = false;
 
     if (ended)
         return (ended);
     p->ended = true;
     pthread_mutex_lock(&p->lock);
-    if (!p->taken && !waitid(P_PID, (id_t)p->pid, &info, WEXITED)) {
-        p->taken = true;
-        p->status = info.si_status;
-        if (info.si_code != CLD_EXITED)
-            p->status = -p->status;
+    while (!p->taken && !failed) {
+        if (!waitid(P_PID, (id_t)p->pid, &info, WEXITED)) {
+            p->taken = true;
+            p->status = info.si_code == CLD_EXITED ? info.si_status
+                : -info.si_status;
+        } else
+            failed = errno != EINTR;
     }
     *status = p->status;
-    ended = p->taken ? 0 : -1;
     pthread_mutex_unlock(&p->lock);
-    return (ended);
+    return (failed ? -1 : 0);
 }
 
 void os_process_free(os_process_t *p)
