@@ -27,6 +27,11 @@
 | `named_of(claims, values)` | Gives the texts of `refused` of the claims, with the variables replaced. |
 | `unclaimed(config, said, texts)` | Gives each line of a refusal in `said` that no text of `texts` is in: *Refusals*. |
 | `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash on Windows. |
+| `killed_by(code)` | Tells if a kill ended a command: the signal 1, 2, 9 or 15, or 129, 130, 137 or 143, as a shell gives. On Windows, a killed program ends with 1, which is also a normal end, so it finds no such kill. |
+| `end_claimed(claims, code)` | Tells if the case claims how its command ends, and the claim is true. |
+| `crashed(code, said)` | Tells if a status is a crash. That is a signal, 128 plus a signal of a crash, or a fault of Windows, such as `0xC0000005`. The status 3 is a crash if the output has a line `thread <n> panic: ` of the runtime of zig. A small negative number of Windows is no crash. |
+| `crash_of(run)` | Gives the verdict `crashed: the program <name> ended with <status>` for the command or its helper, or nothing. Only a claim of the same `status` states a crash. For the command of a false variant, `crash = true` states it, and then an end with no crash gives `states a crash, and the program <name> ended with <status>`. |
+| `no_result(claims, code, reached, rows, order)` | Gives the verdict of a table whose command a signal or a kill ended, or nothing: *A table*. `reached` is the count of the lines `row <n>:`. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`: *A table*. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. |
 | `claimed(claims, lacks, code, answer, values)` | Tells if each claim of a row is true on its answer, as *A table* tells. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
@@ -50,13 +55,14 @@
 | `carrying(line)` | Gives the test of `culprit` for a world whose refusals outside each answer hold `line`. |
 | `lost_of(rows, row, guilty, flipped, world)` | Gives the verdict of a true row that lost its answer or refused. `row` is its number and its verdict: *The masks of a table*. |
 | `owned(found, tail, owner, flipped)` | Gives a refusal outside each answer to the row that causes it, if that row does not name it: *Refusals*. `tail` is the line and the false rows whose `refused` names it. |
+| `with_killed(found, shown, kept)` | Gives the verdicts of a table and the output to show. If a world has no result, each row that did not fail for its own reason gets that verdict. |
 | `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`: *The masks of a table*. It gives the verdict of each row, and the output of the first world that failed. |
 | `tried(config, values, outputs, where, case, broken, counted, failing, part, order)` | Runs one case. With `order`, the case is a table, and the command gets the inputs of its rows in that order. With `counted`, it sets the variable `C23_LEAKS` of the case. `failing` gives the variables and the artifacts of the run `fail`, or `None`. `part` is the part of the case, or `False`. |
 | `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
 | `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
 | `graded(held, broken)` | Gives the verdict of claims that hold or not, with or with no false input. |
-| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. |
-| `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells, and the refusals outside each answer. A run that did not end in time has none. |
+| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. If a kill ended the command, not its helper, and the case does not claim that end, the verdict is `has no result: the command ended with <status>`, also with `--break`. A crash that the case does not state gives the verdict of `crash_of`. |
+| `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells, and the refusals outside each answer. A crash after all answers gives the verdict of `crash_of`. A run that did not end in time has none. |
 | `joined(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
 | `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, the output of the first copy that failed, and the refusals outside each answer. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
@@ -267,10 +273,16 @@ For the claim `output`, `claimed` adds that line end, and compares the answer wi
 | A row does not answer in time, or the command does not end in time after its last answer. | `did not end in <timeout> seconds` | fails |
 | The command gave more answers than the table has rows. | `is one of <rows> rows, and the command gave <answers> answers` | fails |
 | The numbers of the lines `row <n>:` are not 1, 2, 3 and on. | `is in a run whose answers are not row 1: to row <n>: in order` | fails |
+| A signal or a kill ended the command, and the case does not claim that status. | `has no result: the command ended with <status> at row <n> of <rows>, <name>` | 1 verdict for the table |
 | A claim of the case is false. | `is in a run that differs` | fails |
 | The command gave no answer to the row, and it is the first such row. | `has no answer: the command ended at this row` | fails |
 | The command gave no answer to the row. | `has no answer` | fails |
 | The command answered the row. | The verdict of its claims on its answer, as *Verdicts* tells. | as for a case |
+
+A signal or a kill is a status of `abnormal`, or 129, 130, 137 or 143, as a shell gives. The end says nothing about the claims of the rows.
+Thus `test` writes 1 line with the name of the table, and counts that line as 1 case that fails. A row that fails for its own reason, in a different copy or world, has a line too. The line names the last row that the command reached. Before the first row, it ends with `before row 1`.
+
+With `--break`, `with_killed` gives that verdict if a world has it. A false input that ends the command is then in the row that the line names.
 
 `raced` runs the copies of a table at the same time, in threads, as `verdict` does for a case.
 The number of copies is `[test] copies` or `--copies`, or one copy if the table has `alone = true`.
