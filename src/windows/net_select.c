@@ -5,14 +5,28 @@
 */
 #include "os_net.h"
 
+#if defined(MOSL_CUT_ROUND) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_ROUND cuts a step: only a test build sets it"
+#endif
+
+constexpr uint64_t MICRO = 1000;
+constexpr uint64_t SECOND = OS_SECOND / MICRO;
+
+#ifdef MOSL_CUT_ROUND
+constexpr uint64_t UP = MICRO;
+#else
+constexpr uint64_t UP = 0;
+#endif
+
 static const struct timeval *get_time(struct timeval *time, uint64_t nanos)
 {
-    uint64_t seconds = nanos / OS_SECOND;
+    uint64_t micros = nanos / MICRO + (nanos % MICRO > UP);
+    uint64_t seconds = micros / SECOND;
 
     if (nanos == OS_FOREVER)
         return (nullptr);
     time->tv_sec = seconds > OS_INT_MOST ? OS_INT_MOST : (long)seconds;
-    time->tv_usec = (long)(nanos % OS_SECOND / 1000);
+    time->tv_usec = (long)(micros % SECOND);
     return (time);
 }
 

@@ -9,8 +9,10 @@ The 4 bytes of `ip` go into `sin_addr` in their order.
 
 ## The wait
 
-`os_net_poll` waits with `poll` for `POLLIN` or for `POLLOUT`, in milliseconds. `OS_FOREVER` gives -1, a wait with no end.
+`os_net_poll` waits with `poll` for `POLLIN` or for `POLLOUT`, in milliseconds. `nanos` rounds up to a millisecond, so the wait does not end before its time. `OS_FOREVER` gives -1, a wait with no end.
 After a wait that ends, `getsockopt` reads `SO_ERROR`. A failed call or an error of the socket gives -1.
+
+The define `MOSL_CUT_ROUND` rounds `nanos` down. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 ## Functions
 

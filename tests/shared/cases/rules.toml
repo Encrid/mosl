@@ -82,6 +82,15 @@ claims = { status = 0, matches = ["(?m)^holders: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
+name = "rule: a datagram that is longer than its generated room is lost with -1, a full connection takes 0 bytes, and a connect to a port with no listener fails"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+process = "command"
+stdin = "{case} rooms\n"
+claims = { status = 0, matches = ["(?m)^rooms: holds for \\d+ seeds"] }
+false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
+
+[[case]]
 name = "rule: a program starts by its name on the PATH and by a path in its folder, also from threads at one time and with no stream of the caller, and a kill ends a read and a write that wait"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
