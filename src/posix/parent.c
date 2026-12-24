@@ -65,13 +65,15 @@ static char *start_copy(const char *path, size_t last, int *at)
 
 int os_open_parent(const char *path, const char **name, bool make)
 {
-    size_t last = os_get_last_start(path);
+    size_t last = path ? os_get_last_start(path) : 0;
     char *names = nullptr;
     char *place = nullptr;
     char *item = nullptr;
     int at = -1;
 
     *name = path;
+    if (!path)
+        return (-1);
     if (!make && strlen(path) < PATH_MAX)
         return (AT_FDCWD);
     *name = strchr(NO_NAME, path[last]) ? "." : path + last;

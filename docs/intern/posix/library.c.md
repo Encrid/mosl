@@ -3,6 +3,8 @@
 This file gives the shared libraries of `include/os.h` on Linux and macOS: a library opened, looked into, pinned and closed.
 Each function keeps the contract of `docs/extern/os.h.md`, *Functions*.
 
+A null path gives a failure with no call of `dlopen`, which gives the program itself for it.
+
 ## Opening
 
 `os_lib_open` calls `dlopen` with `RTLD_NOW` and `RTLD_LOCAL`.

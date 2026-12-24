@@ -7,4 +7,4 @@ This file resolves a path to its whole form on Linux and macOS.
 
 | Function | Result |
 | --- | --- |
-| `os_path_whole` | Gives the canonical path from `realpath`, or null. |
+| `os_path_whole` | Gives the canonical path from `realpath`, or null, also for a null path. |

@@ -9,7 +9,7 @@
 
 void *os_lib_open(const char *path)
 {
-    return (dlopen(path, RTLD_NOW | RTLD_LOCAL));
+    return (path ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : nullptr);
 }
 
 void *os_lib_get_symbol(void *lib, const char *name)
@@ -24,5 +24,7 @@ void os_lib_close(void *lib)
 
 int os_lib_pin(const char *path)
 {
-    return (dlopen(path, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE) ? 0 : -1);
+    constexpr int PINNED = RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE;
+
+    return (path && dlopen(path, PINNED) ? 0 : -1);
 }

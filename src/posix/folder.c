@@ -14,7 +14,7 @@
 
 int os_folder_set(const char *folder)
 {
-    return (chdir(folder));
+    return (folder ? chdir(folder) : -1);
 }
 
 static bool is_folder_there(const char *folder, int at, const char *name)

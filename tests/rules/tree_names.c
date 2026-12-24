@@ -10,6 +10,7 @@
 #include "tree.h"
 
 constexpr unsigned TRIES = 12;
+constexpr unsigned NULLS = 32;
 constexpr size_t NAMES_PATH = TREE_PATH + 64;
 
 typedef struct {
@@ -169,4 +170,57 @@ void tree_check_names(const tree_t *t)
     free(here);
     rules_expect(t->run, "a remove of the names", os_path_remove(n.folder),
         0);
+}
+
+// The calls that change nothing. A layer that takes the rest of the heap as
+// the path gets blocks that held a name.
+static bool is_no_path(void)
+{
+    char *volatile used = nullptr;
+    char *text = nullptr;
+    os_file_info_t info = {};
+
+    for (unsigned i = 0; i < NULLS && !text; i++) {
+        used = malloc(sizeof(L"abc"));
+        if (used)
+            memcpy(used, L"abc", sizeof(L"abc"));
+        free(used);
+        text = os_path_whole(nullptr);
+    }
+    free(text);
+    return (!text && os_path_entry(nullptr) == -1
+        && os_get_file_info(nullptr, &info) == -1
+        && !os_folder_open(nullptr) && !os_watch_start(nullptr, 1)
+        && !os_path_find(nullptr) && !os_lib_open(nullptr)
+        && os_lib_pin(nullptr) == -1 && os_folder_set(nullptr) == -1);
+}
+
+// A null path is no path. The remove comes last: a layer that takes a null
+// path breaks the rule before it.
+void tree_check_null(const tree_t *t)
+{
+    os_lock_t *lock = nullptr;
+    rules_run_t *run = t->run;
+
+    if (!rules_expect(run, "a null path is no path", is_no_path(), 1))
+        return;
+    rules_expect(run, "a lock of a null path", os_lock(nullptr, &lock), -1);
+    rules_expect(run, "a make of a null path", os_folder_make(nullptr), -1);
+    rules_expect(run, "a write to a null path", os_file_write(nullptr, "n",
+        1, 0), -1);
+    rules_expect(run, "a link at a null path", os_link_make(nullptr, "n"),
+        -1);
+    rules_expect(run, "a link to a null path", os_link_make(t->base, nullptr),
+        -1);
+    rules_expect(run, "a second name of a null path", os_file_link(nullptr,
+        t->base), -1);
+    rules_expect(run, "a null second name", os_file_link(t->base, nullptr),
+        -1);
+    rules_expect(run, "a move from a null path", os_path_move(nullptr,
+        t->base, 0), -1);
+    rules_expect(run, "a move to a null path", os_path_move(t->base, nullptr,
+        0), -1);
+    if (!run->broken)
+        rules_expect(run, "a remove of a null path", os_path_remove(nullptr),
+            -1);
 }

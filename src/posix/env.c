@@ -53,6 +53,8 @@ char *os_path_find(const char *name)
 {
     const char *folders = getenv("PATH");
 
+    if (!name)
+        return (nullptr);
     if (strchr(name, '/'))
         return (is_program(name) ? realpath(name, nullptr) : nullptr);
     return (folders ? find_in(folders, name) : nullptr);
