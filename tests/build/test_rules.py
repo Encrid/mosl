@@ -73,22 +73,26 @@ def masks(config, mode):
     return lines
 
 
+def made_of(meant):
+    return {test.WROTE: [], test.MEANT: meant, test.RAN: ['rules'], test.CRASHES: False}
+
+
 def bound(argv):
     config = {'test': {'timeout': 1}}
     running = test.started(argv, str(ROOT), 1)
-    run = [test.ended(running, '')], [{'status': 0, 'line': ['the rows: done']}], {test.WROTE: [], test.MEANT: []}
+    run = [test.ended(running, '')], [{'status': 0, 'line': ['the rows: done']}], made_of([])
     ok, how, _ = test.judged(config, 'group', True, run)
     return ['%s: %s' % ('fault' if not ok else 'pass', how)]
 
 
 def judged(config, broken, said, claims, meant):
-    ok, how, _ = test.judged(config, 'group', broken, ([(0, said)], [claims], {test.WROTE: [], test.MEANT: meant}))
+    ok, how, _ = test.judged(config, 'group', broken, ([(0, said)], [claims], made_of(meant)))
     return ['%s: %s' % ('fault' if not ok else 'pass', how)]
 
 
 def table(config, said, broken, count, claims=None, code=0, meant=None):
     rows = [{'name': 'row %d' % at, 'claims': claims or CLAIMS} for at in range(count)]
-    run = [(code, said)], [{'status': code}], {test.WROTE: [], test.MEANT: meant or {}}
+    run = [(code, said)], [{'status': code}], made_of(meant or {})
     found, tail = test.answered(config, 'group', broken, run, rows, list(range(count)))
     named = sorted(at for _, namers in tail if isinstance(namers, frozenset) for at in namers)
     return ['%s: %s' % (row['name'], how) for row, (_, how) in zip(rows, found)] + ['tail: %d' % len(tail), (
