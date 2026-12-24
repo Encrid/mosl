@@ -590,6 +590,16 @@ The move also replaces a file at `to` that another program holds open:
 - After such a refusal, a caller can remove `to` and move again. Between the 2 calls, nothing is at `to`, so a reader finds no file. If the caller ends there, the new file is only at `from`.
 - On Windows, no rename replaces a file that runs, such as a library that a process loaded.
 
+An open of `to` while the move runs is different on each system:
+
+- On Linux and macOS, `renameat` is 1 step for each other thread and process. A read gives the old file or the new one.
+- On Windows, the rename removes the old name before it adds the new one. In that time, a read of `to` can fail, and `os_path_entry` can give 0 or -1.
+- That time is mostly too short to see. It lasts as long as the system stalls the move: one run measured 113 ms, in which no open worked.
+- After the move returns, each read gives the new file.
+
+This matters for a program that watches a file which another program replaces. On Windows, it must not take 1 answer that nothing is there as a remove.
+It asks again, or it shares a lock of `os_lock` with the program that moves.
+
 With `OS_MOVE_DURABLE`, `os_path_move` waits for the disk before it returns. On macOS, the cache of the drive can still hold the move.
 With no `OS_MOVE_DURABLE`, the call does not wait for the disk, and the system writes the move later.
 

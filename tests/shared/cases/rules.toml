@@ -196,7 +196,7 @@ claims = { status = 0, inputs = true, matches = ["(?m)^stacks: holds for \\d+ se
 false = { stdin = "{case} stacks cut\n" }
 
 [[case]]
-name = "rule: while threads read a file, each move of a new version onto it works, and each read gives 1 whole version"
+name = "rule: while threads read a file, each move of a new version onto it works, and each read gives 1 whole version of its time, or fails on Windows while a move runs"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
