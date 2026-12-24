@@ -5,30 +5,34 @@ name = "for each generated table, test.py runs the worlds at the same time with 
 run = ["{python}", "{root}/tests/build/runs.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
-rows = [
-    { name = "the worlds of the first pass run at the same time", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "serial" },
-    { name = "the worlds of a table with alone run one after the other", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of alone: [1-9][0-9]*"] }, false = "no-alone" },
-    { name = "the worlds that run at the same time are at most the slots", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of capped: [1-9][0-9]*"] }, false = "no-cap" },
-    { name = "each world keeps its own result, in each order in which the worlds end", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that loses its true: [1-9][0-9]*"] }, false = "completed" },
-    { name = "each world has a folder of its own", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "one-folder" },
-    { name = "each world runs 1 time at most", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that loses its true: [1-9][0-9]*"] }, false = "no-memo" },
-    { name = "a table lends its own slot to its worlds while it waits for them", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-lend" },
-    { name = "each world of the first pass takes a slot", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-slot" },
-    { name = "2 runs of the cases never get the same port", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "ports" },
-    { name = "a table with apart runs no reverse order", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of apart: [1-9][0-9]*"] }, false = "apart" },
-    { name = "a table whose rows have the same input still runs again in the reverse order", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of kept-shared: [1-9][0-9]*"] }, false = "kept-once" },
-    { name = "a crash after the last answer fails each row of the table", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a crash after the last answer: [1-9][0-9]*"] }, false = "no-crash" },
-    { name = "a crash before the last answer keeps the verdict of each row that has an answer", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a panic before the last answer: [1-9][0-9]*"] }, false = "crash-status" },
-    { name = "the first row with no answer tells the crash", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a crash before the last answer: [1-9][0-9]*"] }, false = "crash-text" },
-    { name = "each answer of a table that crashes after its last row fails with the crash", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a panic after the last answer: [1-9][0-9]*"] }, false = "crash-each" },
-    { name = "a crash of the helper fails each row, also when the command gave fewer answers", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a crash of the helper: [1-9][0-9]*"] }, false = "crash-of-helper" },
-    { name = "a crash of the helper fails each row, also when the case claims the crash of the command", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a crash of the helper: [1-9][0-9]*"] }, false = "crash-claimed" },
-    { name = "a refusal after the last answer fails only the false row that causes it", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that fails only by: [1-9][0-9]*"] }, false = "blame-all" },
-    { name = "a false row that names a refusal after the last answer does not fail by it", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that fails only by: [1-9][0-9]*"] }, false = "blame-none" },
-    { name = "each refusal after the last answer gets a search of its own", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that fails only by: [1-9][0-9]*"] }, false = "blame-one-line" },
-    { name = "a refusal that comes with no false row fails each row", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that refused: [1-9][0-9]*"] }, false = "self-passes" },
-    { name = "a lost row names a false row that takes its own answer", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that loses its true: [1-9][0-9]*"] }, false = "guilty-of-first" },
-    { name = "a row that fails with no false row names no other row", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the ends: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a row that differs: [1-9][0-9]*"] }, false = "self-blamed" },
+
+[[case.rows]]
+name = "rule: for each generated table, test.py runs the worlds at the same time with the results of a serial run, and the reverse order, and tells each end"
+in = "kept"
+false = ["serial", "no-cap", "completed", "one-folder", "ports", "kept-once", "no-crash", "crash-of-helper", "blame-all", "guilty-of-first"]
+
+[case.rows.claims]
+matches = [
+    "the worlds: [0-9]+ seeds, 0 fail",
+    "the reverse order: [0-9]+ seeds, 0 fail",
+    "the ports: [0-9]+ seeds, 0 fail",
+    "the ends: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a row that fails only by: [1-9][0-9]*",
+    "the reach of a crash after the last answer: [1-9][0-9]*",
+    "the reach of a crash before the last answer: [1-9][0-9]*",
+    "the reach of a crash of the helper: [1-9][0-9]*",
+    "the reach of a panic after the last answer: [1-9][0-9]*",
+    "the reach of a panic before the last answer: [1-9][0-9]*",
+    "the reach of a row that differs: [1-9][0-9]*",
+    "the reach of a row that loses its true: [1-9][0-9]*",
+    "the reach of a row that refused: [1-9][0-9]*",
+    "the reach of alone: [1-9][0-9]*",
+    "the reach of apart: [1-9][0-9]*",
+    "the reach of capped: [1-9][0-9]*",
+    "the reach of kept-shared: [1-9][0-9]*",
+    "the reach of parallel: [1-9][0-9]*",
+    "the reach of repeat: [1-9][0-9]*",
 ]
 
 [[case]]
@@ -36,37 +40,40 @@ name = "for each generated run, test.py gives the verdict of the documents, and 
 run = ["{python}", "{root}/tests/build/verdicts.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
-rows = [
-    { name = "a text that starts after the match names no refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of refused, and no claim: [1-9][0-9]*"] }, false = "near" },
-    { name = "a text that starts at the end of the match names the refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of fails, as it must: [1-9][0-9]*"] }, false = "early-only" },
-    { name = "a claim that is not refused names no refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of refused, and no claim: [1-9][0-9]*"] }, false = "any-claim" },
-    { name = "the refused text of a row with its true input names nothing by itself", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of is in a run: [1-9][0-9]*"] }, false = "meant-of-all" },
-    { name = "the refused text of a false row names no refusal in the answer of a different row", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of fails only by a: [1-9][0-9]*"] }, false = "meant-of-others" },
-    { name = "a claim refused of a row names a refusal in its answer", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of as written: [1-9][0-9]*"] }, false = "no-row-claim" },
-    { name = "a refusal outside each answer fails a true run", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of is in a run: [1-9][0-9]*"] }, false = "no-tail" },
-    { name = "a refusal of the helper is outside each answer", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of is in a run: [1-9][0-9]*"] }, false = "no-helper" },
-    { name = "a refusal in the answer of a row fails that row", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of refused, and no claim: [1-9][0-9]*"] }, false = "refused-passes" },
-    { name = "a false row whose claims hold is still as written, also with a refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of still as written: [1-9][0-9]*"] }, false = "held-refused" },
-    { name = "a run that did not end in time has no refusal outside the answers", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of did not end in: [1-9][0-9]*"] }, false = "late-tail" },
-    { name = "answers that are not in order fail each row", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of is in a run: [1-9][0-9]*"] }, false = "no-order" },
-    { name = "more answers than rows fail each row", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of is one of 2: [1-9][0-9]*"] }, false = "no-count" },
-    { name = "an answer with no end line is no answer", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of has no answer: [1-9][0-9]*"] }, false = "open-answer" },
-    { name = "a refusal outside each answer tells the false rows that name it", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a named line outside the answers: [1-9][0-9]*"] }, false = "no-namers" },
-    { name = "a false variant whose claims hold is still as written, also with a refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a case that still as written: [1-9][0-9]*"] }, false = "case-passes" },
-    { name = "the refused text of a false variant names its refusal", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a case that fails, as it: [1-9][0-9]*"] }, false = "case-meant" },
-    { name = "a refusal of the helper fails a case with no rows", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a case that refused, and no: [1-9][0-9]*"] }, false = "case-helper" },
-    { name = "a refusal of a case that is not false tells that no claim names it", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a case that refused, and no: [1-9][0-9]*"] }, false = "case-unnamed" },
-    { name = "a blank refused text stops the run", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a blank text: [1-9][0-9]*"] }, false = "blank" },
-    { name = "the refused text of a row is checked too", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a blank text: [1-9][0-9]*"] }, false = "rows-unread" },
-    { name = "the file of the seeds has the seeds of the case in their order", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of failed seeds: [1-9][0-9]*"] }, false = "file-order" },
-    { name = "only a line that starts with the seed names a failed seed", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a fault with no seed: [1-9][0-9]*"] }, false = "seed-anywhere" },
-    { name = "a failed rule case names each failed seed 1 time", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of failed seeds: [1-9][0-9]*"] }, false = "first-seed" },
-    { name = "true is no seed", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong seeds: [1-9][0-9]*"] }, false = "seed-bool" },
-    { name = "2^63 is no seed", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong seeds: [1-9][0-9]*"] }, false = "seed-top" },
-    { name = "the seeds outside the 2 runs of a case stop the run", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong seeds: [1-9][0-9]*"] }, false = "seeds-claimed" },
-    { name = "a run that does not take its seeds stops the run", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong seeds: [1-9][0-9]*"] }, false = "seeds-unused" },
-    { name = "the added seeds come after the fixed seeds", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of added seeds: [1-9][0-9]*"] }, false = "more-first" },
-    { name = "only a rule case gets added seeds", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of added seeds: [1-9][0-9]*"] }, false = "more-all" },
+
+[[case.rows]]
+name = "rule: for each generated run, test.py gives the verdict of the documents, and names each failed seed"
+in = "kept"
+false = ["first-fault", "near", "any-claim", "meant-of-others", "no-tail", "refused-passes", "no-count", "case-passes", "blank", "first-seed", "seed-top", "more-first"]
+
+[case.rows.claims]
+matches = [
+    "the verdicts of a table: [0-9]+ seeds, 0 fail",
+    "the verdict of a case: [0-9]+ seeds, 0 fail",
+    "the refused texts: [0-9]+ seeds, 0 fail",
+    "the seeds: [0-9]+ seeds, 0 fail",
+    "the lists of faults: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a list of faults: [1-9][0-9]*",
+    "the reach of a wrong list: [1-9][0-9]*",
+    "the reach of fails, as it must: [1-9][0-9]*",
+    "the reach of fails only by a: [1-9][0-9]*",
+    "the reach of a case that fails, as it: [1-9][0-9]*",
+    "the reach of failed seeds: [1-9][0-9]*",
+    "the reach of a blank text: [1-9][0-9]*",
+    "the reach of a case that refused, and no: [1-9][0-9]*",
+    "the reach of a case that still as written: [1-9][0-9]*",
+    "the reach of a fault with no seed: [1-9][0-9]*",
+    "the reach of a named line outside the answers: [1-9][0-9]*",
+    "the reach of added seeds: [1-9][0-9]*",
+    "the reach of as written: [1-9][0-9]*",
+    "the reach of did not end in: [1-9][0-9]*",
+    "the reach of has no answer: [1-9][0-9]*",
+    "the reach of is in a run: [1-9][0-9]*",
+    "the reach of is one of 2: [1-9][0-9]*",
+    "the reach of refused, and no claim: [1-9][0-9]*",
+    "the reach of still as written: [1-9][0-9]*",
+    "the reach of wrong seeds: [1-9][0-9]*",
 ]
 
 [[case]]
@@ -74,13 +81,22 @@ name = "for each generated command and setting, test.py keeps the limit, stops a
 run = ["{python}", "{root}/tests/build/limits.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
-rows = [
-    { name = "a command that does not end in its limit has no code", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a command past its limit: [1-9][0-9]*"] }, false = "late-code" },
-    { name = "a command that does not end in its limit keeps the lines that it wrote", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a command past its limit: [1-9][0-9]*"] }, false = "late-lost" },
-    { name = "a count of masks of 0 stops the run", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong masks: [1-9][0-9]*"] }, false = "masks-low" },
-    { name = "a count of masks above 16 stops the run", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong masks: [1-9][0-9]*"] }, false = "masks-high" },
-    { name = "a refusal that is no pattern stops the run", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a wrong refusal: [1-9][0-9]*"] }, false = "refusal-any" },
-    { name = "a failed assertion of mingw is a refusal", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an assertion: mingw: [1-9][0-9]*"] }, false = "no-mingw" },
-    { name = "a failed assertion of glibc is a refusal", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an assertion: glibc: [1-9][0-9]*"] }, false = "no-glibc" },
-    { name = "a line that only names an assertion is no refusal", in = "kept", claims = { matches = ["the limits: [0-9]+ seeds, 0 fail", "the settings: [0-9]+ seeds, 0 fail", "the assertions: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an assertion: holds: [1-9][0-9]*"] }, false = "each-assertion" },
+
+[[case.rows]]
+name = "rule: for each generated command and setting, test.py keeps the limit, stops at a wrong setting, and knows a failed assertion"
+in = "kept"
+false = ["late-code", "late-lost", "masks-high", "refusal-any", "no-mingw", "each-assertion"]
+
+[case.rows.claims]
+matches = [
+    "the limits: [0-9]+ seeds, 0 fail",
+    "the settings: [0-9]+ seeds, 0 fail",
+    "the assertions: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a command past its limit: [1-9][0-9]*",
+    "the reach of a wrong refusal: [1-9][0-9]*",
+    "the reach of an assertion: glibc: [1-9][0-9]*",
+    "the reach of an assertion: holds: [1-9][0-9]*",
+    "the reach of an assertion: mingw: [1-9][0-9]*",
+    "the reach of wrong masks: [1-9][0-9]*",
 ]

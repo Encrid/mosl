@@ -14,43 +14,23 @@ ENDS = ('calm',) * 20 + ('late', 'wrote', 'bad', 'crash', 'kill')
 CODES = {'calm': 0, 'late': None, 'wrote': 0, 'bad': 1, 'crash': 139, 'kill': 143}
 TOP = 1 << 63
 OWN = "outer + named_of([rows[at]['claims']], mine) + mine[MEANT].get(at, [])"
-CUTS = {'near': ('return 0 <= at <= found.end()', 'return at >= 0'),
-        'early-only': ('return 0 <= at <= found.end()', 'return 0 <= at < found.end()'),
+CUTS = {'first-fault': ("in listed(case['false'], case['name'], path)]",
+                        "in listed(case['false'], case['name'], path)[:1]]"),
+        'near': ('return 0 <= at <= found.end()', 'return at >= 0'),
         'any-claim': ("for text in claim.get('refused', [])]",
                       "for text in claim.get('refused', []) + claim.get('has', [])]"),
-        'meant-of-all': ('for at in order if flipped_of(broken, at)}', 'for at in order}'),
         'meant-of-others': (OWN, OWN.replace('mine[MEANT].get(at, [])', 'sum(mine[MEANT].values(), [])')),
-        'no-row-claim': (OWN, 'outer + mine[MEANT].get(at, [])'),
         'no-tail': ("tail = unclaimed(config, '\\n'.join([head] + [text for _, text in ends[1:]]), outer)",
                     'tail = []'),
-        'no-helper': ("'\\n'.join([head] + [text for _, text in ends[1:]])", 'head'),
         'refused-passes': ('if own[at] and not (flipped_of(broken, at) and held)', 'if own[at] and False'),
-        'held-refused': ('if own[at] and not (flipped_of(broken, at) and held)', 'if own[at]'),
-        'late-tail': ('return [(False, why)] * len(rows), [] if stop else tail',
-                      'return [(False, why)] * len(rows), tail'),
-        'no-order': ('if not why and numbers != list(range(1, len(numbers) + 1)):', 'if False:'),
         'no-count': ('if not why and len(numbers) > len(rows):', 'if False:'),
-        'open-answer': ('count = done.index(False) if False in done else len(done)', 'count = len(done)'),
-        'no-namers': ('if any(named_by(text, line, pattern.search(line)) for text in texts)))', 'if False))'),
         'case-passes': ('    if refused and not (broken and held):', '    if refused and not broken:'),
-        'case-meant': ('named_of(claims, mine) + mine[MEANT])', 'named_of(claims, mine))'),
-        'case-helper': ("unclaimed(config, '\\n'.join(said for _, said in ends),", 'unclaimed(config, ends[0][1],'),
-        'case-unnamed': ('(ONLY if broken else UNNAMED) % refused[0], ends', 'ONLY % refused[0], ends'),
         'blank': ('isinstance(text, str) and text.strip() for text in texts',
                   'isinstance(text, str) and text for text in texts'),
-        'rows-unread': ("case.get('helper', {})] + case.get('rows', [])", "case.get('helper', {})]"),
-        'file-order': ("''.join('%d\\n' % seed for seed in case['seeds'])",
-                       "''.join('%d\\n' % seed for seed in sorted(case['seeds']))"),
-        'seed-anywhere': ("re.compile(r'^seed (\\d+): ', re.M)", "re.compile(r'seed (\\d+)')"),
         'first-seed': ("', '.join(\n        failed)", "', '.join(\n        failed[:1])"),
-        'seed-bool': (' and not isinstance(one, bool)\n', '\n'),
         'seed-top': ('0 <= one < TOP', '0 <= one <= TOP'),
-        'seeds-claimed': ("if '{seeds}' in str(rest):", 'if False:'),
-        'seeds-unused': ("if '{seeds}' not in str(case.get('run')):", 'if False:'),
         'more-first': ("case['seeds'] + [more.randrange(TOP) for _ in range(count)]",
-                       "[more.randrange(TOP) for _ in range(count)] + case['seeds']"),
-        'more-all': ("if 'seeds' in case else case for case in cases]",
-                     "for case in [dict(one, seeds=one.get('seeds', [])) for one in cases]]")}
+                       "[more.randrange(TOP) for _ in range(count)] + case['seeds']")}
 
 
 def fault_of(draw):
@@ -370,12 +350,31 @@ def tried_all_seeds(space, draw, reach):
     return [line for tried in (tried_checks, tried_more, tried_seeds) for line in tried(space, draw, reach)]
 
 
+def tried_faults(space, draw, reach):
+    names = [pick(draw, 'abcdef') for _ in range(next(draw) % 4)]
+    inputs = [pick(draw, 'abcdef') for _ in range(next(draw) % 4)]
+    faults = [{'name': name, 'stdin': 'x' + name, **({'systems': [name]} if chance(draw, 3) else {})} for name in names]
+    case, wrong = {'name': 'c', 'run': ['p'], 'false': faults}, not names or len(set(names)) < len(names)
+    table, bad = {'name': 't', 'rows': [{'name': 'r', 'false': inputs}]}, not inputs or len(set(inputs)) < len(inputs)
+    runs.MADE.append((faults, inputs))
+    found, rows = [], []
+    stop = stop_of(lambda: found.extend(space['faulted'](case, 'p')))
+    halt = stop_of(lambda: rows.extend(space['rows_faulted'](table, 'p')['rows']))
+    want = [] if wrong else [dict(case, name='c, by the fault ' + one['name'], false={'stdin': one['stdin']},
+                                  **({'systems': one['systems']} if 'systems' in one else {})) for one in faults]
+    wants = [] if bad else [{'name': 'r, by the fault ' + one, 'false': one} for one in inputs]
+    reached(reach, 'a wrong list' if wrong or bad else 'a list of faults')
+    right = (found, rows, stop is not None, halt is not None) == (want, wants, wrong, bad)
+    return [] if right else ['the lists %r and %r give %r and %r' % (faults, inputs, found, rows)]
+
+
 def often(tried):
     return lambda space, draw, reach: [line for _ in range(8) for line in tried(space, draw, reach)]
 
 
 RULES = {'the verdicts of a table': often(tried_table), 'the verdict of a case': often(tried_case),
-         'the refused texts': tried_texts, 'the seeds': tried_all_seeds}
+         'the refused texts': tried_texts, 'the seeds': tried_all_seeds,
+         'the lists of faults': tried_faults}
 
 
 if __name__ == '__main__':

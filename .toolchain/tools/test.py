@@ -419,6 +419,44 @@ def run_of(case, broken):
     return dict({key: value for key, value in case.items() if key != 'false'}, **{'rows': rows} if rows else {})
 
 
+def listed(use, name, path):
+    wrong = [one for one in use if not isinstance(one, dict) or not isinstance(one.get('name'), str) or len(one) < 2]
+    if wrong or not use or len({one['name'] for one in use}) < len(use):
+        die('%s: the case %s states a list of faults, and each fault is a table with a name of its own and a change'
+            % (path, name))
+    return use
+
+
+def faulted(case, path):
+    if not isinstance(case.get('false'), list):
+        return [case]
+    return [dict(case, name='%s, by the fault %s' % (case['name'], one['name']),
+                 false={key: value for key, value in one.items() if key not in ('name', 'systems')},
+                 **{key: one[key] for key in ('systems',) if key in one})
+            for one in listed(case['false'], case['name'], path)]
+
+
+def rows_faulted(case, path):
+    rows = []
+    for row in case.get('rows', []):
+        words = row.get('false') if isinstance(row.get('false'), list) else None
+        if words is not None and (not words or not all(isinstance(one, str) for one in words)
+                                  or len(set(words)) < len(words)):
+            die('%s: the row %s states a list of faults, and each fault is an input of its own' % (path, row.get('name')))
+        rows += [row] if words is None else [dict(row, name='%s, by the fault %s' % (row.get('name'), one), false=one)
+                                             for one in words]
+    return dict(case, rows=rows) if 'rows' in case else case
+
+
+def loaded(root, path, broken):
+    cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
+    split = [[rows_faulted(one, path) for one in faulted(case, path)] for case in cases]
+    if broken:
+        return [one for ones in split for one in ones]
+    return [dict(case, false=ones[0]['false']) if isinstance(case.get('false'), list) else case
+            for case, ones in zip(cases, split)]
+
+
 def flipped_of(broken, at):
     return at in broken if isinstance(broken, frozenset) else bool(broken)
 
@@ -740,7 +778,7 @@ CRASHES = 'if the false variant of a run states a crash'
 ONLY = 'fails only by a refusal, not by its claim: %s'
 UNNAMED = 'refused, and no claim names it: %s'
 USE = re.compile(r'[A-Za-z0-9_-]+')
-GIVEN = {'masks': None, 'seeds': None}
+GIVEN = {'masks': None, 'seeds': None, 'broken': False}
 SLOTS = {'free': None, 'count': os.cpu_count() or 1}
 PORTS, PORTED = collections.deque(maxlen=256), threading.Lock()
 TOP = 1 << 63
@@ -996,7 +1034,7 @@ def groups_of(config, values, folder):
     root, found, calls = Path(values['root']), [], fail.listed(config, values)
     systems = {target.get('system') for target in config['targets'].values()}
     for path in files(root, [folder + '/**/*.toml']):
-        cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
+        cases = loaded(root, path, GIVEN['broken'])
         for case in cases:
             known(case, 'case', path)
             known(case.get('false', {}), 'false', path)
@@ -1045,7 +1083,7 @@ def groups_of(config, values, folder):
                 die('%s: the case %s states systems %s, and each must be the system of a target: %s'
                     % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
         if config.get('test', {}).get('tables'):
-            ruled(path, cases)
+            ruled(path, loaded(root, path, False))
         group = Path(path).relative_to(folder).with_suffix('').as_posix()
         mine = [case for case in cases if values.get('system') in case.get('systems', [values.get('system')])]
         if len(mine) < len(cases):
@@ -1202,7 +1240,7 @@ def given(args):
         die('--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build')
     if args.seeds is not None and not 1 <= args.seeds <= 100000:
         die('--seeds is a count of seeds from 1 to 100000')
-    GIVEN.update(masks=args.masks, seeds=args.seeds)
+    GIVEN.update(masks=args.masks, seeds=args.seeds, broken=args.broken)
 
 
 def main():

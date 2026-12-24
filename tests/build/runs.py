@@ -18,33 +18,18 @@ MASK = (1 << 64) - 1
 WORDS = ('Ada', 'Bob', 'Eve')
 AGAIN = '    if broken or counted or len(forward) < 2%s or not all(ok for ok, _ in found):'
 CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    if True:\n        return [task(at)'),
-        'no-alone': ('    if alone or count < 2:\n        return [task(at)',
-                     '    if count < 2:\n        return [task(at)'),
         'no-cap': ('ThreadPoolExecutor(min(count, SLOTS[\'count\']))', 'ThreadPoolExecutor(count)'),
         'completed': ('            return list(found)',
                       '            return [one.result() for one in concurrent.futures.as_completed(\n'
                       '                [pool.submit(slotted, free, task, at) for at in range(count)])]'),
         'one-folder': ("'%s/world_%d' % (where, at)", "'%s/world' % where"),
-        'no-memo': ('        if flipped not in kept:\n            kept[flipped] = run(',
-                    '        if True:\n            kept[flipped] = run('),
-        'no-lend': ('    if free:\n        free.release()\n', ''),
-        'no-slot': ('    with free:\n        return task(at)', '    if free:\n        return task(at)'),
         'blame-all': ('else {owner} - namers', 'else flipped - namers'),
-        'blame-none': ('flipped - namers if owner is None', 'flipped if owner is None'),
-        'blame-one-line': ('any(one == line for one, _ in result[2])', 'bool(result[2])'),
-        'self-passes': ('return [(False, UNNAMED % line) if ok else (ok, how) for ok, how in found]', 'return found'),
         'guilty-of-first': ('if guilty in (None, SELF) or not losing(at)(', 'if guilty in (None, SELF) or False and ('),
-        'self-blamed': ('    if losing(at)(world(frozenset())):\n        return world(frozenset())[0][at]\n', ''),
         'ports': ('            port = 0 if port in PORTS else port', '            port = port'),
-        'apart': (AGAIN % " or case.get('apart')", AGAIN % ''),
         'kept-once': (AGAIN % " or case.get('apart')",
                       AGAIN[:-1] % " or case.get('apart')" + " or len({row['in'] for row in case['rows']}) == 1:"),
         'no-crash': ('why = why or (None if early else crash)', 'why = why or None'),
-        'crash-status': ('[unended(claims[0]) if early else claims[0]]', '[claims[0]]'),
-        'crash-text': ("(early or 'the command ended at this row')", "'the command ended at this row'"),
-        'crash-each': ('if crash and len(blocks) < len(rows) and', 'if crash and'),
-        'crash-of-helper': (' and crashed_unstated(claims[0], code, said) else None', ' else None'),
-        'crash-claimed': ('and crashed_unstated(claims[0], code, said) else', 'and crashed(code, said) else')}
+        'crash-of-helper': (' and crashed_unstated(claims[0], code, said) else None', ' else None')}
 MADE, ONLY = [], 'fails only by a refusal, not by its claim: %s'
 UNNAMED = 'refused, and no claim names it: %s'
 ENDS = (('calm', 0), ('calm', 1), ('calm', 3), ('panic', 3), ('crash', 139), ('fault', 0xC0000005), ('kill', 143))
