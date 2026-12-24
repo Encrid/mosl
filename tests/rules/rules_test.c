@@ -65,6 +65,21 @@ static const rules_rule_t RULES[] = {
     {"lock", rules_check_lock, true, 1,
         {"an unlock", "a held file", "a refused malloc", "a refused lock call",
         "a free file"}},
+    {"refusals", rules_check_refusals, false, 2,
+        {"a refused write", "a refused read", "a refused link",
+        "a refused move, remove or make", "a refused lookup of the system",
+        "a refused socket", "a refused thread, mutex or event",
+        "a folder past the path limit", "a refused watch",
+        "a refused process", "a refused signal"}},
+    {"watch", rules_check_watch, false, 4,
+        {"a new file", "a changed file", "a removed file", "a renamed file",
+        "a change past the depth", "a burst of changes",
+        "a removed folder", "a folder moved to a name of the same length",
+        "a folder moved to a longer name", "a folder moved beside"}},
+    {"children", rules_check_children, false, 6,
+        {"errors apart", "errors in the output", "an input past the pipe",
+        "a close of the streams", "a kill", "a free of a child that runs",
+        "a refused start"}},
 };
 
 uint64_t rules_next(rules_run_t *run)
@@ -154,8 +169,9 @@ static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
 {
     char folder[RULES_PATH];
 
-    snprintf(folder, sizeof(folder), "%s/%s_%" PRIu64 "%s", base, rule->name,
-        run->seed, mark);
+    // A cut that breaks a rule leaves files. So each cut has its own folder.
+    snprintf(folder, sizeof(folder), "%s/%s%u_%" PRIu64 "%s", base,
+        rule->name, run->cut, run->seed, mark);
     run->folder = folder;
     run->state = rules_start(run->seed);
     run->digest = BASIS;
@@ -213,14 +229,21 @@ static void tell_counts(const rules_rule_t *rule, const uint64_t *counts,
         printf("%s: holds for %" PRIu64 " seeds\n", rule->name, counts[0]);
 }
 
+// The rows of one rule have one true input. The first row that holds runs the
+// seeds, and each later row of the process gives its counts again.
 static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
 {
-    FILE *file = fopen(seeds, "r");
+    static uint64_t held[sizeof(RULES) / sizeof(RULES[0])][3];
+    uint64_t *kept = held[rule - RULES];
+    FILE *file = !cut && kept[0] ? nullptr : fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
     uint64_t total = BASIS;
     uint64_t counts[2] = {0, 0};
+    uint64_t none = 0;
     uint64_t reached[RULES_REACH] = {};
 
+    if (!cut && kept[0])
+        return (tell_counts(rule, kept, kept[2], 0), 0);
     if (!file)
         return (printf("%s", USAGE), 2);
     while (fscanf(file, "%" SCNu64, &run.seed) == 1) {
@@ -235,7 +258,12 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
     fclose(file);
     if (!counts[0])
         return (printf("%s", USAGE), 2);
-    tell_counts(rule, counts, total, told_reach(rule, reached, counts[0]));
+    none = told_reach(rule, reached, counts[0]);
+    if (!cut && !counts[1] && !none) {
+        kept[0] = counts[0];
+        kept[2] = total;
+    }
+    tell_counts(rule, counts, total, none);
     return (0);
 }
 

@@ -13,7 +13,7 @@
 
 constexpr size_t RULES_PATH = 1024;
 constexpr size_t RULES_NAME = 512;
-constexpr unsigned RULES_TOLD = 3;
+constexpr unsigned RULES_TOLD = 16;
 constexpr size_t RULES_STACK = 1 << 16;
 constexpr unsigned RULES_REACH = 16;
 
@@ -114,5 +114,12 @@ void rules_check_links(rules_run_t *run);
 
 void rules_check_lock(rules_run_t *run);
 
+void rules_check_refusals(rules_run_t *run);
+
+void rules_check_watch(rules_run_t *run);
+
+void rules_check_children(rules_run_t *run);
+
+int rules_script(int argc, char **argv);
 
 #endif

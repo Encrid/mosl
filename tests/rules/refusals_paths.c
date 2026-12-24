@@ -1,0 +1,167 @@
+/*
+** Copyright (C) 2026 Enkrid
+**
+** Under the GNU Affero General Public License, version 3 only: see license.
+*/
+#include <stdio.h>
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #include <windows.h>
+#else
+    #include <sys/stat.h>
+#endif
+
+#include "refusals.h"
+
+static void make_read_only(const char *path)
+{
+#ifdef _WIN32
+    SetFileAttributesA(path, FILE_ATTRIBUTE_READONLY);
+#else
+    chmod(path, 0444);
+#endif
+}
+
+static void put_source(const refusals_try_t *t)
+{
+    char path[REFUSALS_PATH];
+
+    refusals_join(path, t, "to");
+    (void)os_file_write(path, "", 0, 0);
+    refusals_join(path, t, "from");
+    (void)os_file_write(path, t->text, t->len, 0);
+}
+
+static int move(const refusals_try_t *t, uint32_t flags)
+{
+    char from[REFUSALS_PATH];
+    char to[REFUSALS_PATH];
+    int moved;
+
+    refusals_join(from, t, "from");
+    refusals_join(to, t, "to");
+    moved = os_path_move(from, to, flags);
+    refusals_end();
+    if (moved == -1)
+        return (refusals_holds(t, "from") || refusals_holds(t, "to")
+            ? REFUSALS_REFUSED : REFUSALS_WRONG);
+    return (refusals_kind(false, !moved && !os_path_entry(from)
+        && refusals_holds(t, "to")));
+}
+
+static int move_plain(const refusals_try_t *t)
+{
+    return (move(t, 0));
+}
+
+static int move_durable(const refusals_try_t *t)
+{
+    return (move(t, OS_MOVE_DURABLE));
+}
+
+static void put_tree(const refusals_try_t *t)
+{
+    static const char *const FILES[] = {"d/f", "d/s/g", "d/s/h"};
+    char path[REFUSALS_PATH];
+
+    refusals_join(path, t, "d/s");
+#ifndef _WIN32
+    chmod(path, 0755);
+#endif
+    (void)os_folder_make(path);
+    for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]); i++) {
+        refusals_join(path, t, FILES[i]);
+        (void)os_path_remove(path);
+        (void)os_file_write(path, t->text, t->len, 0);
+        if (i == 1)
+            make_read_only(path);
+    }
+    refusals_join(path, t, "d/l");
+    (void)os_path_remove(path);
+    (void)os_link_make(path, "../t");
+#ifndef _WIN32
+    refusals_join(path, t, "d/s");
+    chmod(path, 0555);
+#endif
+}
+
+static int remove_tree(const refusals_try_t *t)
+{
+    char path[REFUSALS_PATH];
+    int removed;
+
+    refusals_join(path, t, "d");
+    removed = os_path_remove(path);
+    refusals_end();
+    return (refusals_kind(removed == -1, !removed && !os_path_entry(path)));
+}
+
+static void drop_folders(const refusals_try_t *t)
+{
+    char path[REFUSALS_PATH];
+
+    refusals_join(path, t, "a");
+    (void)os_path_remove(path);
+}
+
+static int make_folders(const refusals_try_t *t)
+{
+    char path[REFUSALS_PATH];
+    int made;
+
+    refusals_join(path, t, "a/b");
+    made = os_folder_make(path);
+    refusals_end();
+    return (refusals_kind(made == -1, !made && os_path_entry(path) == 3));
+}
+
+static int set_folder(const refusals_try_t *)
+{
+    int set = os_folder_set(".");
+
+    return (refusals_kind(set == -1, !set));
+}
+
+const refusals_op_t REFUSALS_PATHS[] = {
+    {"a move", 3, put_source, move_plain,
+        {{"malloc", .on = REFUSALS_WINDOWS},
+        {"calloc", .on = REFUSALS_WINDOWS, .may = true},
+        {"CreateFileW", .on = REFUSALS_WINDOWS, .may = true},
+        {"SetFileInformationByHandle", .on = REFUSALS_WINDOWS, .may = true},
+        {"MoveFileExW", .on = REFUSALS_WINDOWS, .most = 1,
+            .also = "SetFileInformationByHandle=1"},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1},
+        {"renameat", .on = REFUSALS_POSIX},
+        {"fstatat", .on = REFUSALS_POSIX}}},
+    {"a durable move", 3, put_source, move_durable,
+        {{"malloc", .on = REFUSALS_WINDOWS},
+        {"SetFileInformationByHandle", .on = REFUSALS_WINDOWS, .may = true},
+        {"MoveFileExW", .on = REFUSALS_WINDOWS, .most = 1,
+            .also = "SetFileInformationByHandle=1"},
+        {"renameat", .on = REFUSALS_POSIX},
+        {"fsync", .on = REFUSALS_POSIX}}},
+    {"a remove of a folder", 3, put_tree, remove_tree,
+        {{"malloc", .on = REFUSALS_WINDOWS},
+        {"GetFileAttributesW", .on = REFUSALS_WINDOWS},
+        {"SetFileAttributesW", .on = REFUSALS_WINDOWS | REFUSALS_SHALLOW},
+        {"DeleteFileW", .on = REFUSALS_WINDOWS},
+        {"RemoveDirectoryW", .on = REFUSALS_WINDOWS},
+        {"FindFirstFileExW", .on = REFUSALS_WINDOWS},
+        {"fstatat", .on = REFUSALS_POSIX},
+        {"unlinkat", .on = REFUSALS_POSIX},
+        {"fchmodat", .on = REFUSALS_POSIX | REFUSALS_SHALLOW},
+        {"fdopendir", .on = REFUSALS_POSIX},
+        {"readdir", .on = REFUSALS_POSIX, .may = true},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+    {"a make of folders", 3, drop_folders, make_folders,
+        {{"malloc", .on = REFUSALS_WINDOWS},
+        {"CreateDirectoryW", .on = REFUSALS_WINDOWS, .may = true},
+        {"GetFileAttributesW", .on = REFUSALS_WINDOWS},
+        {"mkdirat", .on = REFUSALS_POSIX, .may = true},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+    {"a set of the folder of the process", 3, nullptr, set_folder,
+        {{"malloc", .on = REFUSALS_WINDOWS},
+        {"SetCurrentDirectoryW", .on = REFUSALS_WINDOWS},
+        {"chdir", .on = REFUSALS_POSIX}}},
+    {},
+};
