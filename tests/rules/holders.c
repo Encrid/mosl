@@ -56,25 +56,30 @@ static int start_other(char *self)
 #endif
 }
 
+// The paths come in the variables, since the arguments of `main` are not UTF-8
+// on Windows.
+static const char *const PATHS[FILES] = {"MOSL_LOCK_A", "MOSL_LOCK_B"};
+
 // A command is a letter and the number of a file: `l` locks, `u` unlocks, and
 // `s` starts a process with a call that is not of the layer. The end of the
 // input ends the child, which keeps its locks.
-int rules_holder(int argc, char **argv)
+int rules_holder(int, char **)
 {
     os_lock_t *locks[FILES] = {};
     os_lock_t *taken;
+    char *paths[FILES] = {os_env_get(PATHS[0]), os_env_get(PATHS[1])};
     char *self = os_get_program_path();
     char line[8];
     size_t file;
     int got;
 
-    if (argc != 3 + (int)FILES || !self)
+    if (!paths[0] || !paths[1] || !self)
         return (2);
     while (fgets(line, sizeof(line), stdin)) {
         file = (size_t)(line[1] - '0') % FILES;
         got = 0;
         if (line[0] == 'l') {
-            got = os_lock(argv[3 + file], &taken);
+            got = os_lock(paths[file], &taken);
             locks[file] = got ? locks[file] : taken;
         } else if (line[0] == 's')
             got = start_other(self);
@@ -85,6 +90,8 @@ int rules_holder(int argc, char **argv)
         fputc('0' + got, stdout);
         fflush(stdout);
     }
+    free(paths[0]);
+    free(paths[1]);
     free(self);
     return (0);
 }
@@ -225,12 +232,16 @@ static void put_paths(holders_t *h)
 
 static void start_children(holders_t *h)
 {
-    const char *argv[] = {h->self, "child", "holder", h->paths[0],
-        h->paths[1], nullptr};
+    static char vars[FILES][LOCK_PATH + 16];
+    const char *argv[] = {h->self, "child", "holder", nullptr};
+    const char *env[] = {vars[0], vars[1], nullptr};
+
+    for (size_t i = 0; i < FILES; i++)
+        snprintf(vars[i], sizeof(vars[i]), "%s=%s", PATHS[i], h->paths[i]);
 
     for (size_t i = 1; i < HOLDERS; i++) {
         h->children[i] = os_process_start(&(os_process_start_t){
-            .argv = argv});
+            .argv = argv, .env = env});
         rules_expect(h->run, "a start of a holder", h->children[i] != nullptr,
             1);
     }

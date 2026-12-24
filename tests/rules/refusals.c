@@ -62,11 +62,18 @@ void refusals_join(char *path, const refusals_try_t *t, const char *name)
 
 bool refusals_holds(const refusals_try_t *t, const char *name)
 {
-    os_folder_t *f = os_folder_open(t->folder);
+    char folder[REFUSALS_PATH];
+    const char *last = strrchr(name, '/');
     size_t len = 0;
-    char *bytes = f ? os_folder_read_file(f, name, &len) : nullptr;
-    bool same = bytes && len == t->len && !memcmp(bytes, t->text, len);
+    os_folder_t *f;
+    char *bytes;
+    bool same;
 
+    snprintf(folder, sizeof(folder), "%s/%.*s", t->folder, last
+        ? (int)(last - name) : 0, name);
+    f = os_folder_open(folder);
+    bytes = f ? os_folder_read_file(f, last ? last + 1 : name, &len) : nullptr;
+    same = bytes && len == t->len && !memcmp(bytes, t->text, len);
     os_folder_close(f);
     return (same);
 }
