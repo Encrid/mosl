@@ -81,6 +81,8 @@ int os_open_search(int at, const char *name);
 
 size_t os_get_last_start(const char *path);
 
+char *os_copy_entry(const char *path);
+
 int os_open_parent(const char *path, const char **name, bool make);
 
 void os_close_parent(int at);

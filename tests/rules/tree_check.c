@@ -255,6 +255,9 @@ void tree_check_edges(tree_t *t)
 #endif
 
     check_root(t);
+    tree_check_names(t);
+    if (t->run->broken)
+        return;
     check_hanging(t);
     memset(path + at, 'n', NAME_PAST);
     path[at + NAME_PAST] = '\0';
