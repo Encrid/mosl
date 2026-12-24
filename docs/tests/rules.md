@@ -1,6 +1,6 @@
 # The rules of the os layer
 
-This document gives the rules that `tests/rules` checks, and the tables of `tests/shared/cases/rules.toml` that run them.
+This document gives the rules that `tests/rules` checks, and the cases of `tests/shared/cases/rules.toml` that run them.
 `docs/contributing/tests.md`, *The method*, tells how a rule test works.
 
 ## A seed
@@ -9,8 +9,8 @@ A seed is a number. The program makes the inputs of a seed with SplitMix64, from
 The start of the stream is the first output of SplitMix64 for the seed. Thus 2 adjacent seeds give streams that are apart: the rule `streams`.
 Thus a seed gives the same inputs on each run and on each system.
 
-The rows of one rule have one true input. In one process, the first row that holds runs the seeds, and each later row gives its counts again.
-3 tables of the rules run at the same time: `rules`, `rules: files, locks and refusals`, and `rules: watches and children`. Each gets its seeds in a file from `test`. The rows with a digest, in the table of the processes of `rules.toml`, read the seeds 1 to 16 of `tests/rules/digest.txt`.
+Each rule is a case with a process of its own, and gets its seeds in a file from `test`. A table would run its true rows again for each world of `--break`, and again in the reverse order.
+The rows with a digest, in the table of the processes of `rules.toml`, read the seeds 1 to 16 of `tests/rules/digest.txt`.
 
 Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
 The digest is FNV-1a over the result of each check, and over the lengths, bits and kinds that the rule makes. It holds no time, no address and no id of a thread.
@@ -67,7 +67,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `memory` | A commit of each page, a second commit of no page, a second commit of more pages, a first commit of 0 bytes. | A seed that 4 divides commits each page. A rest of 1 by 4 makes a second commit of no page. A rest of 2 by 4 commits 0 bytes first, and a rest of 2 by 8 then commits 0 bytes again. On Windows, the test build `rules_cut_zero` calls `VirtualAlloc` for 0 bytes. |
 | `files` | A write after the remove of a linked name, a read of a file, a move onto a file. A move between 2 names of one file. A remove of nothing, a hard link, a folder, the info of nothing. A move onto its own text, onto a case of ASCII, onto a case or a form of Unicode. A move between 2 links in 2 folders, of a link onto another file, and of a folder onto itself. A remove of a deep name that starts with a byte below a slash. | The first 7 steps of each seed. A write, a link and a move between the 2 names. Then a write, a link, a write after the remove of the linked name, and a move onto a file. Then each seed moves a link onto 4 texts. It also moves 2 links in 2 folders, a link onto another file and a folder onto itself, then writes and removes 4 deep names. |
 | `lock` | An unlock, a held file, a refused `malloc`, a refused lock call, a free file. | The first step refuses. |
-| `refusals` | A refused write, read, link, move or make, lookup, socket, thread or event, watch, process and signal. A folder past the path limit. | 4 seeds in a row try each operation, and 8 seeds in a row try each one in the 2 kinds of folders. |
+| `refusals` | A refused write, read, link, move or make, lookup, socket, thread or event, watch, process and signal. A folder past the path limit. | 8 seeds in a row try each operation, and 16 seeds in a row try each one in the 2 kinds of folders. |
 | `watch` | A new, changed, removed and renamed file, a change past the depth, a burst, and each of the 4 ends. | The first 3 steps are a file at the last level of the depth, a file below it, and a file at the top. The rest of the seed by 4 selects the burst, and the rest by 16 selects the end. |
 | `children` | Errors apart, errors in the output, an input past the pipe, a close, a kill, a free, a refused start. | A seed that 4 divides sends 1 MiB. The rest by 12 selects the end of the child that waits. A rest of 1 by 4 makes the refused starts. |
 | `datagrams` | A datagram of the most bytes, a shorter datagram. | None. |
@@ -80,7 +80,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `forms` | Each kind of a path, and the root of a drive. | None. |
 | `libraries` | A pin of an open library and of a closed one, the first time and again. | None. |
 | `holders` | A free file, a held file, a write to a locked file, the end of a holder, and the 2 kinds of a path. | Each odd seed has the long path. |
-| `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | None. |
+| `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | A seed that 16 divides connects to a port with no listener, since Windows takes 2 s for it. |
 | `edges` | A take with no change, and changes that do not fit. | 1 seed in 4 makes the changes that do not fit. |
 | `signals` | Each signal, each state of the child, a second signal, and an ignored interrupt. | The rest of the seed by 4 selects the state. |
 
@@ -115,6 +115,8 @@ A lookup in the folder of `t` alone must make 1 counted call or more. A count th
 
 ## The limits
 
+- On Windows, `files` accepts a refused move onto a name whose file lost a link. Both names must then still have a file, and the move must work after a remove of `to`.
+  Each run writes how many of these moves were refused. More than 2 and a quarter of them break the rule, so a real fault does not hide there.
 - The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
 - The rule `wrap` runs in a case of its own, on Linux and macOS only, because its cut is a build and not a row. Windows does not round the stack, and it allocates before `CreateThread` refuses the stack. Each call of pthread in the start comes after its `malloc`, so no allocation also means no call of pthread.
 - `refusals` names the calls of each system. A function can do its work without some calls, for example a move without `SetFileInformationByHandle`. The list marks such a call `may`, and the function must then do all of its work. The field `on` names the systems where the function must make the call. On such a system, a call that the rule never refuses breaks the rule. The field `most` limits the refused calls of 1 name, and `also` names a call that the rule refuses together with it.
