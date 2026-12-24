@@ -8,6 +8,18 @@
 
 #include "os_net.h"
 
+#if defined(MOSL_CUT_ROUND) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_ROUND cuts a step: only a test build sets it"
+#endif
+
+constexpr uint64_t MILLI = OS_SECOND / 1000;
+
+#ifdef MOSL_CUT_ROUND
+constexpr uint64_t UP = MILLI;
+#else
+constexpr uint64_t UP = 0;
+#endif
+
 void os_net_put(struct sockaddr_in *in, const os_address_t *at)
 {
     in->sin_family = AF_INET;
@@ -24,7 +36,7 @@ void os_net_take(os_address_t *at, const struct sockaddr_in *in)
 
 static int get_wait(uint64_t nanos)
 {
-    uint64_t millis = nanos / (OS_SECOND / 1000);
+    uint64_t millis = nanos / MILLI + (nanos % MILLI > UP);
 
     if (nanos == OS_FOREVER)
         return (-1);
