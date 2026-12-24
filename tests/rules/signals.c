@@ -15,7 +15,7 @@ constexpr uint64_t PATIENCE = 20 * OS_SECOND;
 constexpr uint64_t QUIET = OS_SECOND / 4;
 constexpr uint64_t STEP = OS_SECOND / 500;
 constexpr uint64_t FILLS = OS_SECOND / 50;
-constexpr uint64_t LATE = OS_SECOND / 20;
+static uint64_t late = OS_SECOND / 20;
 static const char FLAG[] = "MOSL_FLAG";
 constexpr int64_t ENDED = 7;
 #ifdef _WIN32
@@ -74,6 +74,16 @@ static void tell_flag(void *)
     os_event_free(pause);
 }
 
+// A signal comes to the first thread, so a second one can see the flag first.
+static void leave(void *pause)
+{
+    while (!os_signal_is_caught())
+        continue;
+    if (pause)
+        rest(*(const uint64_t *)pause);
+    _Exit((int)ENDED);
+}
+
 // The child tells on its errors, so its output can be full or closed. It ends
 // at the end of its input. A command `w` writes on the output, a command `f`
 // fills it, and a command `b` works with no end. A command `q` ends the child
@@ -97,12 +107,10 @@ int rules_signalled(int argc, char **argv)
     c = fgetc(stdin);
     while (c == 'b')
         work = work + 1;
-    while (c == 'q' || c == 'l') {
-        if (!os_signal_is_caught())
-            continue;
-        if (c == 'l')
-            rest(LATE);
-        _Exit((int)ENDED);
+    if (c == 'q' || c == 'l') {
+        if (!os_thread_start(leave, c == 'l' ? &late : nullptr, RULES_STACK))
+            return (3);
+        rest(OS_FOREVER);
     }
     while (c == 'f')
         fputs("the output is full\n", stdout);

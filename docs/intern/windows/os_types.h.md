@@ -84,7 +84,8 @@ The state of the signals: `docs/intern/windows/signal.c.md`, *The state*.
 
 | Field | Content |
 | --- | --- |
-| `caught` | True after the first event. |
+| `began` | True after the first event. |
+| `caught` | True when `os_signal_is_caught` gives true. |
 | `line` | The line that a thread writes at the first event. |
 | `length` | The number of bytes of `line`. |
 

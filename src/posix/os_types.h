@@ -67,6 +67,7 @@ typedef struct {
 } os_launch_t;
 
 struct os_stop {
+    atomic_bool began;
     atomic_bool caught;
     atomic_uintptr_t line;
     atomic_size_t length;

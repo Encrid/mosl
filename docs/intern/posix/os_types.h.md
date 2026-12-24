@@ -48,7 +48,8 @@ The state of the signals: `docs/intern/posix/signal.c.md`, *The state*.
 
 | Field | Content |
 | --- | --- |
-| `caught` | True after the first signal. |
+| `began` | True after the first signal. |
+| `caught` | What `os_signal_is_caught` gives. |
 | `line` | The address of the line that the handler writes at the first signal. |
 | `length` | The number of bytes of `line`. |
 
