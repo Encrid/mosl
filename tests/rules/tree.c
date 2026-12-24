@@ -217,8 +217,11 @@ void rules_check_tree(rules_run_t *run)
         tree_step(&t, step);
     for (int slot = 0; slot < (int)TREE_SLOTS && !run->broken; slot++)
         tree_check(&t, slot);
-    if (!run->broken)
+    if (!run->broken) {
+        tree_grant(&t, true);
         tree_check_edges(&t);
+        tree_grant(&t, false);
+    }
     for (int slot = 0; slot < (int)TREE_NAMES && !run->broken; slot++) {
         tree_path(&t, path, slot);
         rules_expect(run, "a remove at the end", os_path_remove(path),
