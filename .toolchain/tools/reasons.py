@@ -21,7 +21,6 @@ LEFT = {'no_reason': (None, 'are written by hand with no reason', 'make the new 
                       'is written by hand with no reason: make it a rule, or state its kind: ' + ', '.join(KINDS)),
         'no_inputs': (SEEDED, 'are rules that do not claim their inputs', 'claim the inputs of the new rows',
                       'is a rule that does not claim its inputs: write inputs = true in its claims')}
-STATED = re.compile(r'[^#]*\b(%s)[ \t]*=[ \t]*([0-9]+)' % '|'.join(LEFT))
 
 
 def names_seeds(given, claims):
@@ -32,6 +31,9 @@ def names_seeds(given, claims):
 
 
 def reason_of(case, row, rows):
+    kind, text = (row.get(key, case.get(key)) for key in ('kind', 'catches'))
+    if kind not in (None, *KINDS):
+        return kind
     mine = [case.get('claims', {}), row.get('claims', {})]
     shown = any(claim.get('inputs') is True for claim in mine)
     if 'sweep' in case and shown and not any(key in claim for claim in mine for key in STEPS):
@@ -40,7 +42,6 @@ def reason_of(case, row, rows):
     twins = [one.get('claims', {}) for one in rows if one.get('in') == row.get('in')]
     if 'seeds' in case or names_seeds(given, mine + twins):
         return RULE if shown else SEEDED
-    kind, text = (row.get(key, case.get(key)) for key in ('kind', 'catches'))
     return BARE if kind == 'whole' and not (isinstance(text, str) and text.strip()) else kind
 
 
@@ -73,32 +74,66 @@ def row_faults(found, stated, mark):
     return faults
 
 
-def run_git(root, *words):
-    return subprocess.run(['git', '-C', str(root), *words], capture_output=True, text=True, encoding='utf-8')
+def run_git(root, *words, given=None):
+    return subprocess.run(['git', '-C', str(root), *words], capture_output=True, input=given).stdout
 
 
 @functools.cache
-def numbers_at(root, commit):
-    words = '|'.join([*LEFT, OWN.replace('.', r'\.')])
-    tool, numbers = '', {}
-    for line in run_git(root, 'grep', '-E', words, commit, '--', TOOL, OWN, *PLACES).stdout.splitlines():
-        path, text = line.split(':', 2)[1:]
-        stated = STATED.match(text)
-        if path == TOOL:
-            tool += text
-        elif stated:
-            numbers[OWN + ': ' if path == OWN else '', stated.group(1)] = int(stated.group(2))
+def stated_in(text):
+    try:
+        table = tomllib.loads(text).get('test', {})
+    except ValueError:
+        return None
+    return {key: table[key] for key in LEFT if isinstance(table, dict) and type(table.get(key)) is int}
+
+
+def texts_at(root, commits):
+    found = run_git(root, 'grep', '-z', '-l', '-E', '|'.join(LEFT), *commits, '--', TOOL, OWN, *PLACES).decode()
+    names = found.split('\0')[:-1]
+    said, texts = run_git(root, 'cat-file', '--batch', given=''.join(name + '\n' for name in names).encode()), {}
+    for name in names:
+        head, _, said = said.partition(b'\n')
+        size = int(head.split()[-1])
+        commit, _, path = name.partition(':')
+        texts.setdefault(commit, {})[path] = said[:size].decode('utf-8', 'replace').replace('\r\n', '\n')
+        said = said[size + 1:]
+    return texts
+
+
+def numbers_in(texts):
+    tool, numbers = texts.get(TOOL, ''), {}
+    for path in sorted(set(texts) - {TOOL}):
+        stated = stated_in(texts[path])
+        if stated is None:
+            return None
+        numbers |= {(OWN + ': ' if path == OWN else '', key): number for key, number in stated.items()}
     return {(mark, key): numbers.get((mark, key), 0) for mark in ('', OWN + ': ') for key in LEFT
             if key in tool and (not mark or OWN in tool)}
+
+
+def smallest(starts):
+    return {name: min(start[name] for start in starts if name in start) for name in set().union(*starts)}
+
+
+def numbers_of(texts, parents, commit):
+    numbers = numbers_in(texts.get(commit, {}))
+    if numbers is None:
+        return smallest([numbers_of(texts, parents, one) for one in parents.get(commit, ())])
+    return numbers
 
 
 def raised(root, span):
     if not shutil.which('git'):
         return []
-    faults = []
-    for line in run_git(root, 'log', '--format=%h %p', span, '--', OWN, *PLACES).stdout.splitlines():
-        commit, *parents = line.split()
-        before, after = numbers_at(root, parents[0]) if parents else {}, numbers_at(root, commit)
+    asked = (['--full-history', span, '--', OWN, *PLACES], ['--merges', span])
+    wanted = set().union(*(run_git(root, 'log', '--format=%h', *words).decode().split() for words in asked))
+    lines = [line.split() for line in run_git(root, 'log', '--format=%h %p', span).decode().splitlines()]
+    lines = [line for line in lines if line[0] in wanted and len(line) > 1]
+    texts, faults = texts_at(root, sorted(set().union(*lines))) if lines else {}, []
+    parents = {commit: more for commit, *more in lines}
+    for commit in parents:
+        before = smallest([numbers_of(texts, parents, one) for one in parents[commit]])
+        after = numbers_of(texts, parents, commit)
         faults += ['%s: %s[test] %s goes from %d to %d, and it may only fall' % (commit, *name, before[name], number)
                    for name, number in after.items() if number > before.get(name, number)]
     return faults

@@ -96,6 +96,8 @@ The program writes a line `inputs: ` with 1 digest for each seed, for example `i
 A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
 
 `test` reads the line in the output of the case, or in the answer of the row. The case fails if the line is not there, or if all of its digests are equal.
+
+A digest is 8 or more digits of `0-9a-f`, and a different word in the line fails the case. A case with `seeds` gives 1 digest for each seed of its file.
 Thus a rule case needs 2 seeds or more. A false variant needs no such line. `test` runs no program a second time for this claim.
 The review checks that the digest comes from the inputs.
 
@@ -350,7 +352,7 @@ A `helper` has a command `run`, a text `wait`, a text `stdin` and its own `claim
 `test` starts the helper first, and waits for a line of its output that contains the text `wait`.
 Then `test` starts the command of the case.
 When the command of the case ends, `test` writes `stdin` to the helper, and waits for the end of the helper.
-The claims of the helper must also be true.
+The claims of the helper must also be true. A helper cannot claim `inputs`.
 
 An empty `helper` table means that the case has no helper. Thus a false variant can remove the helper.
 

@@ -112,6 +112,8 @@ A module holds only the chunks of its own files, so its memory grows only with i
 `reported` reads the file of the hits. An outcome is reached if its byte is 1.
 It writes `branches: files that only a different target compiles, and this run does not measure: <path>, <path>`, if there is one.
 
+It writes `branches: files of a different language, whose branches this run does not count: <number>`, also for a file that an exemption excuses.
+
 Then it writes these lines, in the order of the files, the lines and the columns:
 
 - `<path>:<line>:<column>: no case makes this condition true`
@@ -149,6 +151,7 @@ It must still name a branch of the code: `this exemption names no branch`. A `ma
 ## Limits
 
 - A probe that runs before the constructor of its file keeps its outcome only if the constructor runs later.
+- A header can have a part that only the macros of a test turn on. If a source of `src` reads the header too, the header gets its probes there. That part then has no probe and no line in the report.
 - The measure uses only the target of this machine and wasm. The files of a different system, for example `src/posix` on Windows, are measured on a machine of that system.
 - A wasm module gives its outcomes only through a host that reads its area. If the process of the host ends before the end of an instance, the outcomes of that instance are lost.
 - A header that two artifacts compile with different macros gets the probes of both.
