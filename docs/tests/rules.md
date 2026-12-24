@@ -50,7 +50,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `holders` | `docs/extern/os.h.md`, *The locks*, between processes. | Locks, unlocks and ends of 3 processes on 2 files with names of UTF-8. The path of each odd seed is longer than the system takes. | The build `rules_cut_steps`. |
 | `rooms` | `docs/extern/os.h.md`, *The sockets*. | A datagram that fits its room or not. A wait with no datagram. A datagram to a port with no socket, then a datagram back. A full connection, a connection that the other side ended, and a port with no listener. | The build `rules_cut_steps`. |
 | `edges` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 1 to 3 levels that comes into the watched folder and gets a new name. A take with no change. Files that come and go, and nobody takes the changes: 500 of them, then 2 times as many, up to 16000. | The take after the changes that do not fit must give 0. |
-| `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name and by a path, from threads at one time, and with no stream of the caller. A read, a write and a wait with a time that wraps the clock, which a kill ends. Reads and waits of 0 to 4 ms. | The build `rules_cut_steps`. |
+| `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name and by a path, from threads at one time, and with no stream of the caller. A read, a write and a wait with a time that wraps the clock, which a kill ends. Reads and waits of 0 to 4 ms. On Linux and macOS, a caught signal comes each 1 ms. | The build `rules_cut_steps`. On Linux and macOS also the build `rules_cut_start`. |
 | `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full or a closed output. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. A child that fills its output takes no part in it. | No second signal comes, and the child must end with 1. |
 
 ## The reach
@@ -101,6 +101,8 @@ The test build `rules_cut_steps` sets these cuts:
 | `MOSL_CUT_ROUND` | `rooms` | On Linux and macOS, a wait on a socket ends before its nanoseconds. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
 | `MOSL_CUT_WHOLE` | `refusals` | On Windows, a refused second `GetFullPathNameW` gives a path that is not whole. |
+
+The test build `rules_cut_start` sets `MOSL_CUT_SIGNALS`. On Linux and macOS, a caught signal then cuts the start, and a start that fails gives a process.
 
 ## The scale
 

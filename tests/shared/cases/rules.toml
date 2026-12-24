@@ -140,6 +140,16 @@ claims = { status = 0, inputs = true, matches = ["(?m)^forms: holds for \\d+ see
 false = { stdin = "{case} forms cut\n" }
 
 [[case]]
+name = "rule: on POSIX, a start that fails gives no process, also while a caught signal comes each 1 ms"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["posix"]
+process = "command"
+stdin = "{case} starts\n"
+claims = { status = 0, inputs = true, matches = ["(?m)^starts: holds for \\d+ seeds"] }
+false = { run = ["{out}/rules_cut_start{exe}", "{seeds}"] }
+
+[[case]]
 name = "rule: on POSIX, a stack that wraps past SIZE_MAX if a page rounds it up makes no allocation and no call of pthread"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
