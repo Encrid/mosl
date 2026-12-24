@@ -5,6 +5,7 @@
 */
 #ifdef _WIN32
     #include <io.h>
+    #include <windows.h>
 #else
     #include <signal.h>
     #include <sys/time.h>
@@ -23,9 +24,12 @@ constexpr size_t SAID = 4096;
 constexpr size_t INPUT_MOST = 1 << 22;
 constexpr uint64_t BRIEF = OS_SECOND / 100;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
+constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
+constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
 
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
+constexpr uint64_t WAIT_WRAP = 0x1'0000'0000 * 1'000'000;
 #else
 constexpr bool WINDOWS = false;
 #endif
@@ -38,10 +42,10 @@ typedef struct {
 } edges_t;
 
 typedef enum {
-    JOB_READ,
-    JOB_WRITE,
-    JOB_WAIT,
-    JOBS,
+    ACT_READ,
+    ACT_WRITE,
+    ACT_WAIT,
+    ACTS,
 } act_t;
 
 typedef struct {
@@ -188,9 +192,9 @@ static void wait_job(void *arg)
     int64_t status = 0;
 
     atomic_store(&job->began, true);
-    if (job->act == JOB_WAIT)
+    if (job->act == ACT_WAIT)
         job->result = os_process_wait(job->p, job->nanos, &status);
-    else if (job->act == JOB_WRITE)
+    else if (job->act == ACT_WRITE)
         job->result = input ? os_process_write(job->p, input, INPUT_MOST) : -9;
     else
         job->result = os_process_read(job->p, job->nanos, &bytes, &len);
@@ -206,17 +210,31 @@ static uint64_t get_long(rules_run_t *run)
     return (OS_FOREVER - 1 - rules_below(run, os_get_now() / 2));
 }
 
+// Waits until the child has started a process that keeps its streams.
+static bool is_ready(os_process_t *p)
+{
+    const char *bytes = nullptr;
+    size_t len = 0;
+
+    return (p && os_process_read(p, OS_FOREVER, &bytes, &len) == OS_OUTPUT);
+}
+
 // A kill from this thread ends a read, a write or a wait of a different
 // thread, and no time ends it before. The child reads and writes nothing.
-static void check_killed(const edges_t *e, act_t act)
+// With `shares`, a process that the child started keeps its output open, and
+// the kill must end the read all the same.
+static void check_killed(const edges_t *e, act_t act, bool shares)
 {
-    static const char *const WHAT[JOBS] = {"a read that a kill ends",
+    static const char *const WHAT[ACTS] = {"a read that a kill ends",
         "a write that a kill ends", "a wait that a kill ends"};
-    const char *argv[] = {e->self, "child", "stall", nullptr};
-    job_t job = {.act = act, .result = -8, .nanos = get_long(e->run),
+    const char *argv[] = {e->self, "child", "stall", shares ? "shares"
+        : nullptr, nullptr};
+    job_t job = {.act = act, .result = -8,
+        .nanos = shares ? SHARED_MOST : get_long(e->run),
         .p = os_process_start(&(os_process_start_t){.argv = argv})};
     os_event_t *pause = os_event_create();
-    os_thread_t *t = job.p && pause ? os_thread_start(wait_job, &job,
+    bool ready = job.p && (!shares || is_ready(job.p));
+    os_thread_t *t = ready && pause ? os_thread_start(wait_job, &job,
         RULES_STACK) : nullptr;
 
     rules_expect(e->run, "a start of a thread that waits", t != nullptr, 1);
@@ -228,7 +246,7 @@ static void check_killed(const edges_t *e, act_t act)
         os_process_kill(job.p);
     if (t)
         os_thread_join(t);
-    rules_expect(e->run, WHAT[act], job.result, act == JOB_WRITE ? -1 : 0);
+    rules_expect(e->run, WHAT[act], job.result, act == ACT_WRITE ? -1 : 0);
     os_process_free(job.p);
     os_process_free(nullptr);
     os_event_free(pause);
@@ -275,6 +293,38 @@ static void check_short(const edges_t *e)
     }
     os_process_free(p);
 }
+
+// A time of more than 2^32 ms does not fit the wait of Windows. The refused
+// wait gives its time as the error: system_fail.toml.
+#ifdef _WIN32
+static void check_long(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "stall", nullptr};
+    os_process_t *p = os_process_start(&(os_process_start_t){.argv = argv});
+    uint64_t nanos = (1 + rules_below(e->run, 4)) * WAIT_WRAP
+        + rules_below(e->run, OS_SECOND);
+    int64_t status = 0;
+    int got = 0;
+    DWORD told = 0;
+
+    rules_expect(e->run, "a start of a child for a long wait", p != nullptr,
+        1);
+    if (!p)
+        return;
+    rules_refuse("WaitForSingleObject", 1);
+    SetLastError(ERROR_SUCCESS);
+    got = os_process_wait(p, nanos, &status);
+    told = GetLastError();
+    rules_plan("");
+    rules_expect(e->run, "a long wait that the system refuses", got, -1);
+    rules_expect(e->run, "the time of a long wait", told, INFINITE - 1);
+    os_process_free(p);
+}
+#else
+static void check_long(const edges_t *)
+{
+}
+#endif
 
 #ifdef _WIN32
 static int copy_stream(int stream)
@@ -383,12 +433,19 @@ int rules_shown(int argc, char **argv)
     return (0);
 }
 
-int rules_stall(int, char **)
+// A child whose parent ended with no kill ends by its own time.
+int rules_stall(int argc, char **argv)
 {
     os_event_t *never = os_event_create();
 
+    if (argc > 3) {
+        if (rules_start_other(argv[0]))
+            return (1);
+        printf("ready\n");
+        fflush(stdout);
+    }
     if (never)
-        os_event_wait(never, OS_FOREVER);
+        os_event_wait(never, LEFT_MOST);
     return (0);
 }
 
@@ -423,9 +480,11 @@ void rules_check_starts(rules_run_t *run)
     check_names(&e);
     check_case(&e);
     check_crowd(&e);
-    for (act_t act = JOB_READ; act < JOBS; act++)
-        check_killed(&e, act);
+    for (act_t act = ACT_READ; act < ACTS; act++)
+        check_killed(&e, act, false);
+    check_killed(&e, ACT_READ, true);
     check_short(&e);
+    check_long(&e);
     ring(false);
     check_streams(&e);
 }

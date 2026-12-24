@@ -223,8 +223,10 @@ static void put_target(tree_t *t, char *target, tree_node_t *n)
     else if (n->form == TREE_ABOVE)
         snprintf(target, TREE_PATH, "../%s", tree_name(n->target));
     else {
+        // On Windows, a path from the root can leave out the drive.
         tree_path(t, whole, n->target);
-        snprintf(target, TREE_PATH, "%s", whole);
+        snprintf(target, TREE_PATH, "%s", whole + (whole[1] == ':'
+            && rules_below(t->run, 2) ? 2 : 0));
     }
 }
 
