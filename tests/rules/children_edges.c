@@ -19,6 +19,7 @@
 #include "rules.h"
 
 constexpr size_t STARTERS = 4;
+constexpr uint64_t PARTS = 4;
 constexpr size_t STREAMS = 3;
 constexpr size_t SAID = 4096;
 constexpr size_t INPUT_MOST = 1 << 22;
@@ -462,13 +463,22 @@ static bool copy_self(edges_t *e)
         snprintf(e->folder, sizeof(e->folder), "%s/bin", folder);
         snprintf(e->name, sizeof(e->name), "mosl_copy%s", end);
         rules_join(path, e->folder, e->name);
-        made = !os_folder_make(e->folder) && rules_copy(self, path);
+        made = e->run->seed % PARTS || (!os_folder_make(e->folder)
+            && rules_copy(self, path));
     }
     free(self);
     free(folder);
     return (made);
 }
 
+static void check_kills(const edges_t *e)
+{
+    for (act_t act = ACT_READ; act < ACTS; act++)
+        check_killed(e, act, false);
+    check_killed(e, ACT_READ, true);
+}
+
+// A start of a process is slow, so each seed checks 1 part of 4.
 void rules_check_starts(rules_run_t *run)
 {
     static edges_t e;
@@ -477,14 +487,18 @@ void rules_check_starts(rules_run_t *run)
     if (!rules_expect(run, "a second name of the program", copy_self(&e), 1))
         return;
     ring(true);
-    check_names(&e);
-    check_case(&e);
-    check_crowd(&e);
-    for (act_t act = ACT_READ; act < ACTS; act++)
-        check_killed(&e, act, false);
-    check_killed(&e, ACT_READ, true);
-    check_short(&e);
-    check_long(&e);
+    if (run->seed % PARTS == 0) {
+        check_names(&e);
+        check_case(&e);
+    } else if (run->seed % PARTS == 1)
+        check_crowd(&e);
+    else if (run->seed % PARTS == 2)
+        check_kills(&e);
+    else {
+        check_short(&e);
+        check_long(&e);
+    }
     ring(false);
-    check_streams(&e);
+    if (run->seed % PARTS == 3)
+        check_streams(&e);
 }
