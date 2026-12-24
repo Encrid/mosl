@@ -9,6 +9,16 @@
 #include "os_types.h"
 #include "os_whole.h"
 
+#if defined(MOSL_CUT_HANGS) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_HANGS cuts a step: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_HANGS
+constexpr DWORD LINK = 0;
+#else
+constexpr DWORD LINK = FILE_ATTRIBUTE_REPARSE_POINT;
+#endif
+
 int os_folder_set(const char *folder)
 {
     wchar_t *wide = os_widen(folder);
@@ -20,12 +30,15 @@ int os_folder_set(const char *folder)
 
 static int make_one(const wchar_t *whole)
 {
+    BY_HANDLE_FILE_INFORMATION info = {};
     DWORD attributes = 0;
 
     if (CreateDirectoryW(whole, nullptr))
         return (0);
     attributes = GetFileAttributesW(whole);
     if (attributes == INVALID_FILE_ATTRIBUTES)
+        return (-1);
+    if (attributes & LINK && os_get_whole_info(whole, &info) != 1)
         return (-1);
     return (attributes & FILE_ATTRIBUTE_DIRECTORY ? 0 : -1);
 }
