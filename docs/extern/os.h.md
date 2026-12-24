@@ -473,7 +473,7 @@ The sources of these limits:
 
 `os_process_start` starts a program with the fields of `os_process_start_t`.
 It keeps the limit of the system for `argv[0]` and for `folder`, as `os_folder_set` does.
-Each text of `argv`, `env` and `unset` is UTF-8. On Windows, the layer turns each text into UTF-16 for the system.
+Each text of `argv`, `env` and `unset` is UTF-8. On Windows, the layer turns each text into UTF-16 for the system, and a text that is not UTF-8 gives `nullptr`.
 
 The program:
 
@@ -536,7 +536,10 @@ The signals of the process at its start:
 ## The files
 
 Each call on a path takes a path past the limit of the system, as `os_folder_open` does: *The folders*. `os_lock` does this too.
-Each path is UTF-8 on each system.
+
+Each path is UTF-8 on each system. On Windows, a path that is not UTF-8 gives the failure of the call. Linux and macOS get the bytes with no change.
+A name of Windows that is not whole UTF-16 comes from the layer with U+FFFD in place of each wrong unit. Such an entry has no path in the layer.
+
 No call keeps a file or a folder open after its end. Only an open folder, a watch and a lock do, until the call that ends them.
 A call that fails keeps nothing open, and the same call can work later.
 
@@ -629,11 +632,25 @@ The sources of a durable move:
 - It removes a read-only entry too. It removes a link, and keeps its target.
 - It gives 0 when it removed `path`, 1 when nothing was at `path`, and -1 on a failure.
 - After a failure, some entries can be gone.
-- A separator at the end of the path changes nothing. Thus a link with a separator at its end goes, and its target stays.
-- A path with no name, such as a root or an empty path, gives -1. A last name `.` or `..` gives -1 too. The call then removes nothing.
+- A path with no name, such as a root or an empty path, gives -1, and nothing goes. A last name `.` or `..` gives -1 too.
 
-Windows shortens some names of a path. The dots and the spaces that end the path go, and so does a single dot that ends a folder of it. A path of only a drive names the current folder of that drive.
-Thus `a.` names the entry `a` there, and `x/...` names the folder `x`. On Linux and macOS, `a.` and `...` are names as each other name.
+For `os_path_remove` and `os_path_move`, a separator at the end of a path changes nothing. Thus a link with a separator at its end goes or moves itself, and its target stays.
+
+Windows gives some paths to another entry than the one that the path names. `os_path_remove`, `os_path_move` and `os_file_write` act only on the entry that has the last name of the path, byte for byte.
+On Windows, each gives -1 for these paths, and changes nothing:
+
+| Path | What the system takes |
+| --- | --- |
+| `a.`, `a ` or `x/...` | The path with no dots and no spaces at its end: `a` or `x`. |
+| `x./a` | The folder with no single dot at its end: `x/a`. |
+| `C:a` or `C:` | A path from the current folder of the drive. |
+| `a:b` or `a::$DATA` | A stream of `a`, or the bytes of `a` itself. |
+| `NUL` | A device. The system tells if a name is one: `NUL.txt` is a device on some versions of Windows, and a file on others. |
+| `C:/` or `//server/share` | A root, which has no entry of its own. |
+| A path that is not UTF-8 | Another name: the layer refuses it before the system gets it. |
+
+On Linux and macOS, `a.`, `...`, `a:b` and `NUL` are names as each other name.
+Each other call of Windows acts on the entry that the system takes. None of them takes an entry or its bytes away.
 
 `os_path_remove`, `os_path_move` and `os_file_write` never act on such another entry: on Windows, each gives -1 for such a path, and changes nothing.
 Each other call of Windows acts on the entry with the shorter name. None of them takes an entry or its bytes away.

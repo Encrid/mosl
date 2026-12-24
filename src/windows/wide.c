@@ -9,10 +9,12 @@
 
 wchar_t *os_widen(const char *text)
 {
-    int count = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+    int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1,
+        nullptr, 0);
     wchar_t *wide = count ? malloc((size_t)count * sizeof(*wide)) : nullptr;
 
-    if (wide && MultiByteToWideChar(CP_UTF8, 0, text, -1, wide, count))
+    if (wide && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1,
+        wide, count))
         return (wide);
     free(wide);
     return (nullptr);

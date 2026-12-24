@@ -62,10 +62,18 @@ After its steps, the rule `tree` checks paths that the steps do not draw:
 
 - The root of the drive or `/`.
 - A null path for each call that takes one. The calls that change nothing come first, and the remove comes last. Thus a layer with a fault breaks the rule before it removes an entry.
-- 5 entries that go with 0 to 2 separators at the end of their paths: a file, a folder, and 3 links to a folder. The 3 targets are a name, a whole path and a path from the root with no drive. The target of a link must stay.
-- 12 names that end in dots or spaces, or that hold a folder with a dot at its end. They start at the current folder, at a folder of it, at the drive, or at the root.
-  Each gets a remove, a move from it, a write and a move to it. The entries beside it must stay.
+- 5 entries with 0 to 2 separators at the end of their paths: a file, a folder, and 3 links to a folder. Each moves, comes back and goes. The 3 targets are a name, a whole path and a path from the root with no drive. The target of a link must stay.
+- 20 names of 1 to 3 drawn parts, which *The drawn names* tells.
 - A link to a folder that goes, a name of 300 bytes, and a path of separators past each limit.
+
+### The drawn names
+
+The parts are letters, dots, a space, a colon, a stream, a device, a name near a device, and a byte that is not UTF-8.
+A name starts at the current folder, at a folder of it, at the root, or on Windows at the drive. Some paths go through `.`, `..` or a folder with a dot at its end.
+
+Each name gets a write, 2 moves and a remove. A call acts on the entry that has the name byte for byte, or it fails and changes no entry.
+A list of the 3 folders and the sizes of the entries tell it. The rule holds no list of the names that Windows refuses.
+A name with only plain parts must work.
 
 The current folder is a folder of the tree for these names, so a fault of the layer removes no entry of another folder.
 
