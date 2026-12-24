@@ -346,12 +346,12 @@ def reported(probes, gaps, hits, excepted=(), system=None, named=()):
         elif not entry.get('why'):
             stale.append(where + ('this exemption states no reason',))
         elif reach and not entry.get('hits') and not any(excused([dict(entry)], system, *one) for one in every):
-            stale.append(where + ('this exemption names no outcome',))
+            stale.append(where + ('this exemption names no branch',))
         elif not reach and not entry.get('hits'):
-            stale.append(where + ('this exemption excuses no unreached outcome',))
+            stale.append(where + ('this exemption excuses no unreached branch',))
     for fault in sorted(missed + macros + stale):
         print('%s:%d:%d: %s' % fault)
-    print('branches: %d outcomes, %d reached%s'
+    print('branches: %d branches, %d reached%s'
           % (total, total - len(outcomes), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:
-        die('outcomes not reached: %d; branches not measured: %d' % (len(missed), len(macros)))
+        die('branches not reached: %d; branches not measured: %d' % (len(missed), len(macros)))

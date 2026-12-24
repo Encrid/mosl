@@ -104,10 +104,10 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: no case calls this function`
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
 - `<path>:<line>:<column>: this exemption states no reason`
-- `<path>:<line>:<column>: this exemption excuses no unreached outcome`
+- `<path>:<line>:<column>: this exemption excuses no unreached branch`
 
-Then it writes `branches: <outcomes> outcomes, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
-If an outcome is not reached, or a branch is not measured, it stops: `outcomes not reached: <number>; branches not measured: <number>`.
+Then it writes `branches: <outcomes> branches, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
+If an outcome is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`.
 
 ## Exemptions
 
@@ -123,7 +123,7 @@ An exemption that matches no unreached outcome is a fault, so a branch that a ca
 An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
 It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
 
-It must still name a branch of the code: `this exemption names no outcome`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
+It must still name a branch of the code: `this exemption names no branch`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
 `.toolchain/docs/project.toml.md`, *[[branches.exception]]*.
 
 ## Limits
