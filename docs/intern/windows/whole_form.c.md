@@ -24,7 +24,7 @@ That place ends the root: `\\?\C:`, the share of `\\?\UNC\server\share`, or the 
 
 ## The test
 
-The file uses only the C of the standard. Thus the program of `tests/whole_test.c` compiles it on each system, and the cases check each form.
+The file uses only the C of the standard. The rule `forms` of `docs/tests/rules.md` checks each form.
 
 ## Functions
 

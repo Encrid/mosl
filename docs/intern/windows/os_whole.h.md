@@ -1,6 +1,6 @@
 # src/windows/os_whole.h
 
-This header declares the whole path for `src/windows/folder_open.c`, `src/windows/folder_watch.c` and `tests/whole_test.c`.
+This header declares the whole path for `src/windows/folder_open.c` and `src/windows/folder_watch.c`.
 It includes only `<stddef.h>`, so a program of each system can include it.
 
 ## Constants
