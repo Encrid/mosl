@@ -73,6 +73,15 @@ rows = [
 ]
 
 [[case]]
+name = "rule: any generated steps of writes, folders, links, moves, removes, modes and times on a tree of 39 places agree with a model of the tree: the entry, the information, the bytes and the list of each place"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+process = "command"
+stdin = "{case} tree\n"
+claims = { status = 0, matches = ["(?m)^tree: holds for \\d+ seeds"] }
+false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
+
+[[case]]
 name = "rule: any generated locks and unlocks of 3 processes give 0 for a free file and 1 for a held file, and the end of a process ends its locks"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
