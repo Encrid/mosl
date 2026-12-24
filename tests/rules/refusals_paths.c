@@ -13,6 +13,10 @@
 
 #include "refusals.h"
 
+#ifdef _WIN32
+constexpr DWORD TOLD = 0x20000000;
+#endif
+
 static void make_read_only(const char *path)
 {
 #ifdef _WIN32
@@ -36,16 +40,40 @@ static void put_source(const refusals_try_t *t)
     (void)os_file_write(path, t->text, t->len, 0);
 }
 
+// A refused MoveFileExW gives its flags as the error, with the bit that the
+// system leaves to programs: system_fail.toml. Nothing else shows if a
+// durable move asks the system to write through.
+#ifdef _WIN32
+static bool is_asked_right(uint32_t flags)
+{
+    DWORD told = GetLastError();
+    DWORD want = MOVEFILE_REPLACE_EXISTING;
+
+    if (flags & OS_MOVE_DURABLE)
+        want |= MOVEFILE_WRITE_THROUGH;
+    return (!(told & TOLD) || told == (TOLD | want));
+}
+#else
+static bool is_asked_right(uint32_t)
+{
+    return (true);
+}
+#endif
+
 static int move(const refusals_try_t *t, const char *name, uint32_t flags)
 {
     char from[REFUSALS_PATH];
     char to[REFUSALS_PATH];
     int moved;
+    bool right;
 
     refusals_join(from, t, "from");
     refusals_join(to, t, name);
     moved = os_path_move(from, to, flags);
+    right = is_asked_right(flags);
     refusals_end();
+    if (!right)
+        return (REFUSALS_WRONG);
     if (moved == -1)
         return (refusals_holds(t, "from") || refusals_holds(t, name)
             ? REFUSALS_REFUSED : REFUSALS_WRONG);
