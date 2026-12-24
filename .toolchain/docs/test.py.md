@@ -105,7 +105,7 @@
 With `--leaks`, `main` runs `tallied`, and nothing else. With `--branches`, it runs `measured`, and nothing else.
 Else `main` does these steps:
 
-1. It builds with `build`, which stops if the target does not run on this machine, and writes `the build took <seconds> s`. With `--toolchain`, it only calls `prepared` of `build.py`, and builds nothing.
+1. It builds with `build`, and writes `the build took <seconds> s`. With no `--build`, `build` stops if the target does not run on this machine. With `--toolchain`, it only calls `prepared` of `build.py`, and builds nothing.
    With `--toolchain`, the configuration has each target of `.toolchain/toolchain.toml`, so a test of the toolchain runs on each target.
 
    It builds only what the picked cases use. It skips each test program that no picked case names.
@@ -400,7 +400,7 @@ At step 3, `kept` of `build.py` gives `write` the artifacts of the named parts o
 The scope of `fail` does not come from this step: each layer refuses calls only for the cases of its parts.
 The parts of their `uses` are built from their own sources, at step 4.
 
-`ready` stops at step 1 if the target does not run on this machine.
+`ready` stops at step 1 if the target does not run on this machine. With `--build`, it does not stop.
 In `test --branches` and in `test --leaks`, each case runs one time. A case that fails does not stop the run, and its verdict is only for information.
 The run `fail` gives `prepared`: the configuration and the variables of step 1 of *main*. Thus `test` prepares the build one time, and `main` judges the cases.
 
