@@ -10,10 +10,11 @@ Each function keeps the contract of `docs/extern/os.h.md`, *The processes*.
 3. `open_pipes` opens the pipes of `os_launch_t`: input, output, errors if `errors_apart`, a gate and a report. Then the wake pipe.
 4. `pthread_sigmask` blocks each signal, so no handler of the caller runs in the child.
 5. `fork` makes the child, which runs `os_run_child` of `src/posix/process_child.c`.
-6. The parent gives back its mask, and closes the ends of the child, except the end of the gate.
+6. The parent closes the ends of the child, except the end of the gate.
 7. `os_watch_exit` starts the watch of the end of the process. If it fails, `kill` ends the child.
 8. Else the parent writes 1 byte into the gate, so the child goes on to `execve`. Then the parent closes both ends of the gate.
 9. `read` of the report gives no byte if `execve` passed. A byte tells that it failed.
+10. The parent gives back its mask. Until then, no handler of the caller cuts the read of the report or the wait for the child.
 
 After a failure, `waitid` takes the child, and the start gives `nullptr`.
 
@@ -40,8 +41,12 @@ The parent keeps the read end of the gate until after the write. Thus the write 
 On macOS, `pipe` and `fcntl` set `FD_CLOEXEC` in 2 calls. A `fork` of another thread between them gives its child a copy of the end.
 Then that child keeps the pipe open, and a read of the output can wait for the end of that child too.
 
-A handler of a signal of the caller that has no `SA_RESTART` can cut the read of the report: `os_signal_catch` sets `SA_RESTART`.
-After such a cut, a failed `execve` looks like a start: the read gives 0, and the wait gives the status 127.
+The thread that starts a process takes its signals after the `execve` of the child, so a slow `execve` holds them back.
+
+## The cut
+
+The define `MOSL_CUT_SIGNALS` blocks no signal in step 4. Then a handler with no `SA_RESTART` can cut the read of the report, and a failed `execve` looks like a start.
+Only the test build `rules_cut_start` sets it: `docs/tests/rules.md`, *The cuts*.
 
 ## Functions
 
@@ -50,5 +55,5 @@ After such a cut, a failed `execve` looks like a start: the read gives 0, and th
 | `open_pipes(p, start, pipes)` | Opens the pipes of *The start*. Gives 0, or -1. |
 | `keep_ends(p, start, pipes)` | Keeps the ends of the parent in the process, as *The start* tells. |
 | `finish_start(p, start, pipes)` | Does steps 7 to 9 of *The start*. Gives 0 if `execve` passed, else -1. |
-| `start_child(p, start, launch)` | Does steps 4 to 6 of *The start*, then `finish_start`. Gives 0, or -1. |
+| `start_child(p, start, launch)` | Does steps 4 to 6 of *The start*, then `finish_start`, then step 10. Gives 0, or -1. |
 | `os_process_start(start)` | Starts the process as *The start* tells. Gives the process, or `nullptr`. |

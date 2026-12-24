@@ -498,7 +498,7 @@ Thus one thread reads the two pipes, and no pipe fills while the thread waits fo
 `os_process_wait` waits up to `nanos` nanoseconds for the end of the process. With `OS_FOREVER`, it has no time limit.
 A read and a wait count in whole milliseconds, so `nanos` rounds up to a millisecond.
 On Linux and macOS, a wait with a limit ends after at most about 24 days.
-On Linux and macOS, a signal that the caller catches ends no read, no write and no wait of a process.
+On Linux and macOS, a signal that the caller catches ends no start, no read, no write and no wait of a process.
 
 | Result of `os_process_wait` | Meaning |
 | --- | --- |
