@@ -234,8 +234,15 @@ static void check_killed(const edges_t *e, act_t act)
     os_event_free(pause);
 }
 
+static void end_early(const edges_t *e, bool early, unsigned kind)
+{
+    if (early && (!WINDOWS || rules_is_refused()))
+        rules_reach(e->run, kind);
+    rules_plan("");
+}
+
 // A read and a wait of a child that does nothing end by their time, and not
-// before it.
+// before it, also when Windows ends each second one early.
 static void check_short(const edges_t *e)
 {
     const char *argv[] = {e->self, "child", "stall", nullptr};
@@ -249,16 +256,22 @@ static void check_short(const edges_t *e)
     rules_expect(e->run, "a start of a child that stalls", p != nullptr, 1);
     for (unsigned i = 0; p && i < 4; i++) {
         nanos = rules_below(e->run, SHORT_MOST);
+        if (i % 2)
+            rules_end_early("WaitForMultipleObjects");
         start = os_get_now();
         rules_expect(e->run, "a read that ends by its time",
             os_process_read(p, nanos, &bytes, &len), -2);
         rules_expect(e->run, "a read that ends before its time",
             os_get_now() - start < nanos, 0);
+        end_early(e, i % 2, 0);
+        if (i % 2)
+            rules_end_early("WaitForSingleObject");
         start = os_get_now();
         rules_expect(e->run, "a wait that ends by its time",
             os_process_wait(p, nanos, &status), 1);
         rules_expect(e->run, "a wait that ends before its time",
             os_get_now() - start < nanos, 0);
+        end_early(e, i % 2, 1);
     }
     os_process_free(p);
 }

@@ -3,6 +3,9 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#ifdef _WIN32
+    #include <windows.h>
+#endif
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -123,10 +126,11 @@ static const rules_rule_t RULES[] = {
     {"rooms", rules_check_rooms, false, 1,
         {"a datagram that fits its room",
         "a datagram that is longer than its room", "a full connection",
-        "a connect to a port with no listener"}},
+        "a connect to a port with no listener", "a wait with an early end"}},
     {"edges", rules_check_edges, false, 1,
         {"a take with no change", "changes that do not fit"}},
-    {"starts", rules_check_starts, false, 1, {}},
+    {"starts", rules_check_starts, false, 1,
+        {"a read with an early end", "a wait with an early end"}},
     {"signals", rules_check_signals, false, 1,
         {"an interrupt", "a termination", "a hang-up",
         "a program that works", "a closed output", "a full output",
@@ -400,6 +404,16 @@ void rules_refuse(const char *call, unsigned at)
 void rules_plan(const char *calls)
 {
     sweep_plan(calls);
+}
+
+// The next `call` of Windows ends at once, as a wait that ends before its time.
+// Linux and macOS have no such call. A plan with no calls ends this.
+void rules_end_early([[maybe_unused]] const char *call)
+{
+#ifdef _WIN32
+    rules_refuse(call, 1);
+    SetLastError(WAIT_TIMEOUT);
+#endif
 }
 
 bool rules_is_refused(void)
