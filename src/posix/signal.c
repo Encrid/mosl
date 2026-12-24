@@ -3,6 +3,7 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#include <errno.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -33,6 +34,7 @@ static void catch_stop([[maybe_unused]] int number)
     struct os_stop *stop = get_stop();
     struct pollfd output = {.fd = STDOUT_FILENO, .events = POLLOUT};
     [[maybe_unused]] ssize_t written;
+    int kept = errno;
 
     if (atomic_exchange_explicit(&stop->began, true, memory_order_seq_cst))
         _Exit(1);
@@ -45,6 +47,7 @@ static void catch_stop([[maybe_unused]] int number)
         (const char *)atomic_load_explicit(&stop->line, memory_order_seq_cst),
         atomic_load_explicit(&stop->length, memory_order_seq_cst));
     atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
+    errno = kept;
 }
 
 static int catch_one(int number, const struct sigaction *act)
