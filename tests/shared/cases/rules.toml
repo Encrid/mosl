@@ -1,4 +1,4 @@
-code = ["include/**", "src/**", "tests/case_rows.py", "tests/contracts_check.py", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
+code = ["include/**", "src/**", "tests/case_rows.py", "tests/contracts_check.py", "tests/fixture_needs.c", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
 
 [[case]]
 name = "rules"
