@@ -160,6 +160,20 @@ static bool is_folder_link(const tree_node_t *n)
 #endif
 }
 
+// Each entry below the folder must have a place below the new name.
+static bool is_in_depth(const tree_t *t, int from, int to)
+{
+    int child;
+
+    for (int i = 0; tree_child(from, 0) >= 0 && i < (int)TREE_NAMES; i++) {
+        child = tree_child(from, i);
+        if (t->nodes[child].kind != TREE_NONE && (tree_child(to, i) < 0
+            || !is_in_depth(t, child, tree_child(to, i))))
+            return (false);
+    }
+    return (true);
+}
+
 static bool is_plain_move(const tree_t *t, int from, int to)
 {
     const tree_node_t *a = from >= 0 ? &t->nodes[from] : nullptr;
@@ -174,12 +188,8 @@ static bool is_plain_move(const tree_t *t, int from, int to)
     if (a->kind == TREE_FOLDER && (b->kind != TREE_NONE || a->read_only
         || is_below(to, from)))
         return (false);
-    if (a->kind == TREE_FOLDER && tree_child(to, 0) < 0) {
-        for (int i = 0; tree_child(from, 0) >= 0 && i < (int)TREE_NAMES; i++) {
-            if (t->nodes[tree_child(from, i)].kind != TREE_NONE)
-                return (false);
-        }
-    }
+    if (a->kind == TREE_FOLDER && !is_in_depth(t, from, to))
+        return (false);
     return (a->kind == TREE_FOLDER || (b->kind != TREE_FOLDER
         && !b->read_only));
 }
