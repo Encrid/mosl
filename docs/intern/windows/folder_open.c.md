@@ -10,10 +10,9 @@ Then `GetFullPathNameW` makes it whole: it puts the current folder before a rela
 It writes the whole path at `OS_PLACE` in the buffer, and `os_mark_whole` gives it its form.
 
 The first call of `GetFullPathNameW` gives the size, and the second one writes the path. Another thread can change the current folder between them.
-If the path then does not fit its buffer, `os_get_whole` gives `nullptr`.
+If the second call fails, or the path then does not fit its buffer, `os_get_whole` gives `nullptr`.
 
 The second length can be less than the first one. For `a/../b`, Windows counts each part in the first call, and leaves 2 parts out in the second one.
-The define `MOSL_CUT_WHOLE` takes the result 0 of a second call that fails. The buffer then holds the empty text that it gets before the call. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 `docs/intern/windows/whole_form.c.md` tells that form.
 The buffer of the path has room for 256 more characters. `src/windows/folder_read.c` writes a backslash and a name of 255 characters there.
