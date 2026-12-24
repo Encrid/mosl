@@ -214,6 +214,7 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `claims` | The claims about the command. A case must make one claim or more. |
 | `false` | The false variant of the case. Each case must have one. |
 | `rows` | The rows of a table: *Tables*. A case with `rows` has no `false`, no `stdin` and no `script`. |
+| `crash` | Only in `false`: `true` if the command of the false variant must crash. Without it, a false variant that crashes does not pass: `crashed: the program <name> ended with <status>`. A true run or a helper that ends by a signal claims its `status`. |
 | `process` | The reason why a case with no `rows` has its own process: *Its own process*. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
 | `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
