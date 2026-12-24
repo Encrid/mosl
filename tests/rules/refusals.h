@@ -63,6 +63,7 @@ extern const refusals_op_t REFUSALS_PATHS[];
 extern const refusals_op_t REFUSALS_SYSTEM[];
 extern const refusals_op_t REFUSALS_SOCKETS[];
 extern const refusals_op_t REFUSALS_PROCESSES[];
+extern const refusals_op_t REFUSALS_REST[];
 
 void refusals_join(char *path, const refusals_try_t *t, const char *name);
 

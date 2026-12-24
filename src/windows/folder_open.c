@@ -9,6 +9,24 @@
 #include "os_types.h"
 #include "os_whole.h"
 
+#if defined(MOSL_CUT_WHOLE) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_WHOLE cuts a step: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_WHOLE
+static bool is_fitting(DWORD, DWORD)
+{
+    return (true);
+}
+
+#else
+static bool is_fitting(DWORD got, DWORD size)
+{
+    return (got && got < size);
+}
+
+#endif
+
 wchar_t *os_get_whole(const char *path)
 {
     wchar_t *wide = os_widen(path);
@@ -19,9 +37,12 @@ wchar_t *os_get_whole(const char *path)
         size = GetFullPathNameW(wide, 0, nullptr, nullptr);
     if (size)
         whole = malloc((OS_PLACE + size + 1 + OS_NAME_ROOM) * sizeof(*whole));
-    if (whole) {
-        GetFullPathNameW(wide, size, whole + OS_PLACE, nullptr);
+    if (whole && is_fitting(GetFullPathNameW(wide, size, whole + OS_PLACE,
+        nullptr), size))
         os_mark_whole(whole, size);
+    else {
+        free(whole);
+        whole = nullptr;
     }
     free(wide);
     return (whole);
