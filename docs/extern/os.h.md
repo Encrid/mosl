@@ -616,6 +616,14 @@ The sources of a durable move:
 - It removes a read-only entry too. It removes a link, and keeps its target.
 - It gives 0 when it removed `path`, 1 when nothing was at `path`, and -1 on a failure.
 - After a failure, some entries can be gone.
+- A separator at the end of the path changes nothing. Thus a link with a separator at its end goes, and its target stays.
+- A path with no name, such as a root or an empty path, gives -1. A last name `.` or `..` gives -1 too. The call then removes nothing.
+
+Windows shortens some names of a path. The dots and the spaces that end the path go, and so does a single dot that ends a folder of it. A path of only a drive names the current folder of that drive.
+Thus `a.` names the entry `a` there, and `x/...` names the folder `x`. On Linux and macOS, `a.` and `...` are names as each other name.
+
+`os_path_remove`, `os_path_move` and `os_file_write` never act on such another entry: on Windows, each gives -1 for such a path, and changes nothing.
+Each other call of Windows acts on the entry with the shorter name. None of them takes an entry or its bytes away.
 
 `os_link_make` makes `path` a symbolic link to `target`. A relative `target` starts in the folder of `path`.
 An empty `target` gives -1 on each system, because a link to no path is of no use.

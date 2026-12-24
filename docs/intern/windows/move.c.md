@@ -7,7 +7,7 @@ It takes the whole paths of `os_get_whole`, also past 260 characters: `docs/inte
 
 ## The move
 
-An unknown flag gives -1 before `os_get_whole`: `docs/intern/common/os_common.h.md`, *Constants*.
+A path that `os_is_kept` refuses gives -1: `docs/intern/windows/entry_name.c.md`. An unknown flag gives -1 before `os_get_whole`: `docs/intern/common/os_common.h.md`, *Constants*.
 
 `rename_posix` moves the entry first. It opens `from` with `DELETE` access, `OS_SHARE_ALL`, `FILE_FLAG_BACKUP_SEMANTICS` for a folder, and `FILE_FLAG_OPEN_REPARSE_POINT`, so a link moves itself and not its target.
 `SetFileInformationByHandle` with `FileRenameInfoEx` then gives it the whole path `to`, with `FILE_RENAME_FLAG_REPLACE_IF_EXISTS` and `FILE_RENAME_FLAG_POSIX_SEMANTICS`. Thus it replaces a file at `to` that another handle holds open with the share of the delete.
