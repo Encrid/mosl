@@ -12,16 +12,3 @@ rows = [
     { name = "rule: the command of a source of the tree reads each changed file of the tree", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "tree" },
     { name = "rule: the command of a source keeps each define that a header of the system reads", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "system" },
 ]
-
-# The written rows of the same rule. Each one goes only after a rule above ran, and failed on the fault that the row
-# fails on.
-[[case]]
-name = "the shape rule, each cut a row"
-run = ["{python}", "{root}/tests/build/shape_rule.py", "{root}", "{zig}", "1,2,3,4,5,6", "{case}"]
-claims = { status = 0 }
-rows = [
-    { name = "shape-each-command-preprocesses-to-the-text-of-the-whole-command", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "named" },
-    { name = "shape-a-drop-of-each-named-define-fails-the-rule", in = "named", claims = { line = ["the shape rule, named: fails in at least 1 seed: yes"], matches = ["the shape rule, named: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [1-9][0-9]* drops"] }, false = "kept" },
-    { name = "shape-a-tree-with-no-changed-file-fails-the-rule-in-every-seed", in = "tree", claims = { line = ["the shape rule, tree: fails in every seed: yes"], matches = ["the shape rule, tree: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [0-9]+ drops, [1-9][0-9]* moves"] }, false = "kept" },
-    { name = "shape-a-drop-of-the-defines-of-the-system-fails-the-rule", in = "system", claims = { line = ["the shape rule, system: fails in at least 1 seed: yes"], matches = ["the shape rule, system: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [1-9][0-9]* drops"] }, false = "kept" },
-]

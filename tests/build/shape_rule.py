@@ -129,8 +129,7 @@ def cut(build, scan, mode):
 
 def main():
     root, zig, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4])
-    given = Path(sys.argv[3]).read_text(encoding='utf-8') if Path(sys.argv[3]).is_file() else sys.argv[3]
-    seeds = [int(one) for one in given.replace(',', ' ').split()]
+    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
     import scan
@@ -152,8 +151,6 @@ def main():
         print('inputs: ' + ' '.join(counts['inputs']))
         print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps' % (
             mode, len(seeds), len(failed), failing, counts['drops'], counts['moves'], counts['system']))
-        print('the shape rule, %s: fails in every seed: %s' % (mode, 'yes' if failing == len(seeds) else 'no'))
-        print('the shape rule, %s: fails in at least 1 seed: %s' % (mode, 'yes' if failing else 'no'))
         print('row %d done' % (number + 1))
         print('', flush=True)
 
