@@ -42,7 +42,8 @@ typedef struct {
     bool deep;
 } holders_t;
 
-static int start_other(char *self)
+// The process gets each stream and each file that the system lets it have.
+int rules_start_other(char *self)
 {
 #ifdef _WIN32
     const char *args[] = {"rules", "child", "echo", nullptr};
@@ -82,7 +83,7 @@ int rules_holder(int, char **)
             got = os_lock(paths[file], &taken);
             locks[file] = got ? locks[file] : taken;
         } else if (line[0] == 's')
-            got = start_other(self);
+            got = rules_start_other(self);
         else {
             os_unlock(locks[file]);
             locks[file] = nullptr;
@@ -205,6 +206,12 @@ static void check_end(holders_t *h)
     }
     rules_expect(h->run, "a lock after the end of its process", got, 0);
     os_event_free(pause);
+    // The process that the child started still runs. Windows removes no file
+    // that a process has from such a lock.
+    os_unlock(h->mine[0]);
+    h->mine[0] = nullptr;
+    rules_expect(h->run, "a remove of the file of the lock",
+        os_path_remove(h->paths[0]), 0);
 }
 
 // The names are UTF-8. Each second seed has a path past the limit of the
