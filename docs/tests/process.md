@@ -62,7 +62,7 @@ Thus the child `stall` reads nothing, and the test writes 16 MiB into it, with t
 Then the test kills the child. The false variant writes the same bytes to the child `drain`, with no refusal, and gives 0.
 
 A child that reads while the test writes can keep the pipe from being full, so the wait does not come in each run.
-16 MiB is more than the buffer of 1 pipe on each of the 6 targets, so the wait comes in each run:
+16 MiB is more than the buffer of 1 pipe on each of the 5 targets, so the wait comes in each run:
 
 - Windows: `src/windows/process_pipes.c` makes each pipe with a buffer of 65536 bytes. A write sends at most 1 MiB in each part.
 - Linux: mosl makes each pipe with `pipe2`, and does not call `F_SETPIPE_SZ`. The default capacity is 16 pages, and at most `/proc/sys/fs/pipe-max-size`, 1 MiB by default.

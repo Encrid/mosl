@@ -1317,7 +1317,7 @@ C++23 does not have these features of C23. Clang accepts some of them only as an
 | Array and mixed designators | An index that C++ does not accept, also as an extension | Refused. Name each field, in their order. |
 | The keyword `_Atomic` | Not in C++23 | Refused. Write a type of `<stdatomic.h>`, A3. |
 | `<threads.h>` | Not in C++23, and not on each platform | Refused. Use the OS layer of the project, A3. |
-| `<stdckdint.h>`, `<stdbit.h>` and `<uchar.h>` | Absent on some of the 6 targets: `<stdbit.h>` on macOS and Windows, `<uchar.h>` on macOS. `<stdckdint.h>` is not in C++23. | Refused. Use the builtins of A9. `char16_t` and `char32_t` go with `<uchar.h>`. |
+| `<stdckdint.h>`, `<stdbit.h>` and `<uchar.h>` | Absent on some of the 5 targets: `<stdbit.h>` on macOS and Windows, `<uchar.h>` on macOS. `<stdckdint.h>` is not in C++23. | Refused. Use the builtins of A9. `char16_t` and `char32_t` go with `<uchar.h>`. |
 
 ## The flags
 
