@@ -279,7 +279,7 @@ static void check_short(const edges_t *e)
     for (unsigned i = 0; p && i < 4; i++) {
         nanos = rules_below(e->run, SHORT_MOST);
         if (i % 2)
-            rules_end_early("WaitForMultipleObjects");
+            rules_end_early("WaitForMultipleObjects", "poll");
         start = os_get_now();
         rules_expect(e->run, "a read that ends by its time",
             os_process_read(p, nanos, &bytes, &len), -2);
@@ -287,13 +287,20 @@ static void check_short(const edges_t *e)
             os_get_now() - start < nanos, 0);
         end_early(e, i % 2, 0);
         if (i % 2)
-            rules_end_early("WaitForSingleObject");
+            rules_end_early("WaitForSingleObject", nullptr);
         start = os_get_now();
         rules_expect(e->run, "a wait that ends by its time",
             os_process_wait(p, nanos, &status), 1);
         rules_expect(e->run, "a wait that ends before its time",
             os_get_now() - start < nanos, 0);
         end_early(e, i % 2, 1);
+    }
+    if (p) {
+        os_process_kill(p);
+        rules_end_early(nullptr, "waitid");
+        rules_expect(e->run, "a wait for the end that a signal ends early",
+            os_process_wait(p, LEFT_MOST, &status), 0);
+        rules_plan("");
     }
     os_process_free(p);
 }
