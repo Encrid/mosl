@@ -28,6 +28,8 @@ typedef struct {
     unsigned broken;
     unsigned cut;
     unsigned hits;
+    unsigned can_refuse;
+    unsigned refused;
 } rules_run_t;
 
 typedef struct {

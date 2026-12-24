@@ -115,6 +115,8 @@ A lookup in the folder of `t` alone must make 1 counted call or more. A count th
 
 ## The limits
 
+- On Windows, `files` accepts a refused move onto a name whose file lost a link. Both names must then still have a file, and the move must work after a remove of `to`.
+  Each run writes how many of these moves were refused. More than 2 and a quarter of them break the rule, so a real fault does not hide there.
 - The rule `clock` and the waits of `order` measure time. A wait that the system ends late still holds the rule, so a machine under load gives no fault.
 - The rule `wrap` runs in a case of its own, on Linux and macOS only, because its cut is a build and not a row. Windows does not round the stack, and it allocates before `CreateThread` refuses the stack. Each call of pthread in the start comes after its `malloc`, so no allocation also means no call of pthread.
 - `refusals` names the calls of each system. A function can do its work without some calls, for example a move without `SetFileInformationByHandle`. The list marks such a call `may`, and the function must then do all of its work. The field `on` names the systems where the function must make the call. On such a system, a call that the rule never refuses breaks the rule. The field `most` limits the refused calls of 1 name, and `also` names a call that the rule refuses together with it.

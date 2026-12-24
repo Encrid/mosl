@@ -16,6 +16,11 @@ constexpr int KIND_NONE = 0;
 constexpr int KIND_FILE = 1;
 constexpr int KIND_FOLDER = 3;
 constexpr size_t FORCED = 7;
+#ifdef _WIN32
+constexpr bool WINDOWS = true;
+#else
+constexpr bool WINDOWS = false;
+#endif
 
 static const uint8_t FORCED_STEPS[FORCED][3] = {
     {0, 0, 0}, {5, 0, 1}, {3, 0, 1}, {0, 2, 2}, {5, 2, 3}, {0, 3, 3}, {3, 3, 1},
@@ -28,6 +33,7 @@ typedef struct {
     size_t len;
     int kind;
     int group;
+    bool lost_link;
 } slot_t;
 
 typedef struct {
@@ -43,6 +49,7 @@ static void clear(slot_t *s)
     s->len = 0;
     s->kind = KIND_NONE;
     s->group = 0;
+    s->lost_link = false;
 }
 
 static bool is_shared(const model_t *m, size_t i)
@@ -55,9 +62,20 @@ static bool is_shared(const model_t *m, size_t i)
     return (false);
 }
 
+// Marks each other name of the file of a slot, before the slot loses it.
+static void lose_link(model_t *m, size_t i)
+{
+    for (size_t j = 0; j < SLOTS; j++) {
+        if (j != i && m->slots[i].group
+            && m->slots[j].group == m->slots[i].group)
+            m->slots[j].lost_link = true;
+    }
+}
+
 static void do_write(model_t *m, size_t i)
 {
     slot_t *s = &m->slots[i];
+    bool lost_link = s->lost_link;
     size_t len = rules_below(m->run, BYTES_MOST);
     char *bytes = malloc(len + 1);
 
@@ -69,6 +87,8 @@ static void do_write(model_t *m, size_t i)
         rules_reach(m->run, 0);
         rules_expect(m->run, "a remove of a linked name",
             os_path_remove(s->path), 0);
+        lose_link(m, i);
+        lost_link = false;
     }
     rules_fill(m->run, bytes, len);
     rules_expect(m->run, "a write", os_file_write(s->path, bytes, len, 0), 0);
@@ -77,6 +97,7 @@ static void do_write(model_t *m, size_t i)
     s->len = len;
     s->kind = KIND_FILE;
     s->group = ++m->groups;
+    s->lost_link = lost_link;
 }
 
 static void do_read(model_t *m, size_t i)
@@ -112,22 +133,43 @@ static void do_info(model_t *m, size_t i)
             (int64_t)s->len);
 }
 
+// Windows can refuse a move onto a file that lost a link, for more than 1
+// minute. Then both files stay, and the move works after a remove of `to`.
+// The run counts these refusals, and too many of them break the rule.
+static int move(rules_run_t *run, const slot_t *a, const slot_t *b)
+{
+    bool can_refuse = WINDOWS && a->kind == KIND_FILE && b->lost_link;
+    int got = os_path_move(a->path, b->path, 0);
+
+    run->can_refuse += can_refuse;
+    if (!can_refuse || got != -1)
+        return (got);
+    run->refused++;
+    if (os_path_entry(a->path) != KIND_FILE
+        || os_path_entry(b->path) != KIND_FILE || os_path_remove(b->path))
+        return (-2);
+    return (os_path_move(a->path, b->path, 0));
+}
+
 static void do_move(model_t *m, size_t i, size_t j)
 {
     slot_t *a = &m->slots[i];
     slot_t *b = &m->slots[j];
+    bool lost_link;
 
     if (i == j || a->kind == KIND_FOLDER || b->kind == KIND_FOLDER)
         return;
-    rules_expect(m->run, "a move", os_path_move(a->path, b->path, 0),
+    rules_expect(m->run, "a move", move(m->run, a, b),
         a->kind == KIND_FILE ? 0 : -1);
     if (a->kind != KIND_FILE)
         return;
     if (b->kind == KIND_FILE)
         rules_reach(m->run, a->group == b->group ? 3 : 2);
+    lose_link(m, a->group == b->group ? i : j);
+    lost_link = a->lost_link || a->group == b->group;
     clear(b);
     *b = (slot_t){.bytes = a->bytes, .len = a->len, .kind = a->kind,
-        .group = a->group};
+        .group = a->group, .lost_link = lost_link};
     snprintf(b->name, sizeof(b->name), "n%zu", j);
     rules_join(b->path, m->run->folder, b->name);
     if (m->run->cut) {
@@ -148,6 +190,7 @@ static void do_remove(model_t *m, size_t i)
         rules_reach(m->run, 4);
     rules_expect(m->run, "a remove", os_path_remove(s->path),
         s->kind == KIND_NONE ? 1 : 0);
+    lose_link(m, i);
     clear(s);
 }
 
@@ -170,6 +213,7 @@ static void do_link(model_t *m, size_t i, size_t j)
     b->len = a->len;
     b->kind = KIND_FILE;
     b->group = a->group;
+    b->lost_link = a->lost_link;
 }
 
 static void do_make(model_t *m, size_t i)

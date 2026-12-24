@@ -293,6 +293,16 @@ static void tell_inputs(const uint64_t *inputs, uint64_t count)
     printf("\n");
 }
 
+// Tells how many calls the system refused where the rule accepts it. More than
+// 2 and a quarter of these calls break the rule.
+static bool told_refused(const rules_run_t *run)
+{
+    if (run->can_refuse)
+        printf("%s: the system refused %u of %u moves that it can refuse\n",
+            run->rule, run->refused, run->can_refuse);
+    return (run->refused <= 2 + run->can_refuse / 4);
+}
+
 // A cut must break the rule. So a run with a cut, or of a build with a cut,
 // stops at the first seed that breaks it: the later seeds would tell no more.
 static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
@@ -322,6 +332,7 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
     if (!counts[0])
         return (printf("%s", USAGE), 2);
     tell_inputs(inputs, counts[0]);
+    counts[1] += !told_refused(&run);
     tell_counts(rule, counts, total, told_reach(rule, reached, counts[0]));
     return (0);
 }
