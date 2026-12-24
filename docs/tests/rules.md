@@ -81,7 +81,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `libraries` | A pin of an open library and of a closed one, the first time and again. | None. |
 | `holders` | A free file, a held file, a write to a locked file, the end of a holder, and the 2 kinds of a path. | Each odd seed has the long path. |
 | `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener, a wait with an early end. | A seed that 16 divides connects to a port with no listener, since Windows takes 2 s for it. |
-| `starts` | A read and a wait with an early end. | Each second read and wait. |
+| `starts` | A read and a wait with an early end. | The rest of the seed by 4 selects the part: the names, the threads, the kills, or the times and the streams. In the last part, Windows ends each second read and wait early. |
 | `edges` | A take with no change, and changes that do not fit. | 1 seed in 4 makes the changes that do not fit. |
 | `signals` | Each signal, each state of the child, a second signal, an ignored interrupt, a child that ends at the flag, and a refused thread. | The rest of the seed by 4 selects the state. |
 
