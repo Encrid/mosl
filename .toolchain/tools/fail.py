@@ -230,9 +230,9 @@ def wrapped(text, outer):
 
 def failed(config, values):
     calls = listed(config, values)
-    root, where = Path(values['root']), rewrite.tree(values, 'fail')
+    root, where = Path(values['root']), rewrite.new_tree(values, 'fail')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls)))
-    rewrite.copied(root, where)
+    rewrite.copy_area(root, where)
     for (path, used, declared, _), parts in files:
         if not used:
             continue

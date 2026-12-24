@@ -89,6 +89,8 @@ void rules_refuse(const char *call, unsigned at);
 
 void rules_plan(const char *calls);
 
+void rules_end_early(const char *call);
+
 bool rules_is_refused(void);
 
 void rules_check_names(rules_run_t *run);

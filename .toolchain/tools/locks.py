@@ -5,22 +5,37 @@ import contextlib
 import errno
 import os
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
 
 if os.name == 'nt':
     import msvcrt
+    import winreg
 else:
     import fcntl
 
-WAIT = 0.2
+WAIT, SYSTEM = 0.2, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 BUSY = (errno.EACCES, errno.EDEADLOCK) if os.name == 'nt' else (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
 
 
 def folder():
-    return Path(os.environ.get('MC23T_LOCKS') or Path(tempfile.gettempdir()) / 'mc23t-locks')
+    return Path(os.environ.get('MC23T_LOCKS') or machine())
+
+
+def stated_temp():
+    if os.name != 'nt':
+        return '/tmp'
+    with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
+        stated = os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
+        if stated:
+            return stated
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:
+        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
+
+
+def machine():
+    return Path(os.environ.get('MC23T_MACHINE') or stated_temp()) / 'mc23t-locks'
 
 
 def took(handle):
@@ -44,10 +59,6 @@ def gave(handle):
     os.close(handle)
 
 
-def machine():
-    return Path(tempfile.gettempdir()) / 'mc23t-locks'
-
-
 def opened(name, place=None):
     place = place or folder()
     shared_place = place in (folder(), machine())
@@ -56,7 +67,10 @@ def opened(name, place=None):
         with contextlib.suppress(PermissionError):
             place.chmod(0o1777)
     path = place / (name + '.lock')
-    handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    try:
+        handle = os.open(path, os.O_RDWR)
+    except FileNotFoundError:
+        handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     if shared_place:
         with contextlib.suppress(PermissionError):
             path.chmod(0o666)
@@ -66,17 +80,17 @@ def opened(name, place=None):
 MINE, GUARD, WAITED = {}, threading.Lock(), [0.0]
 
 
-def mine(name):
+def run_lock(name):
     with GUARD:
         return MINE.setdefault(name, threading.Lock())
 
 
 @contextlib.contextmanager
-def held(names, group, place=None):
+def uses_locked(names, group, place=None):
     taken = []
     try:
         for name in sorted(names):
-            inner = mine(name if place is None else str(Path(place) / name))
+            inner = run_lock(name if place is None else str(Path(place) / name))
             inner.acquire()
             taken.append((inner, None))
             handle = opened(name, place)
@@ -86,7 +100,7 @@ def held(names, group, place=None):
                     start = time.monotonic()
                     while not took(handle):
                         time.sleep(WAIT)
-                    waited(time.monotonic() - start)
+                    add_wait(time.monotonic() - start)
             except BaseException:
                 os.close(handle)
                 raise
@@ -99,14 +113,14 @@ def held(names, group, place=None):
             inner.release()
 
 
-def waited(seconds):
+def add_wait(seconds):
     with GUARD:
         WAITED[0] += seconds
 
 
 def free_one(name, count):
     for at in range(count):
-        inner = mine('%s.%d' % (name, at))
+        inner = run_lock('%s.%d' % (name, at))
         if not inner.acquire(blocking=False):
             continue
         handle = opened('%s.%d' % (name, at), machine())
@@ -131,7 +145,7 @@ def one_of(name, count, group):
         time.sleep(WAIT)
         found = free_one(name, count)
     if time.monotonic() - start > WAIT:
-        waited(time.monotonic() - start)
+        add_wait(time.monotonic() - start)
     try:
         yield
     finally:
@@ -144,7 +158,7 @@ def main():
         sys.exit('usage: python locks.py <folder> <seconds> <use> ...')
     os.environ['MC23T_LOCKS'] = sys.argv[1]
     names = sys.argv[3:]
-    with held(names, 'locks'):
+    with uses_locked(names, 'locks'):
         print('held ' + ' '.join(sorted(names)), flush=True)
         done = threading.Event()
         threading.Thread(target=lambda: (sys.stdin.readline(), done.set()), daemon=True).start()

@@ -110,7 +110,8 @@ static void check_turn(rules_run_t *run, const refusals_op_t *op,
         got = REFUSALS_WHOLE;
     if (call->may && got == REFUSALS_WHOLE)
         got = REFUSALS_REFUSED;
-    rules_expect(run, what, got, REFUSALS_REFUSED);
+    rules_expect(run, what, got, call->goes_on
+        ? REFUSALS_WHOLE : REFUSALS_REFUSED);
 }
 
 // The rule goes on with the next function after a broken one, so that a run

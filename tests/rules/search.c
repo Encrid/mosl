@@ -73,6 +73,22 @@ static void make_files(search_t *s)
     }
 }
 
+// No list names these programs, so no search of PATH can find them.
+static void make_hidden(const search_t *s)
+{
+    char path[RULES_PATH];
+
+    for (size_t i = 0; i < FOLDERS * NAMES; i++) {
+        snprintf(path, sizeof(path), "%s/d%zu/bin", s->base, i / NAMES);
+        rules_expect(s->run, "a folder that no list names",
+            os_folder_make(path), 0);
+        snprintf(path, sizeof(path), "%s/d%zu/bin/%s", s->base, i / NAMES,
+            NAME[i % NAMES]);
+        rules_expect(s->run, "a program that no list names",
+            os_file_write(path, "", 0, OS_FILE_EXECUTABLE), 0);
+    }
+}
+
 static void put_path(search_t *s, bool set)
 {
     char list[LIST] = "";
@@ -207,6 +223,7 @@ void rules_check_search(rules_run_t *run)
     if (rules_expect(run, "the folders of the search", base && here, 1)) {
         snprintf(s.base, sizeof(s.base), "%s", base);
         make_files(&s);
+        make_hidden(&s);
         for (unsigned i = 0; i < SEARCHES && !run->broken; i++)
             search_one(&s);
         rules_expect(run, "a set of the first folder", os_folder_set(here), 0);
