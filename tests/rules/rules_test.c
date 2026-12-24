@@ -26,42 +26,42 @@ constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
 
 static const char USAGE[] = "usage: rules <seeds>, and each row is "
-    "<folder> <rule> [cut | cut<n>]\n";
+    "<folder> <rule or part> [cut | cut<n>]\n";
 
 static const char *seeds;
 
 static const rules_rule_t RULES[] = {
-    {"names", rules_check_names, true, 1,
+    {"paths", "names", rules_check_names, true, 1,
         {"a name of 255 bytes", "a name past 255 bytes",
         "a name of UTF-8"}},
-    {"flags", rules_check_flags, true, 1,
+    {"paths", "flags", rules_check_flags, true, 1,
         {"the lowest bit that is no flag", "bit 31",
         "other bits", "the kind 0", "the kind after OS_FOLDER_LOCAL",
         "the kind UINT32_MAX", "other kinds"}},
-    {"sizes", rules_check_sizes, true, 1,
+    {"ranges", "sizes", rules_check_sizes, true, 1,
         {"a datagram of 0", "a datagram of 1 past the most",
         "a datagram far past the most", "the stack edge of 4096",
         "the stack edge of 16384", "the stack edge of 65536", "other stacks"}},
-    {"clock", rules_check_clock, false, 1, {}},
-    {"order", rules_check_order, true, 1, {}},
-    {"scale", rules_check_scale, false, 1, {}},
-    {"streams", rules_check_streams, false, 1, {}},
-    {"wrap", rules_check_wrap, false, 1,
+    {"time", "clock", rules_check_clock, false, 1, {}},
+    {"time", "order", rules_check_order, true, 1, {}},
+    {"scale", "scale", rules_check_scale, false, 1, {}},
+    {"streams", "streams", rules_check_streams, false, 1, {}},
+    {"threads", "wrap", rules_check_wrap, false, 1,
         {"the first size that wraps", "a size above it"}},
-    {"environment", rules_check_environment, true, 1,
+    {"variables", "environment", rules_check_environment, true, 1,
         {"a backslash before a quote",
         "a value with a space", "a removal"}},
-    {"datagrams", rules_check_datagrams, false, 1,
+    {"sockets", "datagrams", rules_check_datagrams, false, 1,
         {"a datagram of the most bytes", "a shorter datagram"}},
-    {"connections", rules_check_connections, false, 1,
+    {"sockets", "connections", rules_check_connections, false, 1,
         {"a 1-byte chunk", "a stream of STREAM_MOST"}},
-    {"process", rules_check_process, true, 3, {"a backslash before a quote",
-        "a quoted argument that ends in a backslash", "an empty argument",
+    {"processes", "process", rules_check_process, true, 3,
+        {"a backslash before a quote", "a quoted argument that ends in a backslash", "an empty argument",
         "a space or a tab"}},
-    {"memory", rules_check_memory, true, 1,
+    {"ranges", "memory", rules_check_memory, true, 1,
         {"a commit of each page", "a second commit of no page",
         "a second commit of more pages", "a first commit of 0 bytes"}},
-    {"files", rules_check_files, true, 1,
+    {"paths", "files", rules_check_files, true, 1,
         {"a write after the remove of a linked name", "a read of a file",
         "a move onto a file", "a move between 2 names of one file",
         "a remove of nothing", "a hard link", "a folder", "the info of nothing",
@@ -71,26 +71,26 @@ static const rules_rule_t RULES[] = {
         "a remove of a deep name that starts with a byte below a slash",
         "a move of a link onto another file",
         "a move of a folder onto itself"}},
-    {"lock", rules_check_lock, true, 1,
+    {"locks", "lock", rules_check_lock, true, 1,
         {"an unlock", "a held file", "a refused malloc", "a refused lock call",
         "a free file"}},
-    {"refusals", rules_check_refusals, false, 2,
+    {"refusals", "refusals", rules_check_refusals, false, 2,
         {"a refused write", "a refused read", "a refused link",
         "a refused move, remove or make", "a refused lookup of the system",
         "a refused socket", "a refused thread, mutex or event",
         "a folder past the path limit", "a refused watch",
         "a refused process", "a refused signal",
         "a refused range, library, list, output, catch or stack"}},
-    {"watch", rules_check_watch, false, 4,
+    {"changes", "watch", rules_check_watch, false, 4,
         {"a new file", "a changed file", "a removed file", "a renamed file",
         "a change past the depth", "a burst of changes",
         "a removed folder", "a folder moved to a name of the same length",
         "a folder moved to a longer name", "a folder moved beside"}},
-    {"children", rules_check_children, false, 6,
+    {"processes", "children", rules_check_children, false, 6,
         {"errors apart", "errors in the output", "an input past the pipe",
         "a close of the streams", "a kill", "a free of a child that runs",
         "a refused start"}},
-    {"tree", rules_check_tree, false, 1,
+    {"paths", "tree", rules_check_tree, false, 1,
         {"a tree past the path limit", "a write that is refused",
         "a write that changes the execute bits",
         "a make of a folder that is there",
@@ -99,40 +99,40 @@ static const rules_rule_t RULES[] = {
         "a move of a folder", "a move onto an entry",
         "a link with a target", "a link that hangs", "a read-only file",
         "a read-only folder", "a time before 1970", "a time after 1970"}},
-    {"search", rules_check_search, false, 1,
+    {"variables", "search", rules_check_search, false, 1,
         {"a program of a folder", "a program of the current folder",
         "a program after other items", "a search that finds nothing",
         "a path of a program", "a path of no program"}},
-    {"system", rules_check_system, false, 1,
+    {"variables", "system", rules_check_system, false, 1,
         {"no XDG_DATA_HOME", "an empty XDG_DATA_HOME",
         "a relative XDG_DATA_HOME", "a whole XDG_DATA_HOME", "no HOME",
         "an empty HOME", "a relative HOME", "a whole HOME"}},
-    {"output", rules_check_output, false, 1,
+    {"output", "output", rules_check_output, false, 1,
         {"a pipe", "a console", "a closed output", "no output",
         "a closed output with caught signals",
         "a closed output with a signal that waits"}},
-    {"forms", rules_check_forms, false, 1,
+    {"forms", "forms", rules_check_forms, false, 1,
         {"a path of a drive", "a path of a network",
         "a path with its prefix", "a path of a device",
         "the root of a drive"}},
-    {"libraries", rules_check_libraries, false, 1,
+    {"libraries", "libraries", rules_check_libraries, false, 1,
         {"a pin of an open library", "a pin of a closed library",
         "a pin of an open library again", "a pin of a closed library again"}},
-    {"stacks", rules_check_stacks, false, 1, {}},
-    {"replace", rules_check_replace, false, 1, {}},
-    {"holders", rules_check_holders, false, 1,
+    {"threads", "stacks", rules_check_stacks, false, 1, {}},
+    {"replace", "replace", rules_check_replace, false, 1, {}},
+    {"locks", "holders", rules_check_holders, false, 1,
         {"a free file", "a held file", "a write to a locked file",
         "the end of a process that holds a lock",
         "a lock past the path limit", "a lock on a short path"}},
-    {"rooms", rules_check_rooms, false, 1,
+    {"sockets", "rooms", rules_check_rooms, false, 1,
         {"a datagram that fits its room",
         "a datagram that is longer than its room", "a full connection",
         "a connect to a port with no listener", "a wait with an early end"}},
-    {"edges", rules_check_edges, false, 1,
+    {"changes", "edges", rules_check_edges, false, 1,
         {"a take with no change", "changes that do not fit"}},
-    {"starts", rules_check_starts, false, 1,
+    {"processes", "starts", rules_check_starts, false, 1,
         {"a read with an early end", "a wait with an early end"}},
-    {"signals", rules_check_signals, false, 1,
+    {"signals", "signals", rules_check_signals, false, 1,
         {"an interrupt", "a termination", "a hang-up",
         "a program that works", "a closed output", "a full output",
         "a program that hangs", "a second signal", "an ignored interrupt",
@@ -335,7 +335,8 @@ static bool told_refused(const rules_run_t *run)
 
 // A cut must break the rule. So a run with a cut, or of a build with a cut,
 // stops at the first seed that breaks it: the later seeds would tell no more.
-static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
+static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut,
+    unsigned *held)
 {
     FILE *file = fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
@@ -343,6 +344,7 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
     uint64_t total = BASIS;
     uint64_t counts[2] = {0, 0};
     uint64_t reached[RULES_REACH] = {};
+    uint64_t none = 0;
     bool stops = cut || CUT_BUILD;
 
     if (!file)
@@ -363,19 +365,21 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
         return (printf("%s", USAGE), 2);
     tell_inputs(inputs, counts[0]);
     counts[1] += !told_refused(&run);
-    tell_counts(rule, counts, total, told_reach(rule, reached, counts[0]));
+    none = told_reach(rule, reached, counts[0]);
+    tell_counts(rule, counts, total, none);
+    *held += !none && !counts[1];
     return (0);
 }
 
 // `cut` runs each cut of the rule. A cut that the rule does not find gives the
 // line of a rule that holds.
-static int check_cuts(const rules_rule_t *rule, char *folder)
+static int check_cuts(const rules_rule_t *rule, char *folder, unsigned *held)
 {
     int status = 0;
 
     for (unsigned cut = 1; !status && cut <= rule->cuts; cut++) {
         printf("%s: the cut %u\n", rule->name, cut);
-        status = check_rule(rule, folder, cut);
+        status = check_rule(rule, folder, cut, held);
     }
     return (status);
 }
@@ -392,23 +396,42 @@ static unsigned cut_of(const char *word, unsigned cuts)
     return (*end || number < 1 || number > cuts ? 0 : (unsigned)number);
 }
 
+static int check_part(const rules_rule_t *rule, int argc, char **argv,
+    unsigned *held)
+{
+    unsigned cut = argc == 4 ? cut_of(argv[3], rule->cuts) : 0;
+
+    if (argc == 4 && !strcmp(argv[3], "cut"))
+        return (check_cuts(rule, argv[1], held));
+    if (argc == 3 || cut)
+        return (check_rule(rule, argv[1], cut, held));
+    return (printf("%s", USAGE), 2);
+}
+
+// The word is the name of a rule, which takes each of its parts, or of 1 part.
+// The last line tells the rule. A run with a cut tells a rule that holds if 1
+// cut or more broke no part.
 static int run(int argc, char **argv)
 {
-    const rules_rule_t *rule = nullptr;
-    unsigned cut = 0;
+    const char *rule = nullptr;
+    unsigned held = 0;
+    unsigned parts = 0;
+    int status = 0;
 
-    for (size_t i = 0; argc > 2 && i < sizeof(RULES) / sizeof(RULES[0]); i++) {
-        if (!strcmp(argv[2], RULES[i].name))
-            rule = &RULES[i];
+    for (size_t i = 0; argc > 2 && !status
+        && i < sizeof(RULES) / sizeof(RULES[0]); i++) {
+        if (strcmp(argv[2], RULES[i].rule) && strcmp(argv[2], RULES[i].name))
+            continue;
+        rule = RULES[i].rule;
+        parts++;
+        status = check_part(&RULES[i], argc, argv, &held);
     }
-    if (rule && argc == 3)
-        return (check_rule(rule, argv[1], 0));
-    if (rule && argc == 4 && !strcmp(argv[3], "cut"))
-        return (check_cuts(rule, argv[1]));
-    cut = rule && argc == 4 ? cut_of(argv[3], rule->cuts) : 0;
-    if (cut)
-        return (check_rule(rule, argv[1], cut));
-    return (printf("%s", USAGE), 2);
+    if (!rule)
+        return (printf("%s", USAGE), 2);
+    if (!status)
+        printf("the rule %s %s\n", rule,
+            (argc == 4 ? held > 0 : held == parts) ? "holds" : "is broken");
+    return (status);
 }
 
 int main(int argc, char **argv)
