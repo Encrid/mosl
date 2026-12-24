@@ -34,7 +34,7 @@ static void do_write(tree_t *t, int slot, bool grown)
         to = place;
     n = to >= 0 ? &t->nodes[to] : nullptr;
     good = n && n->kind != TREE_FOLDER && (n->kind == TREE_FILE
-        ? !n->read_only : !tree_is_locked(t, tree_parent(to)));
+        ? !tree_is_fixed(t, to) : !tree_is_locked(t, tree_parent(to)));
     tree_fill(bytes, len, ++t->marks);
     tree_path(t, path, slot);
     rules_expect(run, "a write", os_file_write(path, bytes, len, flags),

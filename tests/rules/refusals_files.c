@@ -158,6 +158,7 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"CreateFileW", .on = REFUSALS_WINDOWS, .most = 1},
         {"WriteFile", .on = REFUSALS_WINDOWS},
         {"FlushFileBuffers", .on = REFUSALS_WINDOWS},
+        {"MultiByteToWideChar", .on = REFUSALS_WINDOWS},
         {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"write", .on = REFUSALS_POSIX},
         {"fsync", .on = REFUSALS_POSIX}}},

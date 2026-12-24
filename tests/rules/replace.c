@@ -137,6 +137,8 @@ void rules_check_replace(rules_run_t *run)
         if (threads[i])
             os_thread_join(threads[i]);
     }
+    rules_expect(run, "the reads while the versions change",
+        atomic_load(&r.reads) >= VERSIONS - 1, 1);
     rules_expect(run, "the reads that give no version of their time",
         atomic_load(&r.broken), 0);
     free(room);

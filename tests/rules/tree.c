@@ -62,6 +62,15 @@ bool tree_is_locked(const tree_t *t, int folder)
 #endif
 }
 
+bool tree_is_fixed(const tree_t *t, int file)
+{
+#ifdef _WIN32
+    return (t->nodes[file].read_only);
+#else
+    return (t->nodes[file].read_only && geteuid());
+#endif
+}
+
 void tree_path(const tree_t *t, char *path, int slot)
 {
     int slots[3];

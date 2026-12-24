@@ -63,6 +63,9 @@ int tree_kind(const tree_t *t, int slot);
 
 bool tree_is_locked(const tree_t *t, int folder);
 
+// A read-only file takes no write, except from root on Linux and macOS.
+bool tree_is_fixed(const tree_t *t, int file);
+
 int tree_place(const tree_t *t, int slot);
 
 int tree_follow(const tree_t *t, int slot);
