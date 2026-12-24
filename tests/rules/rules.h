@@ -66,6 +66,8 @@ constexpr os_address_t RULES_LOOPBACK = {.ip = {127, 0, 0, 1}};
 
 uint64_t rules_start(uint64_t seed);
 
+uint64_t rules_turn(const rules_run_t *run);
+
 uint64_t rules_next(rules_run_t *run);
 
 uint64_t rules_below(rules_run_t *run, uint64_t bound);
@@ -73,6 +75,8 @@ uint64_t rules_below(rules_run_t *run, uint64_t bound);
 void rules_reach(rules_run_t *run, unsigned kind);
 
 void rules_mix(rules_run_t *run, int64_t value);
+
+void rules_took(rules_run_t *run, uint64_t value);
 
 bool rules_expect(rules_run_t *run, const char *what, int64_t got,
     int64_t want);

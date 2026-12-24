@@ -179,7 +179,7 @@ static size_t make_folder(rules_run_t *run, refusals_try_t *t)
     size_t at = (size_t)snprintf(t->folder, REFUSALS_PATH, "%s", run->folder);
     size_t first = at + 1 + LEVEL;
 
-    if (run->seed / SHARE % 2) {
+    if (rules_turn(run) / SHARE % 2) {
         for (size_t i = 0; i < LEVELS; i++) {
             t->folder[at] = '/';
             memset(t->folder + at + 1, 'd', LEVEL);
@@ -188,7 +188,7 @@ static size_t make_folder(rules_run_t *run, refusals_try_t *t)
         t->folder[at] = '\0';
     }
     rules_expect(run, "a folder of the tries", os_folder_make(t->folder), 0);
-    return (run->seed / SHARE % 2 ? first : 0);
+    return (rules_turn(run) / SHARE % 2 ? first : 0);
 }
 
 void rules_check_refusals(rules_run_t *run)
@@ -204,7 +204,7 @@ void rules_check_refusals(rules_run_t *run)
     rules_fill(run, t.text, t.len);
     for (size_t g = 0; g < sizeof(GROUPS) / sizeof(GROUPS[0]); g++) {
         for (const refusals_op_t *op = GROUPS[g]; op->name; op++, at++) {
-            if ((run->seed + at) % SHARE == 0)
+            if ((rules_turn(run) + at) % SHARE == 0)
                 check_op(run, op, &t);
         }
     }

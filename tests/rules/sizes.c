@@ -79,7 +79,7 @@ static void check_space(rules_run_t *run)
     bool ran = false;
     os_thread_t *t = nullptr;
 
-    edge = run->seed % 4;
+    edge = rules_turn(run) % 4;
     rules_reach(run, (unsigned)(3 + edge));
     if (edge < 3)
         stack = SIZE_MAX - EDGES[edge] + 1;
