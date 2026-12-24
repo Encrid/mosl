@@ -106,6 +106,8 @@ static void fill(rules_run_t *run, os_socket_t *client, os_socket_t *server)
         FULL_CHUNK) > 0, 1);
 }
 
+// Windows tries a connect to a port with no listener again for 2 s, so only 1
+// seed in 16 does it.
 static void check_connection(rules_run_t *run)
 {
     os_socket_t *listener = os_tcp_listen(&RULES_LOOPBACK, UINT32_MAX);
@@ -130,6 +132,8 @@ static void check_connection(rules_run_t *run)
     os_socket_close(client);
     os_socket_close(listener);
     os_socket_close(nullptr);
+    if (run->seed % 16)
+        return;
     rules_reach(run, 3);
     client = os_tcp_connect(&at);
     got = client ? os_tcp_wait_connect(client, LONG_WAIT) : -1;

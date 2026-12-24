@@ -21,7 +21,7 @@ constexpr unsigned HERE = REFUSALS_LINUX;
 constexpr unsigned HERE = REFUSALS_MACOS;
 #endif
 constexpr unsigned TURNS_MOST = 200;
-constexpr uint64_t SHARE = 4;
+constexpr uint64_t SHARE = 8;
 constexpr size_t LEVELS = 22;
 constexpr size_t LEVEL = 200;
 static const refusals_op_t *const GROUPS[] = {REFUSALS_FILES, REFUSALS_PATHS,
@@ -62,11 +62,18 @@ void refusals_join(char *path, const refusals_try_t *t, const char *name)
 
 bool refusals_holds(const refusals_try_t *t, const char *name)
 {
-    os_folder_t *f = os_folder_open(t->folder);
+    char folder[REFUSALS_PATH];
+    const char *last = strrchr(name, '/');
     size_t len = 0;
-    char *bytes = f ? os_folder_read_file(f, name, &len) : nullptr;
-    bool same = bytes && len == t->len && !memcmp(bytes, t->text, len);
+    os_folder_t *f;
+    char *bytes;
+    bool same;
 
+    snprintf(folder, sizeof(folder), "%s/%.*s", t->folder, last
+        ? (int)(last - name) : 0, name);
+    f = os_folder_open(folder);
+    bytes = f ? os_folder_read_file(f, last ? last + 1 : name, &len) : nullptr;
+    same = bytes && len == t->len && !memcmp(bytes, t->text, len);
     os_folder_close(f);
     return (same);
 }
@@ -164,7 +171,8 @@ static void check_op(rules_run_t *run, const refusals_op_t *op,
         rules_reach(run, op->kind);
 }
 
-// Each second seed works in a folder past the path limit of the system.
+// Each second group of 8 seeds works in a folder past the path limit of the
+// system.
 static size_t make_folder(rules_run_t *run, refusals_try_t *t)
 {
     size_t at = (size_t)snprintf(t->folder, REFUSALS_PATH, "%s", run->folder);

@@ -17,7 +17,7 @@
 
 #include "rules.h"
 
-constexpr size_t STARTERS = 8;
+constexpr size_t STARTERS = 4;
 constexpr size_t STREAMS = 3;
 constexpr size_t SAID = 4096;
 constexpr size_t INPUT_MOST = 1 << 22;

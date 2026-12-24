@@ -75,20 +75,7 @@ void tree_path(const tree_t *t, char *path, int slot)
             tree_name(slots[count]));
 }
 
-// The place of a path is the slot that the path names when each link of its
-// folders is followed, with no follow of the last name.
-int tree_place(const tree_t *t, int slot)
-{
-    int parent = tree_parent(slot);
-
-    if (parent != TREE_ROOT)
-        parent = tree_follow(t, tree_place(t, parent));
-    if (parent == TREE_UNKNOWN)
-        return (TREE_UNKNOWN);
-    if (parent == TREE_NOTHING || tree_kind(t, parent) != TREE_FOLDER)
-        return (TREE_NOTHING);
-    return (tree_child(parent, slot % (int)TREE_NAMES));
-}
+static int follow_to(const tree_t *t, int slot, int depth);
 
 static int get_target(const tree_node_t *n, int slot)
 {
@@ -104,9 +91,27 @@ static int get_target(const tree_node_t *n, int slot)
         : tree_child(tree_parent(parent), n->target));
 }
 
+// The place of a path is the slot that the path names when each link of its
+// folders is followed, with no follow of the last name.
+// A link can lead through itself, so the depth has a limit.
+static int get_place(const tree_t *t, int slot, int depth)
+{
+    int parent = tree_parent(slot);
+
+    if (depth > FOLLOW_MOST)
+        return (TREE_UNKNOWN);
+    if (parent != TREE_ROOT)
+        parent = follow_to(t, get_place(t, parent, depth), depth + 1);
+    if (parent == TREE_UNKNOWN)
+        return (TREE_UNKNOWN);
+    if (parent == TREE_NOTHING || tree_kind(t, parent) != TREE_FOLDER)
+        return (TREE_NOTHING);
+    return (tree_child(parent, slot % (int)TREE_NAMES));
+}
+
 // On Windows, a link is made for a file or for a folder. A link whose target
 // changed its kind is not known to the model.
-int tree_follow(const tree_t *t, int slot)
+static int follow_to(const tree_t *t, int slot, int depth)
 {
     int at = slot;
     int place = 0;
@@ -122,10 +127,20 @@ int tree_follow(const tree_t *t, int slot)
             return (TREE_UNKNOWN);
         to_folder = t->nodes[at].to_folder;
         at = get_target(&t->nodes[at], at);
-        place = at >= 0 ? tree_place(t, at) : at;
+        place = at >= 0 ? get_place(t, at, depth) : at;
         at = place == at || place == TREE_NOTHING ? place : TREE_UNKNOWN;
     }
     return (at >= 0 ? TREE_UNKNOWN : at);
+}
+
+int tree_place(const tree_t *t, int slot)
+{
+    return (get_place(t, slot, 0));
+}
+
+int tree_follow(const tree_t *t, int slot)
+{
+    return (follow_to(t, slot, 0));
 }
 
 void tree_fill(char *bytes, size_t len, unsigned mark)

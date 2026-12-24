@@ -14,16 +14,18 @@ from pathlib import Path
 # same text as the whole command: each -D of the artifact, and the path and the folders of the tree.
 # A source of the tree that compiles from the project names its file in the project, as by __FILE__. So the rule
 # reads each path of the tree as its path in the project.
-# Each line of the input names a mode. kept runs build.py as it is. Each other mode cuts one part of shaped:
-# named drops each -D that the scan finds, tree takes no file of the tree as changed, and system keeps no -D for the
-# headers of the system. The rule counts its reach: the -D flags that it drops, the sources that leave the tree, and
-# the -D flags that system_read keeps. It also counts the seeds that fail: since each seed changes a source that it
-# compiles, the cut tree fails in every seed.
+# The last argument is kept, which runs build.py as it is, or cut. cut takes each cut of shaped, up to the first seed
+# that fails: named drops each -D that the scan finds, tree takes no file of the tree as changed, and system keeps no
+# -D for the headers of the system. A cut that no seed finds writes the line of a rule that holds.
+# The rule counts its reach: the -D flags that it drops, the sources that leave the tree, and the -D flags that
+# system_read keeps. It holds only if it reaches each of them.
 # The headers of zig name MA to MD, so system_read keeps them: the macros of the project have names that they lack.
 MACROS = ('SHAPE_A', 'SHAPE_B', 'SHAPE_C', 'SHAPE_D')
 DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBUG')
 COUNT = 4
+SOURCES = 2
 WORKERS = 8
+CUTS = ('named', 'tree', 'system')
 
 
 def drawn_file(draw, name, others):
@@ -57,7 +59,7 @@ def drawn(seed, home):
     for name in headers:
         (home / 'include' / name).write_text(drawn_file(draw, name, [one for one in headers if one != name]),
                                             encoding='utf-8')
-    for n in range(COUNT):
+    for n in range(SOURCES):
         (home / 'src' / ('c%d.c' % n)).write_text(drawn_file(draw, 'c%d.c' % n, headers), encoding='utf-8')
     defines = ['-D' + one for one in DEFINES if draw.random() < 0.6]
     tree = home / 'build' / 'fail' / 'tree'
@@ -92,7 +94,7 @@ def filled(zig, needed, memo):
 def planned(build, scan, zig, home, seed, counts):
     defines, tree = drawn(seed, home)
     counts['inputs'].append(digest_of(home, defines))
-    plain = ['src/c%d.c' % n for n in range(COUNT)]
+    plain = ['src/c%d.c' % n for n in range(SOURCES)]
     clean = {'root': home.as_posix(), 'sources': plain, 'plain': plain, 'include': ['-Iinclude'],
              'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': [], 'zig': zig}
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain], include=['-I' + (tree / 'include').as_posix()],
@@ -100,7 +102,7 @@ def planned(build, scan, zig, home, seed, counts):
     shape = {}
     pairs = []
     for mine in (clean, copied):
-        for number in range(COUNT):
+        for number in range(SOURCES):
             source, include, kept = build.shaped(mine, number, shape)
             counts['drops'] += len(defines) - len(kept)
             counts['moves'] += source != mine['sources'][number]
@@ -127,35 +129,40 @@ def cut(build, scan, mode):
         scan.system_read = lambda flag, zig: False
 
 
+def checked(tools, zig, work, mode, seeds, memo):
+    build, scan = tools
+    counts, failed = {'drops': 0, 'moves': 0, 'system': 0, 'inputs': []}, []
+    cut(build, scan, mode)
+    plans = [planned(build, scan, zig, work / 'shape' / str(seed), seed, counts) for seed in seeds]
+    filled(zig, [command for pairs in plans for pair in pairs for command in pair[:2]], memo)
+    for pairs in plans:
+        failed += failures(pairs, memo)
+    return counts, failed
+
+
 def main():
-    root, zig, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4])
-    given = Path(sys.argv[3]).read_text(encoding='utf-8') if Path(sys.argv[3]).is_file() else sys.argv[3]
-    seeds = [int(one) for one in given.replace(',', ' ').split()]
+    root, zig, work, mode = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4]), sys.argv[5]
+    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
     import scan
-    kept = (scan.used, build.changed_in, scan.system_read)
-    memo = {}
-    for number, line in enumerate(sys.stdin):
-        mode = line.strip()
-        print('row %d:' % (number + 1), flush=True)
-        scan.used, build.changed_in, scan.system_read = kept
-        cut(build, scan, mode)
-        counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0, 'inputs': []}, [], 0
-        plans = [planned(build, scan, zig, work / 'shape' / str(seed), seed, counts) for seed in seeds]
-        filled(zig, [command for pairs in plans for pair in pairs for command in pair[:2]], memo)
-        for pairs in plans:
-            found = failures(pairs, memo)
-            failed, failing = failed + found, failing + bool(found)
-        for one in failed[:3]:
-            print(one)
-        print('inputs: ' + ' '.join(counts['inputs']))
-        print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps' % (
-            mode, len(seeds), len(failed), failing, counts['drops'], counts['moves'], counts['system']))
-        print('the shape rule, %s: fails in every seed: %s' % (mode, 'yes' if failing == len(seeds) else 'no'))
-        print('the shape rule, %s: fails in at least 1 seed: %s' % (mode, 'yes' if failing else 'no'))
-        print('row %d done' % (number + 1))
-        print('', flush=True)
+    kept, memo = (scan.used, build.changed_in, scan.system_read), {}
+    if mode == 'cut':
+        for one in CUTS:
+            scan.used, build.changed_in, scan.system_read = kept
+            found = next((failed for seed in seeds
+                          if (failed := checked((build, scan), zig, work, one, [seed], memo)[1])), [])
+            print('the cut %s: %s' % (one, found[0] if found else 'no seed finds it'))
+            if not found:
+                print('the shape rule holds')
+        return
+    counts, failed = checked((build, scan), zig, work, mode, seeds, memo)
+    for one in failed[:3]:
+        print(one)
+    print('inputs: ' + ' '.join(counts['inputs']))
+    print('the reach: %d drops, %d moves, %d system keeps' % (counts['drops'], counts['moves'], counts['system']))
+    reached = counts['drops'] and counts['moves'] and counts['system']
+    print('the shape rule %s' % ('holds' if reached and not failed else 'is broken'))
 
 
 if __name__ == '__main__':

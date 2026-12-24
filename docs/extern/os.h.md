@@ -577,6 +577,8 @@ The move also replaces a file at `to` that another program holds open:
 - On Linux and macOS, `renameat` replaces the entry. An open handle keeps the old file.
 - On Windows, the layer first renames with `SetFileInformationByHandle` and `FileRenameInfoEx`, with `FILE_RENAME_FLAG_REPLACE_IF_EXISTS` and `FILE_RENAME_FLAG_POSIX_SEMANTICS`. A handle that shares the delete then keeps the old file, and the path gives the new one.
 - If the system refuses that rename, for example a file system with no such semantics, the layer moves with `MoveFileExW`. That move fails while another handle holds `to` open.
+- Windows can refuse the move with ERROR_ACCESS_DENIED if `to` had 2 hard links and lost 1 of them. A run measured such a refusal for 1 minute. Both files then stay.
+- After such a refusal, a caller can remove `to` and move again. Between the 2 calls, nothing is at `to`, so a reader finds no file. If the caller ends there, the new file is only at `from`.
 - On Windows, no rename replaces a file that runs, such as a library that a process loaded.
 
 With `OS_MOVE_DURABLE`, `os_path_move` waits for the disk before it returns. On macOS, the cache of the drive can still hold the move.
