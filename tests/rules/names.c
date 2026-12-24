@@ -25,7 +25,7 @@ static void make_plain(rules_run_t *run, char *name, bool past)
 
     if (past)
         len = NAME_MOST + 1 + rules_below(run, 4);
-    if (run->seed % PAST_EACH == 2)
+    if (rules_turn(run) % PAST_EACH == 2)
         len = NAME_MOST;
 
     for (size_t i = 0; i < len; i++) {
@@ -165,8 +165,8 @@ void rules_check_names(rules_run_t *run)
     rules_file_t file = {.len = rules_below(run, BYTES_MOST)};
 
     file.bytes = malloc(file.len + 1);
-    if (run->seed % PAST_EACH % 2 == 0 || rules_below(run, 2))
-        make_plain(run, file.name, run->seed % PAST_EACH == 0);
+    if (rules_turn(run) % PAST_EACH % 2 == 0 || rules_below(run, 2))
+        make_plain(run, file.name, rules_turn(run) % PAST_EACH == 0);
     else
         make_wide(run, file.name);
     rules_join(file.path, run->folder, file.name);

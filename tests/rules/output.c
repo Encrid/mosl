@@ -205,7 +205,7 @@ static void check_state(rules_run_t *run, state_t state)
 
 void rules_check_output(rules_run_t *run)
 {
-    unsigned state = 1 + (unsigned)(run->seed % (STATES - 1));
+    unsigned state = 1 + (unsigned)(rules_turn(run) % (STATES - 1));
 
     rules_reach(run, state);
     rules_reach(run, 0);

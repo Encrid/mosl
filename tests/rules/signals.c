@@ -291,12 +291,12 @@ static void check_leaving(rules_run_t *run, const os_process_start_t *with,
 
 void rules_check_signals(rules_run_t *run)
 {
-    signals_t s = {.run = run, .act = (act_t)(run->seed % 4)};
+    signals_t s = {.run = run, .act = (act_t)(rules_turn(run) % 4)};
     char *self = os_get_program_path();
     bool refused = s.act != ACT_FULL && rules_below(run, 3) == 0;
     const char *argv[] = {self, "child", "signal", s.line, refused
         ? "refuse" : nullptr, nullptr};
-    bool ignored = run->seed / 4 % 4 == 0 && s.act != ACT_FULL;
+    bool ignored = rules_turn(run) / 4 % 4 == 0 && s.act != ACT_FULL;
     char flag[RULES_PATH + 16];
     const char *env[] = {flag, nullptr};
     os_process_start_t with = {.argv = argv, .env = env, .signals = true,

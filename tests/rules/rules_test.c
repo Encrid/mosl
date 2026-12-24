@@ -146,8 +146,14 @@ uint64_t rules_next(rules_run_t *run)
     z = (z ^ (z >> 30)) * 0xBF58'476D'1CE4'E5B9;
     z = (z ^ (z >> 27)) * 0x94D0'49BB'1331'11EB;
     z ^= z >> 31;
-    run->inputs = (run->inputs ^ z) * PRIME;
     return (z);
+}
+
+// The seed as a number that selects a part or an edge of a rule. No other code
+// of a rule reads the seed.
+uint64_t rules_turn(const rules_run_t *run)
+{
+    return (run->seed);
 }
 
 uint64_t rules_start(uint64_t seed)
@@ -170,7 +176,8 @@ void rules_check_streams(rules_run_t *run)
 
     for (int i = 0; i < 4; i++)
         first[i] = rules_next(&a);
-    run->inputs = a.inputs;
+    for (int i = 0; i < 4; i++)
+        rules_took(run, first[i]);
     for (int i = 0; i < 4; i++) {
         one = rules_next(&b);
         for (int j = 0; j < 4; j++)
@@ -189,20 +196,36 @@ uint64_t rules_below(rules_run_t *run, uint64_t bound)
     return (rules_next(run) % bound);
 }
 
-void rules_mix(rules_run_t *run, int64_t value)
+static uint64_t hash_of(uint64_t hash, int64_t value)
 {
     uint64_t bits = (uint64_t)value;
 
     for (int i = 0; i < 8; i++) {
-        run->digest = (run->digest ^ (bits & 0xFF)) * PRIME;
+        hash = (hash ^ (bits & 0xFF)) * PRIME;
         bits >>= 8;
     }
+    return (hash);
+}
+
+void rules_mix(rules_run_t *run, int64_t value)
+{
+    run->digest = hash_of(run->digest, value);
+    run->inputs = hash_of(run->inputs, value);
+}
+
+// The tested code took this input. The digest of the inputs holds no seed, no
+// path and no time.
+void rules_took(rules_run_t *run, uint64_t value)
+{
+    run->inputs = hash_of(run->inputs, (int64_t)value);
 }
 
 bool rules_expect(rules_run_t *run, const char *what, int64_t got,
     int64_t want)
 {
     rules_mix(run, got);
+    for (const char *at = what; *at; at++)
+        run->inputs = (run->inputs ^ (unsigned char)*at) * PRIME;
     if (got == want)
         return (true);
     run->broken++;
@@ -289,7 +312,8 @@ static void tell_counts(const rules_rule_t *rule, const uint64_t *counts,
         printf("%s: holds for %" PRIu64 " seeds\n", rule->name, counts[0]);
 }
 
-// 1 digest for each seed, over each number that the generator gave.
+// 1 digest for each seed, over each input that the tested code took and each
+// answer that it gave.
 static void tell_inputs(const uint64_t *inputs, uint64_t count)
 {
     printf("inputs:");

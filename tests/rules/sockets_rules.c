@@ -134,7 +134,7 @@ static void talk(rules_run_t *run, os_socket_t *client, os_socket_t *listener)
     if (server) {
         size_t len = 1 + rules_below(run, STREAM_MOST);
 
-        if (run->seed % 4 == 0)
+        if (rules_turn(run) % 4 == 0)
             len = STREAM_MOST;
         if (len == STREAM_MOST)
             rules_reach(run, 1);
