@@ -77,7 +77,7 @@ static int get_whole(const refusals_try_t *)
 {
     char *text = os_path_whole(".");
 
-    return (free_text(text, text && strlen(text) > 1));
+    return (free_text(text, text && (text[0] == '/' || text[1] == ':')));
 }
 
 static void put_base(const refusals_try_t *)
@@ -191,6 +191,8 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {"realpath", .on = REFUSALS_MACOS}}},
     {"a whole path", 4, nullptr, get_whole,
         {{"malloc", .on = REFUSALS_WINDOWS},
+        {"MultiByteToWideChar", .on = REFUSALS_WINDOWS},
+        {"WideCharToMultiByte", .on = REFUSALS_WINDOWS},
         {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"realpath", .on = REFUSALS_POSIX}}},
     {"a base folder", 4, put_base, get_base,
