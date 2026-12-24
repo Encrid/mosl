@@ -11,6 +11,32 @@
 #include <sys/stat.h>
 
 #include "os_types.h"
+#include "os_whole.h"
+
+#if defined(MOSL_CUT_LOCK_PATH) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_LOCK_PATH cuts a step: only a test build sets it"
+#endif
+
+constexpr int FLAGS = _O_RDWR | _O_CREAT | _O_NOINHERIT;
+constexpr int MODE = _S_IREAD | _S_IWRITE;
+
+#ifdef MOSL_CUT_LOCK_PATH
+static int open_file(const char *path)
+{
+    return (_open(path, FLAGS, MODE));
+}
+
+#else
+static int open_file(const char *path)
+{
+    wchar_t *whole = os_get_whole(path);
+    int file = whole ? _wopen(whole, FLAGS, MODE) : -1;
+
+    free(whole);
+    return (file);
+}
+
+#endif
 
 int os_lock(const char *path, os_lock_t **lock)
 {
@@ -20,8 +46,7 @@ int os_lock(const char *path, os_lock_t **lock)
 
     *lock = nullptr;
     if (taken)
-        taken->file = _open(path, _O_RDWR | _O_CREAT | _O_NOINHERIT,
-            _S_IREAD | _S_IWRITE);
+        taken->file = open_file(path);
     opened = taken && taken->file >= 0;
     if (opened && _locking(taken->file, _LK_NBLCK, 1)) {
         held = _doserrno == ERROR_LOCK_VIOLATION ? 1 : -1;

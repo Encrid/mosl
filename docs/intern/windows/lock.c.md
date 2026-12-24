@@ -9,7 +9,7 @@ The steps are those of `docs/intern/posix/lock.c.md`, *The lock*, with the calls
 
 | Step | Call |
 | --- | --- |
-| Open | `_open` with `_O_CREAT`, and `_O_NOINHERIT` in the place of `O_CLOEXEC`. |
+| Open | `_wopen` with `_O_CREAT`, and `_O_NOINHERIT` in the place of `O_CLOEXEC`. `os_get_whole` of `src/windows/folder_open.c` makes the path whole. Thus the call takes a name of UTF-8, and a path past 260 characters. |
 | Lock | `_locking` with `_LK_NBLCK` on 1 byte. Only `ERROR_LOCK_VIOLATION` in `_doserrno` gives 1, in the place of `EWOULDBLOCK`. `EACCES` also comes for other refusals, so the step does not read `errno`. |
 | Close | `_close`. |
 | Unlock | `_locking` with `_LK_UNLCK` on the same byte. |
@@ -18,9 +18,12 @@ A lock belongs to the handle of the file. Thus a second `_open` in the same proc
 The lock is not advisory: a read or a write of the byte through a different handle fails while the lock holds.
 No call reads or writes the file, so its position stays at the first byte for the unlock.
 
+The define `MOSL_CUT_LOCK_PATH` opens the path with `_open`, which reads it in the code page of the process. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+
 ## Functions
 
 | Function | Result |
 | --- | --- |
+| `open_file(path)` | Opens or makes the file as the step of `_wopen` tells. Gives the file, or -1. |
 | `os_lock(path, lock)` | Locks the byte as *The lock* tells. Gives 0, 1 or -1. |
 | `os_unlock(lock)` | Unlocks the byte, closes the file and frees the handle. A null `lock` does nothing. |
