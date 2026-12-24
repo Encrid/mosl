@@ -48,6 +48,7 @@
 | `meant_of(use, broken, order, values)` | Gives the texts of `refused` of a false variant, or a table of them by the number of each row with its false input: *Refusals*. |
 | `hold_checked(hold, name, path, calls, values)` | Stops if the hold of the case `name` of the file `path` has a fault: *The hold*. |
 | `made_false(case)` | Gives the false variant of a case. |
+| `run_of(case, broken)` | Gives what a run needs of a case: its false variant with `--break`, else the case without `false`. Thus a true run builds no program that only a false variant names. |
 | `flipped_of(broken, at)` | Gives true when the row `at` takes its false input: `broken` is a set of rows, or true for each row. |
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row of `flipped_of` gets its false input. |
 | `worlds_of(count, masks)` | Gives the sets of rows that take their false input in the worlds of `--break`: *The masks of a table*. |
@@ -96,7 +97,7 @@
 | `stem(text)` | Gives the file name of a text with no folder, no `{exe}` and no `.exe`, to match it to an artifact. |
 | `stems(text)` | Gives `stem` of a text. A text with `{out}/` also gives `stem` of each of its parts, split at white space, quotes, commas and square brackets. |
 | `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is no program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. It reads each text with `stems`, so a row whose input holds a whole case, such as `{ run = ['{out}/os{exe}', '{case}'] }`, names its program too. Each artifact that is no program stays, and it keeps no other artifact of its name. With `shipped`, a program that ships stays too. |
-| `cases_of(config, values, args)` | Gives the picked cases of the run. |
+| `cases_of(config, values, args)` | Gives `run_of` of each picked case of the run. |
 | `changed(args, run, write, prepared, uses)` | Does the steps of a changed run, as *A changed run* tells. With `uses`, it dumps and builds only what they need, from `needed_only`. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
 | `scoped(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
