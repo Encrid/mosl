@@ -77,6 +77,8 @@ static void env_step(rules_run_t *run, env_slot_t *slot, size_t step,
     if (!skip)
         rules_put(slot->name, set ? slot->value : nullptr);
     slot->set = set;
+    for (size_t i = 0; set && slot->value[i]; i++)
+        rules_took(run, (unsigned char)slot->value[i]);
     rules_expect(run, "a variable that os_env_get gives as the model",
         env_matches(slot), 1);
 }
