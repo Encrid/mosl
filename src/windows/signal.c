@@ -12,6 +12,15 @@ constexpr DWORD ENDING[] = {
     CTRL_CLOSE_EVENT, CTRL_LOGOFF_EVENT, CTRL_SHUTDOWN_EVENT
 };
 
+#ifdef MOSL_CUT_LINE
+    #ifndef MOSL_TEST_BUILD
+        #error MOSL_CUT_LINE cuts a step: only a test build sets it
+    #endif
+constexpr DWORD LINE_WAIT = 0;
+#else
+constexpr DWORD LINE_WAIT = 100;
+#endif
+
 static struct os_stop *get_stop(void)
 {
     static struct os_stop stop;
@@ -32,10 +41,18 @@ static DWORD WINAPI write_line(LPVOID p)
 static BOOL WINAPI catch_stop(DWORD event)
 {
     struct os_stop *stop = get_stop();
+    HANDLE writer;
 
-    if (atomic_exchange_explicit(&stop->caught, true, memory_order_seq_cst))
+    if (atomic_exchange_explicit(&stop->began, true, memory_order_seq_cst))
         _Exit(1);
-    CloseHandle(CreateThread(nullptr, 0, write_line, stop, 0, nullptr));
+    writer = CreateThread(nullptr, 0, write_line, stop, 0, nullptr);
+    if (writer) {
+        WaitForSingleObject(writer, LINE_WAIT);
+        CloseHandle(writer);
+    }
+    atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
+    if (!writer)
+        write_line(stop);
     for (size_t i = 0; i < sizeof(ENDING) / sizeof(ENDING[0]); i++) {
         if (ENDING[i] == event)
             Sleep(INFINITE);

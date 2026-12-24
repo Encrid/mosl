@@ -130,7 +130,8 @@ static const rules_rule_t RULES[] = {
     {"signals", rules_check_signals, false, 1,
         {"an interrupt", "a termination", "a hang-up",
         "a program that works", "a closed output", "a full output",
-        "a program that hangs", "a second signal", "an ignored interrupt"}},
+        "a program that hangs", "a second signal", "an ignored interrupt",
+        "a program that ends at the flag", "a refused thread"}},
 };
 
 uint64_t rules_next(rules_run_t *run)
