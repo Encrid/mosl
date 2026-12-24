@@ -55,9 +55,37 @@ In `rules.toml`, 4 rows of the table of the processes check the seeds 1 to 16 of
 | Scalable | The rule `scale`: the calls of a lookup of a name do not grow with the count of the entries of its folder. |
 | Explicit | The rules `flags` and `sizes`: each refused input gives its stated value, and the call does nothing. |
 
+## The reason of a row
+
+Each case, and each row of a table, is a rule or states its `kind`. `check` refuses a row that does neither.
+
+| `kind` | What the row keeps |
+| --- | --- |
+| `message` | The exact text of a message. |
+| `format` | The format of a file. |
+| `wire` | The bytes of a wire. |
+| `code` | The code of a result. |
+| `whole` | A case of the whole, from end to end. |
+
+A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
+A row takes the `kind` and the `catches` of its table, unless it states its own.
+
+A case that states `seeds` is a rule. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row is a rule in these conditions:
+
+1. The `run` of the case or the `in` of the row holds `--seeds <count>`, with a count of 1 or more.
+2. A text of `line` or `matches` holds the word `seeds` or `seed`, and this count.
+
+This text is a claim of the case, of the row, or of a row of the table with the same `in`. An example is `delta: seeds 1 to 8: 8 passed`.
+
+`--seeds` alone does not make a row a rule: `test` checks the claim that the program ran the seeds. The review checks that the program makes its inputs from them.
+
+`[test] no_reason` states how many rows with no reason a project still has. `check` fails if the count is different.
+The number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each row with no reason is a fault.
+`.toolchain/docs/reasons.py.md` gives the messages.
+
 ## Test a part
 
-A test is for a part, and it can reach each outcome of the part. Do not write a test for each outcome.
+A test is for a part, and it can reach each branch of the part. Do not write a test for each branch.
 
 1. A test program tests one part. It reads a table, and gives one answer for each row: *Tables*.
 2. The rows come from what the code must do. Write one row for each class of inputs that the code treats in one way. Write one row for each edge between two classes. Do not take the rows from the lines of the code.
@@ -216,6 +244,8 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `rows` | The rows of a table: *Tables*. A case with `rows` has no `false`, no `stdin` and no `script`. |
 | `crash` | Only in `false`: `true` if the command of the false variant must crash. Without it, a false variant that crashes does not pass: `crashed: the program <name> ended with <status>`. A true run or a helper that ends by a signal claims its `status`. |
 | `process` | The reason why a case with no `rows` has its own process: *Its own process*. |
+| `kind` | The reason why the case or the row is written by hand: *The reason of a row*. A row can state it too. |
+| `catches` | Only with the `kind` `whole`: the fault that no rule of a part can see. *The reason of a row* tells more. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
 | `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
 
@@ -330,14 +360,14 @@ It runs each case one time. Then it writes a line for each branch that no case r
 - a `case` or a `default` that no case reaches;
 - a function that no case calls.
 
-For each line, find the class of inputs or the edge that the table of the part lacks, and add its row.
+For each line, find the class of inputs or the edge that no rule reaches, and make the generator of a rule reach it.
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
-An outcome counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
-In a wasm module, an outcome counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.
+A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
+In a wasm module, a branch counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.
 `.toolchain/docs/branches.py.md` tells how the probes work.
 
 ## The leaks
@@ -500,6 +530,7 @@ Thus a compile error in the code of a different target shows before CI.
 | `masks` | Optional. The count of bits that split the rows of a table into the worlds of `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: `.toolchain/docs/test.py.md`, *The masks of a table*. |
 | `refusal` | Optional. The pattern of a line of output that names a refusal. A case with such a line fails, unless a claim names the refusal: *Refusals*. The default is none. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
+| `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
 
 A rule adds a claim to each case: the output does not contain the text `lacks`.

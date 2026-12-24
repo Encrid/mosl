@@ -6,7 +6,7 @@ import sys
 
 from shared import HERE, arguments, die
 
-TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style', 'c23')
+TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'reasons', 'style', 'c23')
 
 
 def main():
@@ -14,7 +14,7 @@ def main():
     failed = []
     for tool in TOOLS:
         print(tool + '.py', flush=True)
-        more = ['--commits', args.commits] if tool == 'commits' and args.commits else []
+        more = ['--commits', args.commits] if tool in ('commits', 'reasons') and args.commits else []
         program = HERE / '.toolchain' / 'tools' / (tool + '.py')
         done = subprocess.run([sys.executable, str(program), '--root', str(args.root)] + more)
         if done.returncode:
