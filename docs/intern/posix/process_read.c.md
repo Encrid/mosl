@@ -18,7 +18,7 @@ A signal that cuts `poll` gives `EINTR`, also with `SA_RESTART`. Then the read w
 
 `os_get_wait` gives `poll` and `kevent` the milliseconds until a deadline, rounded up: `docs/extern/os.h.md`, *The processes*.
 `OS_FOREVER` gives -1, for no limit. A deadline that passed gives 0.
-A wait of more than `INT_MAX` milliseconds, about 24 days, gives `INT_MAX`, and the wait goes on after it.
+A wait of more than `INT_MAX` milliseconds, about 24 days, gives `INT_MAX`: `docs/extern/os.h.md`, *The processes*.
 
 ## Functions
 

@@ -32,7 +32,7 @@ void os_process_kill(os_process_t *p)
 
 int os_process_wait(os_process_t *p, uint64_t nanos, int64_t *status)
 {
-    uint64_t deadline = nanos == OS_FOREVER ? OS_FOREVER : os_get_now() + nanos;
+    uint64_t deadline = os_get_deadline(nanos);
     DWORD waited = WaitForSingleObject(p->process, os_get_wait(deadline));
     DWORD code = 0;
 
