@@ -99,6 +99,7 @@ The test build `rules_cut_steps` sets these cuts:
 | `MOSL_CUT_LOCK_PATH` | `holders` | `os_lock` takes no name of UTF-8 on Windows, and no path past the limit of the system. |
 | `MOSL_CUT_ROUND` | `rooms` | A wait on a socket ends before its nanoseconds. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
+| `MOSL_CUT_WHOLE` | `refusals` | On Windows, a refused second `GetFullPathNameW` gives a path that is not whole. |
 
 ## The scale
 

@@ -25,7 +25,7 @@ constexpr uint64_t SHARE = 4;
 constexpr size_t LEVELS = 22;
 constexpr size_t LEVEL = 200;
 static const refusals_op_t *const GROUPS[] = {REFUSALS_FILES, REFUSALS_PATHS,
-    REFUSALS_SYSTEM, REFUSALS_SOCKETS, REFUSALS_PROCESSES};
+    REFUSALS_SYSTEM, REFUSALS_SOCKETS, REFUSALS_PROCESSES, REFUSALS_REST};
 
 static bool ended;
 static bool ended_told;
