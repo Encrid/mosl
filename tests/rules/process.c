@@ -39,6 +39,8 @@ int rules_child(int argc, char **argv)
     set_binary();
     if (!strcmp(argv[2], "exit") && argc == 4)
         return (atoi(argv[3]));
+    if (!strcmp(argv[2], "script"))
+        return (rules_script(argc, argv));
     if (!strcmp(argv[2], "args")) {
         for (int i = 3; i < argc; i++)
             fwrite(argv[i], 1, strlen(argv[i]) + 1, stdout);
