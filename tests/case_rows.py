@@ -114,13 +114,19 @@ def ended(running, text):
     return None if running['late'].is_set() else code, said
 
 
-def answer(signals, case, number, text):
+def prepared(case, number, text):
     if not text.strip():
-        return 'row %d:\ncase_rows.py: the row %d is empty\nrow %d done' % (number, number, number)
-    own = '%s/%d' % (case, number)
-    row = moved(tomllib.loads('row = ' + text)['row'], case, own)
+        return None
+    row = moved(tomllib.loads('row = ' + text)['row'], case, '%s/%d' % (case, number))
     Path(case, str(number)).mkdir(parents=True, exist_ok=True)
     placed(row)
+    return row
+
+
+def answer(signals, case, number, row):
+    if row is None:
+        return 'row %d:\ncase_rows.py: the row %d is empty\nrow %d done' % (number, number, number)
+    own = '%s/%d' % (case, number)
     helper, lacked = row.get('helper'), []
     beside = started(signals, helper, {}, True) if helper else None
     if helper:
@@ -147,7 +153,10 @@ def main():
     import signals
     rows = [line.rstrip('\n') for line in sys.stdin]
     with ThreadPoolExecutor(max(1, len(rows))) as pool:
-        texts = [pool.submit(answer, signals, sys.argv[1], number, text) for number, text in enumerate(rows, 1)]
+        # Each copy of a program ends before the first start. On POSIX, a start in 1 thread takes the open file of a copy
+        # in another thread into its child, and the system then refuses to start that program: ETXTBSY.
+        ready = list(pool.map(lambda one: prepared(sys.argv[1], *one), enumerate(rows, 1)))
+        texts = [pool.submit(answer, signals, sys.argv[1], number, row) for number, row in enumerate(ready, 1)]
         for text in texts:
             print(text.result(), flush=True)
 
