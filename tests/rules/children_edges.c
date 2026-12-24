@@ -26,11 +26,11 @@ constexpr size_t INPUT_MOST = 1 << 22;
 constexpr uint64_t BRIEF = OS_SECOND / 100;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
 constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
-constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
 
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
+constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr uint64_t WAIT_WRAP = 0x1'0000'0000 * 1'000'000;
 #else
 constexpr bool WINDOWS = false;
