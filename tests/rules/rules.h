@@ -77,6 +77,10 @@ void rules_join(char *path, const char *folder, const char *name);
 
 void rules_fill(rules_run_t *run, char *bytes, size_t len);
 
+void rules_put(const char *name, const char *value);
+
+bool rules_copy(const char *from, const char *to);
+
 void rules_refuse(const char *call, unsigned at);
 
 void rules_plan(const char *calls);
@@ -92,6 +96,8 @@ void rules_check_flags(rules_run_t *run);
 void rules_check_sizes(rules_run_t *run);
 
 void rules_check_clock(rules_run_t *run);
+
+void rules_check_waits(rules_run_t *run);
 
 void rules_check_order(rules_run_t *run);
 
@@ -121,5 +127,47 @@ void rules_check_watch(rules_run_t *run);
 void rules_check_children(rules_run_t *run);
 
 int rules_script(int argc, char **argv);
+
+void rules_check_tree(rules_run_t *run);
+
+void rules_check_search(rules_run_t *run);
+
+void rules_check_system(rules_run_t *run);
+
+void rules_check_output(rules_run_t *run);
+
+void rules_check_forms(rules_run_t *run);
+
+void rules_check_libraries(rules_run_t *run);
+
+void rules_check_stacks(rules_run_t *run);
+
+void rules_check_replace(rules_run_t *run);
+
+void rules_check_holders(rules_run_t *run);
+
+void rules_check_rooms(rules_run_t *run);
+
+void rules_check_edges(rules_run_t *run);
+
+void rules_check_starts(rules_run_t *run);
+
+void rules_check_signals(rules_run_t *run);
+
+int rules_out(int argc, char **argv);
+
+int rules_signalled(int argc, char **argv);
+
+int rules_holder(int argc, char **argv);
+
+int rules_deep(int argc, char **argv);
+
+int rules_said(int argc, char **argv);
+
+int rules_shown(int argc, char **argv);
+
+int rules_stall(int argc, char **argv);
+
+int rules_brief(int argc, char **argv);
 
 #endif

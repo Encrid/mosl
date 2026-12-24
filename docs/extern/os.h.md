@@ -96,9 +96,9 @@ What `os_process_start` needs: `struct os_process_start`.
 | Field | Type | Content |
 | --- | --- | --- |
 | `argv` | `const char *const *` | The arguments, with `nullptr` after the last. `argv[0]` names the program. |
-| `folder` | `const char *` | The working folder of the process. |
-| `env` | `const char *const *` | The variables that change, each as `NAME=value`, with `nullptr` after the last. |
-| `unset` | `const char *const *` | The names of the variables that go, with `nullptr` after the last. |
+| `folder` | `const char *` | The working folder of the process, or `nullptr` for the folder of the caller. |
+| `env` | `const char *const *` | The variables that change, each as `NAME=value`, with `nullptr` after the last. Or `nullptr` for none. |
+| `unset` | `const char *const *` | The names of the variables that go, with `nullptr` after the last. Or `nullptr` for none. |
 | `errors_apart` | `bool` | `true`: the errors go into a pipe of their own. `false`: they go into the pipe of the output. |
 | `signals` | `bool` | `true`: `os_process_signal` can reach the process. `false`: each signal to it gives -1. |
 | `ignore_interrupt` | `bool` | `true`: the process starts with the interrupt ignored. `false`: it starts with the default action of the interrupt. |
@@ -196,7 +196,7 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 | `os_folder_set` | Moves the process into `folder`, so that relative paths start in `folder`. Gives 0 on success. |
 | `os_folder_make` | Makes `folder`, and each folder above it that is not there. Gives 0 on success, also when `folder` is there already. |
 | `os_folder_open` | Opens the folder `path`, so that the caller can list it and read its files, as *The folders* tells. Gives `nullptr` if no folder of `path` opens. |
-| `os_folder_read_entry` | Gives the name of the next entry of the folder, and sets `*is_folder` to true if the entry is a folder. It skips `.` and `..`. The entries come in the order of the file system, which differs by system and by file system. Thus a caller that needs an order sorts the names. The name stays valid until the next call. Gives `nullptr` after the last entry. |
+| `os_folder_read_entry` | Gives the name of the next entry of the folder, and sets `*is_folder` to true if the entry is a folder. On Linux and macOS, a link to nothing is no folder. It skips `.` and `..`. The entries come in the order of the file system, so a caller that needs an order sorts the names. The name stays valid until the next call. Gives `nullptr` after the last entry. |
 | `os_folder_read_file` | Reads the whole file `name` of the folder. It gives the bytes, then one zero byte, and sets `*len` to the count of the bytes. The bytes belong to the folder: they stay valid until its next read or its close, and the caller does not free them. `name` is one name of the folder, with no separator. Gives `nullptr` if the file does not open or read, or if it is a folder. |
 | `os_folder_entry_size` | Gives 0, and sets `*size` to the size in bytes of the file `name`, as *The folders* tells. It reads no byte of the file. `name` is one name of the folder, with no separator. Gives -1 and keeps `*size` if no file of `name` is there, if it is a folder, or if the call fails. |
 | `os_folder_close` | Closes a folder, and frees its bytes. A null `f` does nothing. |
@@ -496,7 +496,9 @@ Thus one thread reads the two pipes, and no pipe fills while the thread waits fo
 | -2 | `nanos` passed, and no byte came. |
 
 `os_process_wait` waits up to `nanos` nanoseconds for the end of the process. With `OS_FOREVER`, it has no time limit.
-On Linux and macOS, a read and a wait count in whole milliseconds, so `nanos` rounds up to a millisecond.
+A read and a wait count in whole milliseconds, so `nanos` rounds up to a millisecond.
+A wait with a limit ends after at most about 24 days on Linux and macOS, and 49 days on Windows.
+On Linux and macOS, a signal that the caller catches ends no read, no write and no wait of a process.
 
 | Result of `os_process_wait` | Meaning |
 | --- | --- |
@@ -524,7 +526,10 @@ The signals of the process at its start:
 
 ## The files
 
-Each call on a path takes a path past the limit of the system, as `os_folder_open` does: *The folders*.
+Each call on a path takes a path past the limit of the system, as `os_folder_open` does: *The folders*. `os_lock` does this too.
+Each path is UTF-8 on each system.
+No call keeps a file or a folder open after its end. Only an open folder, a watch and a lock do, until the call that ends them.
+A call that fails keeps nothing open, and the same call can work later.
 
 `os_file_write` makes the file `path`, or replaces all its bytes. The folder of the file must be there.
 
@@ -647,7 +652,7 @@ It gives `nullptr` if the variable is not there, or if the copy fails.
 - A name with a separator is a path. The call gives it if it is a file with an execute bit, or on Windows a file.
 - Else the call looks in each folder of the `PATH` of the caller, in order.
 - On Windows, if `name` has no extension, it tries `name` with each extension of `PATHEXT`, in order, and then `name` alone. With no `PATHEXT`, it tries no extension.
-- It looks in the current folder only if `PATH` names it.
+- It looks in the current folder only if `PATH` names it. On Linux and macOS, an empty item of `PATH` names it, and on Windows such an item names nothing.
 
 ## The base folders
 
@@ -686,7 +691,7 @@ The sources of the base folders:
 
 `os_output_write` writes all the bytes to the standard output, with no change and no text mode. Thus a line end stays `\n`, also on Windows.
 
-- On Linux and macOS, `write` runs until each byte is out. If a signal stops a write, the call writes the rest.
+- On Linux and macOS, `write` runs until each byte is out. If a signal stops a write, the call writes the rest. A `SIGPIPE` that waited before the call still waits after it.
 - On Windows, `WriteFile` writes the bytes to a pipe or to a file.
 - A console of Windows gets `WriteConsoleW`, after the turn of the bytes from UTF-8 into UTF-16. Thus a path in UTF-8 shows right.
 - The bytes of one call go out with one call of the system when the system takes them all at once.
@@ -703,7 +708,7 @@ Each socket is of IPv4. The layer opens no socket of IPv6.
 - A datagram longer than the `len` of `os_udp_receive` is lost, and the receive gives -1. Thus a caller gives room for the largest datagram that it reads.
 - On Linux and macOS, `os_udp_open` gives the socket a room of 65536 bytes to send. Thus macOS sends a datagram of up to `OS_DATAGRAM_MOST` bytes.
 - On Windows, a datagram that came back from a port with no socket does not end the reads of the socket.
-- A read of TCP gives -1 when the other end closed the connection, and when the connection failed. The caller closes the socket.
+- A read of TCP gives -1 when the other end closed the connection, and when the connection failed. The caller closes the socket. A caller gives room for 1 byte or more, because a read of 0 bytes can give -1 too.
 - A write to a connection that the other end closed gives -1, and sends no signal to the process.
 - `os_tcp_connect` only starts the connection. `os_tcp_wait_connect` tells when it is made. A connection that the system refuses at once gives `nullptr`.
 - The layer sets no option of reuse. A port that a closed connection held can stay taken for a time.

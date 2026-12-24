@@ -51,15 +51,6 @@ static void add(texts_t *t, bool err, const char *bytes, size_t len)
     *at += len;
 }
 
-static void put_variable(const char *name, const char *value)
-{
-#ifdef _WIN32
-    _putenv_s(name, value);
-#else
-    setenv(name, value, 1);
-#endif
-}
-
 // Each part of the script is a letter and a number. The child writes `number`
 // times the letter: o and p go to the output, and e and f to the errors.
 static void make_parts(child_t *c, bool apart)
@@ -92,7 +83,7 @@ static void make_variables(child_t *c)
         "kept;"};
 
     for (size_t i = 0; i < VARIABLES; i++) {
-        put_variable(NAMES[i], "kept");
+        rules_put(NAMES[i], "kept");
         add(&c->want, false, VALUES[i], strlen(VALUES[i]));
     }
     snprintf(c->set, sizeof(c->set), "%s=new", NAMES[1]);

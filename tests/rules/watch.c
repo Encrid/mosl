@@ -16,6 +16,11 @@ constexpr uint64_t STEPS_BURST = 100;
 constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
 constexpr uint64_t WAIT_CUT = OS_SECOND / 4;
 constexpr uint64_t MISS_SHARE = 8;
+#ifdef __linux__
+constexpr bool ORDERED = true;
+#else
+constexpr bool ORDERED = false;
+#endif
 static const char *const PLACES[LEVELS] = {"", "a/", "a/b/", "a/b/c/"};
 
 typedef enum {
@@ -40,6 +45,8 @@ typedef struct {
     entry_t files[FILES_MOST];
     size_t count;
     size_t depth;
+    size_t last;
+    int64_t early;
     int64_t deep;
     int64_t strange;
 } watch_t;
@@ -76,6 +83,10 @@ static void note(watch_t *t, const char *name)
     for (size_t i = 0; i < t->count; i++) {
         if (strcmp(t->files[i].name, name))
             continue;
+        if (!t->files[i].came && i >= LEVELS) {
+            t->early += i < t->last;
+            t->last = i;
+        }
         t->files[i].came = true;
         known = true;
     }
@@ -218,6 +229,10 @@ static void check_names(watch_t *t)
         count_missing(t), 0);
     rules_expect(t->run, "the names past the depth", t->deep, 0);
     rules_expect(t->run, "the names that no change made", t->strange, 0);
+    // The files of the rule have numbers in the order in which it makes them.
+    if (ORDERED)
+        rules_expect(t->run, "the new names that come out of their order",
+            t->early, 0);
 }
 
 // The end 0 removes the folder. The ends 1 and 2 move it, to a name of the
