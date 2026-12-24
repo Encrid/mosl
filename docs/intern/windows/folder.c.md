@@ -12,6 +12,9 @@ This file holds the folder calls for Windows.
 2. For each `\` after the root, `os_folder_make` ends the path there for a moment, and `CreateDirectoryW` makes that folder.
 3. At the end, `CreateDirectoryW` makes the last folder.
 4. `ERROR_ALREADY_EXISTS` is not an error if `GetFileAttributesW` finds a folder at the path.
+5. A link to a folder has the attributes of a folder, also when its target is gone. So for a link, `os_get_whole_info` of `src/windows/entry.c` must also open the target. A link that hangs gives -1.
+
+The define `MOSL_CUT_HANGS` leaves out step 5. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 ## Functions
 
