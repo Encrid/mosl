@@ -135,7 +135,9 @@ uint64_t rules_next(rules_run_t *run)
     run->state = z;
     z = (z ^ (z >> 30)) * 0xBF58'476D'1CE4'E5B9;
     z = (z ^ (z >> 27)) * 0x94D0'49BB'1331'11EB;
-    return (z ^ (z >> 31));
+    z ^= z >> 31;
+    run->inputs = (run->inputs ^ z) * PRIME;
+    return (z);
 }
 
 uint64_t rules_start(uint64_t seed)
@@ -158,6 +160,7 @@ void rules_check_streams(rules_run_t *run)
 
     for (int i = 0; i < 4; i++)
         first[i] = rules_next(&a);
+    run->inputs = a.inputs;
     for (int i = 0; i < 4; i++) {
         one = rules_next(&b);
         for (int j = 0; j < 4; j++)
@@ -221,6 +224,7 @@ static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
     run->folder = folder;
     run->state = rules_start(run->seed);
     run->digest = BASIS;
+    run->inputs = BASIS;
     run->hits = 0;
     if (os_folder_make(folder))
         rules_expect(run, "a folder of the seed", -1, 0);
@@ -275,11 +279,21 @@ static void tell_counts(const rules_rule_t *rule, const uint64_t *counts,
         printf("%s: holds for %" PRIu64 " seeds\n", rule->name, counts[0]);
 }
 
+// 1 digest for each seed, over each number that the generator gave.
+static void tell_inputs(const uint64_t *inputs, uint64_t count)
+{
+    printf("inputs:");
+    for (uint64_t i = 0; i < count && i < RULES_SEEDS; i++)
+        printf(" %016" PRIx64, inputs[i]);
+    printf("\n");
+}
+
 // The rows of one rule have one true input. The first row that holds runs the
 // seeds, and each later row of the process gives its counts again.
 static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
 {
     static uint64_t held[sizeof(RULES) / sizeof(RULES[0])][3];
+    static uint64_t inputs[sizeof(RULES) / sizeof(RULES[0])][RULES_SEEDS];
     uint64_t *kept = held[rule - RULES];
     FILE *file = !cut && kept[0] ? nullptr : fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
@@ -288,13 +302,17 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
     uint64_t none = 0;
     uint64_t reached[RULES_REACH] = {};
 
-    if (!cut && kept[0])
+    if (!cut && kept[0]) {
+        tell_inputs(inputs[rule - RULES], kept[0]);
         return (tell_counts(rule, kept, kept[2], 0), 0);
+    }
     if (!file)
         return (printf("%s", USAGE), 2);
     while (fscanf(file, "%" SCNu64, &run.seed) == 1) {
-        counts[0]++;
         counts[1] += !check_seed(rule, &run, folder);
+        if (counts[0] < RULES_SEEDS)
+            inputs[rule - RULES][counts[0]] = run.inputs;
+        counts[0]++;
         total = (total ^ run.digest) * PRIME;
         for (unsigned k = 0; k < RULES_REACH; k++)
             reached[k] += (run.hits >> k) & 1;
@@ -309,6 +327,7 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
         kept[0] = counts[0];
         kept[2] = total;
     }
+    tell_inputs(inputs[rule - RULES], counts[0]);
     tell_counts(rule, counts, total, none);
     return (0);
 }

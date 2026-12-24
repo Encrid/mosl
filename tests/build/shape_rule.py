@@ -1,6 +1,7 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
+import hashlib
 import random
 import shutil
 import subprocess
@@ -68,6 +69,13 @@ def drawn(seed, home):
     return defines, tree
 
 
+def digest_of(home, defines):
+    whole = hashlib.sha256(' '.join(defines).encode())
+    for path in sorted([*(home / 'src').iterdir(), *(home / 'include').iterdir()]):
+        whole.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
+    return whole.hexdigest()[:16]
+
+
 def preprocessed(zig, home, command):
     done = subprocess.run([zig, 'cc', '-E', '-P'] + command, cwd=home, capture_output=True, text=True)
     return done.stdout if done.returncode == 0 else 'error: ' + done.stderr
@@ -83,6 +91,7 @@ def filled(zig, needed, memo):
 
 def planned(build, scan, zig, home, seed, counts):
     defines, tree = drawn(seed, home)
+    counts['inputs'].append(digest_of(home, defines))
     plain = ['src/c%d.c' % n for n in range(COUNT)]
     clean = {'root': home.as_posix(), 'sources': plain, 'plain': plain, 'include': ['-Iinclude'],
              'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': [], 'zig': zig}
@@ -119,7 +128,9 @@ def cut(build, scan, mode):
 
 
 def main():
-    root, zig, seeds, work = Path(sys.argv[1]), sys.argv[2], [int(one) for one in sys.argv[3].split(',')], Path(sys.argv[4])
+    root, zig, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4])
+    given = Path(sys.argv[3]).read_text(encoding='utf-8') if Path(sys.argv[3]).is_file() else sys.argv[3]
+    seeds = [int(one) for one in given.replace(',', ' ').split()]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
     import scan
@@ -130,7 +141,7 @@ def main():
         print('row %d:' % (number + 1), flush=True)
         scan.used, build.changed_in, scan.system_read = kept
         cut(build, scan, mode)
-        counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0}, [], 0
+        counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0, 'inputs': []}, [], 0
         plans = [planned(build, scan, zig, work / 'shape' / str(seed), seed, counts) for seed in seeds]
         filled(zig, [command for pairs in plans for pair in pairs for command in pair[:2]], memo)
         for pairs in plans:
@@ -138,6 +149,7 @@ def main():
             failed, failing = failed + found, failing + bool(found)
         for one in failed[:3]:
             print(one)
+        print('inputs: ' + ' '.join(counts['inputs']))
         print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps' % (
             mode, len(seeds), len(failed), failing, counts['drops'], counts['moves'], counts['system']))
         print('the shape rule, %s: fails in every seed: %s' % (mode, 'yes' if failing == len(seeds) else 'no'))

@@ -28,7 +28,9 @@ It holds the parts that these runs share.
 ## The test sources
 
 A test source is a file `.c` of `tests` that an artifact of the kind `program`, `library` or `archive` compiles.
-Only the run of the leaks asks for the test sources: `.toolchain/docs/leaks.py.md`, *What it counts*.
+The run of the leaks asks for the test sources: `.toolchain/docs/leaks.py.md`, *What it counts*.
+The run of the branches asks for the test sources of each kind (`EVERY`), and copies none.
+It takes only those that read a header with no probe: `.toolchain/docs/branches.py.md`, *A file with no probe*.
 `copied` then copies the whole folder of each test source, so that a copy still finds a header beside it.
 A source of a different kind, for example a module of a kind of the project, gets no copy and no count.
 
@@ -221,7 +223,7 @@ Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 secon
 | `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it and keeps it in `folder`. The dump holds the use of the key in `<folder>/locks`, and 1 use `dumps.<n>`. |
 | `dumping(jobs, told, kept, width)` | Sets the count of the uses `dumps.<n>` to the jobs, and writes the first and the last line of the phase. It runs the thread of `told`: *The dump phase*. |
 | `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. The count of the kept trees takes no key of `UNSCANNED`. Then it runs `pruned`. |
-| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. |
+| `each(config, values, use, tests, picked)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, from `dumps`. With `picked`, only the jobs whose source and command pass this function get a tree. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
 | `copied(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |
