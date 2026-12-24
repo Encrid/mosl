@@ -205,30 +205,6 @@ With `tables = true` in `[test]`, `test` also stops for a group that breaks one 
 
 A project states `tables = true` when its cases follow *Test a part*.
 
-### The table of the processes
-
-A group keeps its cases of their own process as rows of 1 table, so that it has few cases.
-The table runs `tests/case_rows.py` with `{case}` and `{toolchain}/tools`.
-The input of a row is an inline table of TOML with the keys of 1 case.
-These keys are `run`, `env`, `fail`, `hold`, `folders`, `files`, `stdin`, `script`, `ignore` and `helper`.
-In `folders`, each item is the path of a program. Each text that starts with the case folder gets the folder `<case>/<n>` of its row.
-
-`tests/case_rows.py` runs each row as such a case, in a process of its own, at the same time as the other rows.
-It makes the files and the folders of all rows before it starts the first process.
-It starts the process, the script and the signals with `.toolchain/tools/signals.py`, as `test` does. It sets `C23_FAIL` from `fail` and `hold`.
-
-The answer of a row is the line `status <code>`, then each line of the output of its command that is not empty. A command that does not end in 110 seconds gives `status None`.
-The answer drops the lines `row <n>:` and `row <n> done` of the command, so the command can be a table too.
-In the answer, the folder of the row is the case folder again. So a row answers the same at each place in the table.
-
-The `claims` of a helper hold lines of its own output. For each such line that the helper does not write, the answer gets `case_rows.py: the helper lacks <line>`.
-
-A helper that does not end in 110 seconds gives `case_rows.py: the helper lacks its end`. A helper claims only `line`. For each other key, the answer gets `case_rows.py: the helper claims <key>, not only line`.
-So a row with a helper claims `lacks = ["case_rows.py: the helper "]`. A helper can end with its resources held on purpose, so `--leaks` counts no helper.
-
-A row claims `status <code>` as a line. A status that must not be 0 is `matches = ["(?m)^status -?[1-9][0-9]*$"]`, so a command that does not end fails.
-The table states `sweep` with each function of the `fail` and `hold` of its rows. So it runs on the copy of the code in which calls can fail.
-
 ## Groups
 
 A group is a file of cases in `tests/cases`, or in a folder of `tests/cases`.
