@@ -11,6 +11,7 @@ constexpr uint64_t THREADS_MOST = 6;
 constexpr uint64_t FILES_MOST = 3;
 constexpr uint64_t WAIT_MOST = 3'000'000;
 constexpr uint64_t STEP_BACK = 1000;
+constexpr uint64_t HELD = 1'000'000;
 
 static uint64_t read_now(const rules_shared_t *shared, uint64_t at)
 {
@@ -165,6 +166,9 @@ static void check_turns(rules_run_t *run, rules_shared_t *shared,
     os_mutex_lock(shared->mutex);
     started = start_turns(slots, threads, count);
     check_ids(run, slots, count);
+    os_event_wait(slots[0].told, HELD);
+    rules_expect(run, "the turns while a different thread holds the mutex",
+        (int64_t)shared->count, 0);
     os_mutex_unlock(shared->mutex);
     for (uint64_t i = 0; i < count; i++) {
         if (threads[i])

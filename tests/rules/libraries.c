@@ -16,6 +16,14 @@ constexpr int ANSWER = 42;
 static const char *const NOWHERE[] = {"mosl_no_library", "no/such/library",
     "no\\such\\library"};
 
+#ifdef _WIN32
+static const char *const BARE[] = {"kernel32", "ntdll.dll", "ws2_32.dll"};
+#elifdef __linux__
+static const char *const BARE[] = {"libc.so.6", "libm.so.6"};
+#else
+static const char *const BARE[] = {"libSystem.B.dylib"};
+#endif
+
 typedef struct {
     char path[RULES_PATH];
     void *handles[COPIES];
@@ -94,6 +102,21 @@ static void check_beside(rules_run_t *run, const char *folder)
 #endif
 }
 
+// The search of the system finds a bare name, and a path would not.
+static void check_bare(rules_run_t *run)
+{
+    const char *name = BARE[rules_below(run, sizeof(BARE) / sizeof(*BARE))];
+    void *lib = os_lib_open(name);
+
+    rules_expect(run, "an open of a library by its bare name", lib != nullptr,
+        1);
+    if (!lib)
+        return;
+    rules_expect(run, "a pin of a library by its bare name", os_lib_pin(name),
+        0);
+    os_lib_close(lib);
+}
+
 static void check_nowhere(rules_run_t *run)
 {
     char name[RULES_NAME] = {};
@@ -139,6 +162,7 @@ void rules_check_libraries(rules_run_t *run)
     }
     if (folder)
         check_beside(run, folder);
+    check_bare(run);
     check_nowhere(run);
     free(folder);
 }
