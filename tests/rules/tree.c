@@ -157,7 +157,7 @@ static void make_base(tree_t *t)
         whole ? whole : run->folder);
 
     free(whole);
-    t->deep = run->seed % 4 == 3;
+    t->deep = rules_turn(run) % 4 == 3;
     for (size_t i = 0; t->deep && i < DEEP_LEVELS; i++)
         at += (size_t)snprintf(t->base + at, TREE_PATH - at, "/%0*d", ZEROS,
             0);

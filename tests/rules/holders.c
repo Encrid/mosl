@@ -224,7 +224,7 @@ static void put_paths(holders_t *h)
         : "");
 
     free(whole);
-    h->deep = h->run->seed % 2;
+    h->deep = rules_turn(h->run) % 2;
     rules_reach(h->run, h->deep ? 4 : 5);
     for (size_t i = 0; h->deep && i < LEVELS; i++)
         at += (size_t)snprintf(folder + at, sizeof(folder) - at, "/%0200d", 0);

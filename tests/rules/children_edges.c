@@ -463,7 +463,7 @@ static bool copy_self(edges_t *e)
         snprintf(e->folder, sizeof(e->folder), "%s/bin", folder);
         snprintf(e->name, sizeof(e->name), "mosl_copy%s", end);
         rules_join(path, e->folder, e->name);
-        made = e->run->seed % PARTS || (!os_folder_make(e->folder)
+        made = rules_turn(e->run) % PARTS || (!os_folder_make(e->folder)
             && rules_copy(self, path));
     }
     free(self);
@@ -487,18 +487,18 @@ void rules_check_starts(rules_run_t *run)
     if (!rules_expect(run, "a second name of the program", copy_self(&e), 1))
         return;
     ring(true);
-    if (run->seed % PARTS == 0) {
+    if (rules_turn(run) % PARTS == 0) {
         check_names(&e);
         check_case(&e);
-    } else if (run->seed % PARTS == 1)
+    } else if (rules_turn(run) % PARTS == 1)
         check_crowd(&e);
-    else if (run->seed % PARTS == 2)
+    else if (rules_turn(run) % PARTS == 2)
         check_kills(&e);
     else {
         check_short(&e);
         check_long(&e);
     }
     ring(false);
-    if (run->seed % PARTS == 3)
+    if (rules_turn(run) % PARTS == 3)
         check_streams(&e);
 }

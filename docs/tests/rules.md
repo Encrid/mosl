@@ -15,6 +15,9 @@ The rows with a digest, in the table of the processes of `rules.toml`, read the 
 Each seed runs in a folder of its own, `<folder>/<rule>_<seed>`. A rule with a digest runs the seed again in `<folder>/<rule>_<seed>_again`.
 The digest is FNV-1a over the result of each check, and over the lengths, bits and kinds that the rule makes. It holds no time, no address and no id of a thread.
 
+The line `inputs: ` gives a second digest for each seed. It is a hash of each check, of each answer of the tested code, and of the inputs that `rules_took` tells.
+It holds no seed, no path and no time. A generator that draws a constant gives the same digest for each seed, so the claim `inputs = true` then fails.
+
 ## The rules
 
 Each rule checks the statements of `docs/extern/os.h.md` that the table names.

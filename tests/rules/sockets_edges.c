@@ -72,7 +72,7 @@ static void check_back(rules_run_t *run, os_socket_t *a, os_socket_t *b)
         && !os_socket_get_address(a, &back), 1);
     os_socket_close(gone);
     rules_fill(run, room, len);
-    for (unsigned i = 0; i < 1 + run->seed % 3; i++)
+    for (unsigned i = 0; i < 1 + rules_turn(run) % 3; i++)
         rules_expect(run, "a send to no socket", os_udp_send(a, &at, room,
             len), (int64_t)len);
     (void)os_socket_wait(a, NO_WAIT);
@@ -144,7 +144,7 @@ static void check_connection(rules_run_t *run)
     os_socket_close(client);
     os_socket_close(listener);
     os_socket_close(nullptr);
-    if (run->seed % 16)
+    if (rules_turn(run) % 16)
         return;
     rules_reach(run, 3);
     client = os_tcp_connect(&at);

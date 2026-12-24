@@ -88,7 +88,7 @@ void rules_check_environment(rules_run_t *run)
 
     for (size_t i = 0; i < ENV_NAMES; i++) {
         snprintf(slots[i].name, sizeof(slots[i].name),
-            "MOSL_RULE_%" PRIu64 "_%zu", run->seed, i);
+            "MOSL_RULE_%" PRIu64 "_%zu", rules_turn(run), i);
         rules_put(slots[i].name, nullptr);
     }
     for (size_t step = 0; step < ENV_STEPS; step++)

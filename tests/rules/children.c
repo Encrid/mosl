@@ -168,7 +168,7 @@ static void check_ended(child_t *c, os_process_t *p, int64_t want)
 static void check_script(child_t *c)
 {
     bool apart = rules_below(c->run, 2);
-    bool full = c->run->seed % 4 == 0;
+    bool full = rules_turn(c->run) % 4 == 0;
     texts_t got = {};
     int end = -1;
     os_process_t *p;
@@ -210,7 +210,7 @@ static void check_held(child_t *c)
     os_process_t *p = start(c, "hold", false);
     const char *bytes = nullptr;
     size_t len = 0;
-    unsigned act = (unsigned)(c->run->seed / 4 % 3);
+    unsigned act = (unsigned)(rules_turn(c->run) / 4 % 3);
 
     if (!p)
         return;
@@ -297,7 +297,7 @@ void rules_check_children(rules_run_t *run)
     check_script(&c);
     c.argv[3] = nullptr;
     check_held(&c);
-    if (run->seed % 4 == 1 || run->cut == 4) {
+    if (rules_turn(run) % 4 == 1 || run->cut == 4) {
         rules_reach(run, 6);
         check_refused(&c);
     }

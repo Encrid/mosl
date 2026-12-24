@@ -179,7 +179,8 @@ static void step(watch_t *t, uint64_t k)
         : rules_below(t->run, LEVELS);
     act_t act = (act_t)rules_below(t->run, 4);
     size_t at = 1 + rules_below(t->run, t->count - 1);
-    bool skip = t->run->cut == 2 && k == 2 && t->run->seed % MISS_SHARE == 0;
+    bool skip = t->run->cut == 2 && k == 2
+        && rules_turn(t->run) % MISS_SHARE == 0;
 
     if (k == 1)
         rules_reach(t->run, 4);
@@ -189,7 +190,7 @@ static void step(watch_t *t, uint64_t k)
         level = 0;
     if (k == 3) {
         at = 0;
-        act = (act_t)(1 + t->run->seed % 3);
+        act = (act_t)(1 + rules_turn(t->run) % 3);
     }
     if (act == ACT_NEW && t->count < FILES_MOST)
         change(t, act, add_file(t, level), skip);
@@ -212,7 +213,7 @@ static void take_late(watch_t *t)
 
 static void check_names(watch_t *t)
 {
-    bool burst = t->run->seed % 4 == 1;
+    bool burst = rules_turn(t->run) % 4 == 1;
     uint64_t steps = burst ? STEPS_BURST : STEPS_FEW;
     char path[RULES_PATH];
 
@@ -241,7 +242,7 @@ static void check_end(watch_t *t)
 {
     static const char *const NAMES[] = {"", "wetched", "watched_no_more",
         "beside_moved"};
-    size_t end = t->run->seed / 4 % 4;
+    size_t end = rules_turn(t->run) / 4 % 4;
     bool stays = end == 3;
     char from[RULES_PATH];
     char to[RULES_PATH];
