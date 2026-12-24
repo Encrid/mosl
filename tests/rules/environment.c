@@ -20,7 +20,7 @@ typedef struct {
     bool set;
 } env_slot_t;
 
-static void env_put(const char *name, const char *value)
+void rules_put(const char *name, const char *value)
 {
 #ifdef _WIN32
     _putenv_s(name, value ? value : "");
@@ -75,7 +75,7 @@ static void env_step(rules_run_t *run, env_slot_t *slot, size_t step,
         rules_reach(run, 0);
     *skipped = *skipped || skip;
     if (!skip)
-        env_put(slot->name, set ? slot->value : nullptr);
+        rules_put(slot->name, set ? slot->value : nullptr);
     slot->set = set;
     rules_expect(run, "a variable that os_env_get gives as the model",
         env_matches(slot), 1);
@@ -89,11 +89,11 @@ void rules_check_environment(rules_run_t *run)
     for (size_t i = 0; i < ENV_NAMES; i++) {
         snprintf(slots[i].name, sizeof(slots[i].name),
             "MOSL_RULE_%" PRIu64 "_%zu", run->seed, i);
-        env_put(slots[i].name, nullptr);
+        rules_put(slots[i].name, nullptr);
     }
     for (size_t step = 0; step < ENV_STEPS; step++)
         env_step(run, &slots[rules_below(run, ENV_NAMES)], step,
             &skipped);
     for (size_t i = 0; i < ENV_NAMES; i++)
-        env_put(slots[i].name, nullptr);
+        rules_put(slots[i].name, nullptr);
 }

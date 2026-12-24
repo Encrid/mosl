@@ -32,15 +32,28 @@ static void set_binary(void)
 #endif
 }
 
+typedef struct {
+    const char *name;
+    int (*run)(int argc, char **argv);
+} child_mode_t;
+
+static const child_mode_t MODES[] = {
+    {"script", rules_script}, {"out", rules_out}, {"signal", rules_signalled},
+    {"deep", rules_deep},
+    {"brief", rules_brief},
+};
+
 int rules_child(int argc, char **argv)
 {
     int c = 0;
 
     set_binary();
+    for (size_t i = 0; i < sizeof(MODES) / sizeof(MODES[0]); i++) {
+        if (!strcmp(argv[2], MODES[i].name))
+            return (MODES[i].run(argc, argv));
+    }
     if (!strcmp(argv[2], "exit") && argc == 4)
         return (atoi(argv[3]));
-    if (!strcmp(argv[2], "script"))
-        return (rules_script(argc, argv));
     if (!strcmp(argv[2], "args")) {
         for (int i = 3; i < argc; i++)
             fwrite(argv[i], 1, strlen(argv[i]) + 1, stdout);
