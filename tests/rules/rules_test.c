@@ -12,6 +12,11 @@
 #include "rules.h"
 #include "sweep.h"
 
+#ifdef MOSL_TEST_BUILD
+constexpr bool CUT_BUILD = true;
+#else
+constexpr bool CUT_BUILD = false;
+#endif
 constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
 constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
@@ -288,57 +293,58 @@ static void tell_inputs(const uint64_t *inputs, uint64_t count)
     printf("\n");
 }
 
-// The rows of one rule have one true input. The first row that holds runs the
-// seeds, and each later row of the process gives its counts again.
+// A cut must break the rule. So a run with a cut, or of a build with a cut,
+// stops at the first seed that breaks it: the later seeds would tell no more.
 static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut)
 {
-    static uint64_t held[sizeof(RULES) / sizeof(RULES[0])][3];
-    static uint64_t inputs[sizeof(RULES) / sizeof(RULES[0])][RULES_SEEDS];
-    uint64_t *kept = held[rule - RULES];
-    FILE *file = !cut && kept[0] ? nullptr : fopen(seeds, "r");
+    FILE *file = fopen(seeds, "r");
     rules_run_t run = {.rule = rule->name, .cut = cut};
+    uint64_t inputs[RULES_SEEDS] = {};
     uint64_t total = BASIS;
     uint64_t counts[2] = {0, 0};
-    uint64_t none = 0;
     uint64_t reached[RULES_REACH] = {};
+    bool stops = cut || CUT_BUILD;
 
-    if (!cut && kept[0]) {
-        tell_inputs(inputs[rule - RULES], kept[0]);
-        return (tell_counts(rule, kept, kept[2], 0), 0);
-    }
     if (!file)
         return (printf("%s", USAGE), 2);
-    while (fscanf(file, "%" SCNu64, &run.seed) == 1) {
+    while (!(stops && counts[1]) && fscanf(file, "%" SCNu64, &run.seed) == 1) {
         counts[1] += !check_seed(rule, &run, folder);
         if (counts[0] < RULES_SEEDS)
-            inputs[rule - RULES][counts[0]] = run.inputs;
+            inputs[counts[0]] = run.inputs;
         counts[0]++;
         total = (total ^ run.digest) * PRIME;
         for (unsigned k = 0; k < RULES_REACH; k++)
             reached[k] += (run.hits >> k) & 1;
     }
-    if (!feof(file))
+    if (!(stops && counts[1]) && !feof(file))
         counts[0] = 0;
     fclose(file);
     if (!counts[0])
         return (printf("%s", USAGE), 2);
-    none = told_reach(rule, reached, counts[0]);
-    if (!cut && !counts[1] && !none) {
-        kept[0] = counts[0];
-        kept[2] = total;
-    }
-    tell_inputs(inputs[rule - RULES], counts[0]);
-    tell_counts(rule, counts, total, none);
+    tell_inputs(inputs, counts[0]);
+    tell_counts(rule, counts, total, told_reach(rule, reached, counts[0]));
     return (0);
 }
 
+// `cut` runs each cut of the rule. A cut that the rule does not find gives the
+// line of a rule that holds.
+static int check_cuts(const rules_rule_t *rule, char *folder)
+{
+    int status = 0;
+
+    for (unsigned cut = 1; !status && cut <= rule->cuts; cut++) {
+        printf("%s: the cut %u\n", rule->name, cut);
+        status = check_rule(rule, folder, cut);
+    }
+    return (status);
+}
+
+// Gives the number of the cut of a word `cut<n>`, or 0 for a different word.
 static unsigned cut_of(const char *word, unsigned cuts)
 {
     char *end = nullptr;
     unsigned long number = 0;
 
-    if (!strcmp(word, "cut"))
-        return (cuts ? 1 : 0);
     if (strncmp(word, "cut", 3) || !word[3])
         return (0);
     number = strtoul(word + 3, &end, 10);
@@ -347,18 +353,20 @@ static unsigned cut_of(const char *word, unsigned cuts)
 
 static int run(int argc, char **argv)
 {
+    const rules_rule_t *rule = nullptr;
     unsigned cut = 0;
 
-    if (argc != 3 && argc != 4)
-        return (printf("%s", USAGE), 2);
-    for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
-        if (strcmp(argv[2], RULES[i].name))
-            continue;
-        cut = argc == 4 ? cut_of(argv[3], RULES[i].cuts) : 0;
-        if (argc == 4 && !cut)
-            break;
-        return (check_rule(&RULES[i], argv[1], cut));
+    for (size_t i = 0; argc > 2 && i < sizeof(RULES) / sizeof(RULES[0]); i++) {
+        if (!strcmp(argv[2], RULES[i].name))
+            rule = &RULES[i];
     }
+    if (rule && argc == 3)
+        return (check_rule(rule, argv[1], 0));
+    if (rule && argc == 4 && !strcmp(argv[3], "cut"))
+        return (check_cuts(rule, argv[1]));
+    cut = rule && argc == 4 ? cut_of(argv[3], rule->cuts) : 0;
+    if (cut)
+        return (check_rule(rule, argv[1], cut));
     return (printf("%s", USAGE), 2);
 }
 

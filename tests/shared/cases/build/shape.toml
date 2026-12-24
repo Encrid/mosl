@@ -1,14 +1,11 @@
 code = ["tests/build/shape_rule.py", ".toolchain/tools/build.py", ".toolchain/tools/scan.py"]
 
-# The shape rule: the command that shaped gives each source of a drawn project and tree preprocesses to the text of
-# the whole command. Each row cuts another part of shaped.
+# The false variant takes each cut of shaped up to its first failed seed. A table would run the true rows again in
+# each world of --break, and each seed starts a compiler for each command.
 [[case]]
-name = "the shape rule"
-run = ["{python}", "{root}/tests/build/shape_rule.py", "{root}", "{zig}", "{seeds}", "{case}"]
+name = "rule: the command of a source keeps each define that the scan finds in its files or that a header of the system reads, and reads each changed file of the tree"
+run = ["{python}", "{root}/tests/build/shape_rule.py", "{root}", "{zig}", "{seeds}", "{case}", "kept"]
 seeds = [1, 2, 3, 4, 5, 6]
-claims = { status = 0, inputs = true }
-rows = [
-    { name = "rule: the command of a source keeps each define that the scan finds in its files", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "named" },
-    { name = "rule: the command of a source of the tree reads each changed file of the tree", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "tree" },
-    { name = "rule: the command of a source keeps each define that a header of the system reads", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "system" },
-]
+process = "command"
+claims = { status = 0, inputs = true, line = ["the shape rule holds"] }
+false = { run = ["{python}", "{root}/tests/build/shape_rule.py", "{root}", "{zig}", "{seeds}", "{case}", "cut"] }
