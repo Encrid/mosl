@@ -7,6 +7,7 @@
     #define WIN32_LEAN_AND_MEAN
     #include <windows.h>
 #else
+    #include <errno.h>
     #include <pthread.h>
     #include <signal.h>
     #include <unistd.h>
@@ -151,6 +152,12 @@ static int tell_state(state_t state)
         close(STDOUT_FILENO);
     if (os_output_write("x", 1) != -1)
         return (6);
+    if (state == STATE_CAUGHT) {
+        errno = 0;
+        raise(SIGTERM);
+        if (errno)
+            return (10);
+    }
     return (is_pending() == (state == STATE_PENDING) ? 0 : 8);
 }
 #endif
