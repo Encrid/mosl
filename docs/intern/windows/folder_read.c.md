@@ -12,7 +12,7 @@ It writes the name in UTF-8 into `name` of the folder, which holds 768 bytes. A 
 ## The read of a file
 
 `join_name` writes a backslash and the name after the whole path, in the room that the path keeps.
-A name of more than 255 characters does not fit, and the join fails. No file of Windows has such a name.
+A name of more than 255 characters does not fit, and the join fails. A name that is not UTF-8 fails too. No file of Windows has such a name.
 After the call, the zero byte goes back to the end of the whole path.
 
 `os_folder_read_file` joins the name. `open_shared` opens the file by that path, and `_fstat64` gives its size.

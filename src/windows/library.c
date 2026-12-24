@@ -12,7 +12,8 @@ static bool widened(const char *path, wchar_t *full, bool *bare)
     wchar_t wide[MAX_PATH];
     DWORD len;
 
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, MAX_PATH))
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide,
+        MAX_PATH))
         return (false);
     *bare = !wcschr(wide, '/') && !wcschr(wide, '\\');
     if (*bare)

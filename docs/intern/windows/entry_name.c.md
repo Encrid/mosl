@@ -1,25 +1,34 @@
 # src/windows/entry_name.c
 
-This file tells if Windows keeps each name of a path, so that a call acts on the entry that the path names.
+This file finds the entry for a call that can remove or replace one.
+It gives none if the system would take a different entry.
+
+`os_path_remove`, `os_path_move` and `os_file_write` take their paths from it.
+`docs/extern/os.h.md`, *The files*, lists the paths that it refuses.
 
 ## The names
 
-`GetFullPathNameW` changes some names before a call sees them:
+`GetFullPathNameW` changes some names before a call sees them. It takes dots and spaces away, and gives a device its own path. It starts `C:a` at the current folder of the drive.
+Its rules differ between the versions of Windows. So this file holds no list of them, and compares the names of the path with the names of the whole path.
 
-- The last name loses the dots and the spaces that end it. Thus `a.` becomes `a`, and `x\...` becomes `x\`, which is the folder `x` itself.
-- A folder of the path loses a single dot that ends it. Thus `x.\a` becomes `x\a`. It keeps 2 or more dots there, and a space.
-- A path of only a drive, such as `C:`, becomes the current folder of that drive.
+`is_same_entry` walks both from their ends:
 
-`os_is_kept` gives false for each such path, and for a null path or a path with no name.
-A separator at the end does not count, because `os_mark_whole` drops it: `docs/intern/windows/whole_form.c.md`.
-The last names `.` and `..` give false too, because the entry that they name can not go.
+- A name of the path must be the same text as the name of the whole path, byte for byte.
+- A name `.` counts as no name, and each `..` skips the name before it, as the system does.
+- The last name must not be `.` or `..`, and there must be one. The entry that they name can not go.
+- A separator at the end does not count, because `os_mark_whole` drops it: `docs/intern/windows/whole_form.c.md`.
 
-`os_path_remove`, `os_path_move` and `os_file_write` ask it, because each of them can take the bytes of an entry away.
-The check reads the text only, so it needs no entry and asks no system.
+2 more checks read the whole path:
+
+- A whole path that is only a root is refused. It is a volume, a share, or a device such as `\\.\NUL`.
+- After the root, a `:` starts the name of a stream, so there must be none.
 
 ## Functions
 
 | Function | Result |
 | --- | --- |
 | `is_separator(c)` | Tells if `c` is `/` or `\`. |
-| `os_is_kept(path)` | Gives true if a call acts on the entry that `path` names, as *The names* tells. |
+| `find_name(path, end)` | Gives the start of the last name of the first `*end` characters, and moves `*end` to the end of that name. |
+| `count_dots(name, len)` | Gives 1 for the name `.`, 2 for `..`, and 0 for each other name. |
+| `is_same_entry(path, whole)` | Tells if the whole path has the names of the path, as *The names* tells. |
+| `os_get_named(path)` | Gives the whole path of the entry that `path` names, which the caller frees, or `nullptr`. |

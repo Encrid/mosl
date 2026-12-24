@@ -9,7 +9,7 @@
 
 #include "tree.h"
 
-constexpr unsigned TRIES = 12;
+constexpr unsigned TRIES = 20;
 constexpr unsigned ENDED = 5;
 constexpr unsigned NULLS = 32;
 constexpr size_t NAMES_PATH = TREE_PATH + 64;
@@ -18,11 +18,14 @@ typedef struct {
     const tree_t *t;
     char folder[NAMES_PATH];
     char path[NAMES_PATH];
-    const char *name;
+    char name[64];
+    const char *in;
+    bool plain;
 } names_t;
 
-// The entries beside each drawn name. The process stands in `x`.
-static const char *const KEPT[] = {"a", "x/a", "x/in/a"};
+// The entries beside each drawn name. The process stands in `x`. The last one
+// is the name that Windows gives to each byte that is not UTF-8.
+static const char *const KEPT[] = {"a", "x/a", "x/in/a", "x/\xEF\xBF\xBD"};
 
 static void join(char *path, const names_t *n, const char *name)
 {
@@ -56,63 +59,143 @@ static bool is_kept(const names_t *n)
     return (true);
 }
 
-// A name that ends in dots or spaces, or a dot at the end of a folder. The
-// name can start at the folder of the process, at the drive or whole.
-static void draw_name(names_t *n)
+// The entries of the 3 folders. `size` gets the size of the entry that has the
+// drawn name byte for byte in the folder of the path, or -1.
+static int64_t count_entries(const names_t *n, int64_t *size)
 {
-    static const char *const TAILS[] = {".", "..", "...", " .", ". ", ".. ",
-        ". ."};
-    bool drive = n->folder[1] == ':';
-    unsigned start = (unsigned)rules_below(n->t->run, drive ? 4 : 3);
-    const char *base = rules_below(n->t->run, 2) ? "a" : "";
-    const char *tail = TAILS[rules_below(n->t->run, 7)];
-    static char name[64];
+    static const char *const FOLDERS[] = {"", "x", "x/in"};
+    char path[NAMES_PATH];
+    int64_t count = 0;
+    bool is_folder = false;
+    uint64_t bytes = 0;
 
-    if (rules_below(n->t->run, 4) == 0)
-        snprintf(name, sizeof(name), "in./a");
-    else
-        snprintf(name, sizeof(name), "%s%s", base, start == 3 && !*base
-            && rules_below(n->t->run, 2) ? "" : tail);
-    n->name = name;
-    if (start == 0)
-        snprintf(n->path, NAMES_PATH, "%s", name);
-    else if (start == 1)
-        snprintf(n->path, NAMES_PATH, "in/%s", name);
-    else if (start == 2)
-        snprintf(n->path, NAMES_PATH, "%.8000s/x/%s", n->folder, name);
-    else
-        snprintf(n->path, NAMES_PATH, "%c:%s", n->folder[0], name);
+    *size = -1;
+    for (size_t i = 0; i < sizeof(FOLDERS) / sizeof(FOLDERS[0]); i++) {
+        os_folder_t *f;
+        const char *name;
+
+        join(path, n, FOLDERS[i]);
+        f = os_folder_open(path);
+        name = f ? os_folder_read_entry(f, &is_folder) : nullptr;
+        for (; name; name = os_folder_read_entry(f, &is_folder)) {
+            count++;
+            if (n->in && !strcmp(n->in, FOLDERS[i]) && !strcmp(name, n->name)
+                && !os_folder_entry_size(f, n->name, &bytes))
+                *size = (int64_t)bytes;
+        }
+        os_folder_close(f);
+    }
+    return (count);
 }
 
-// Windows gives such a name to another entry, so each call fails. On Linux and
-// macOS the name is a plain one that nothing has, except for `.` and `..`.
+// 1 to 3 parts of a name. A plain name has only parts that each system keeps.
+static void draw_name(names_t *n)
+{
+    static const char *const PARTS[] = {"a", "b", "COM10", ".txt", ".", "...",
+        " ", ":", "::$DATA", "::$INDEX_ALLOCATION", "NUL", "\xFF"};
+    constexpr size_t PLAINS = 4;
+    unsigned count = 1 + (unsigned)rules_below(n->t->run, 3);
+    size_t at = 0;
+
+    n->plain = true;
+    n->name[0] = '\0';
+    for (unsigned i = 0; i < count; i++) {
+        size_t part = rules_below(n->t->run, sizeof(PARTS) / sizeof(PARTS[0]));
+
+        n->plain &= part < PLAINS;
+        at += (size_t)snprintf(n->name + at, sizeof(n->name) - at, "%s",
+            PARTS[part]);
+    }
+    if (!strcmp(n->name, "a"))
+        n->name[0] = 'b';
+}
+
+// The path of the name: from the folder of the process, through a folder that
+// Windows shortens, whole, whole for Windows, or from the drive. Only a path
+// with a folder of its own has a folder in `in`.
+static void draw_path(names_t *n)
+{
+    static const char *const BEFORE[] = {"", "./", "in/../", "in/", "in./"};
+    bool drive = n->folder[1] == ':';
+    unsigned start = (unsigned)rules_below(n->t->run, drive ? 8 : 6);
+
+    n->in = start == 3 ? "x/in" : start == 4 || start == 7 ? nullptr : "x";
+    if (start < 5)
+        snprintf(n->path, NAMES_PATH, "%s%s", BEFORE[start], n->name);
+    else if (start == 5)
+        snprintf(n->path, NAMES_PATH, "%.8000s/x/%s", n->folder, n->name);
+    else if (start == 6)
+        snprintf(n->path, NAMES_PATH, "\\\\?\\%.8000s\\x\\%s", n->folder,
+            n->name);
+    else
+        snprintf(n->path, NAMES_PATH, "%c:%s", n->folder[0], n->name);
+}
+
+// The system has the name byte for byte, so each call acts on that entry.
+static void check_named(names_t *n, const char *other, int64_t count)
+{
+    rules_run_t *run = n->t->run;
+    int64_t size = -1;
+
+    rules_expect(run, "a move from a name", os_path_move(n->path, other, 0),
+        0);
+    rules_expect(run, "the entries after a move", count_entries(n, &size),
+        count);
+    rules_expect(run, "the name after a move from it", size, -1);
+    rules_expect(run, "a move to a name", os_path_move(other, n->path, 0), 0);
+    rules_expect(run, "the entries after a move back", count_entries(n, &size),
+        count);
+    rules_expect(run, "the name after a move to it", size, 2);
+    rules_expect(run, "a remove of a name", os_path_remove(n->path), 0);
+}
+
+// The call refused the name, so no call acts on another entry in its place.
+static void check_refused(names_t *n, const char *other)
+{
+    rules_run_t *run = n->t->run;
+
+    rules_expect(run, "a write beside a name", os_file_write(other, "n", 1, 0),
+        0);
+    rules_expect(run, "a move from a refused name", os_path_move(n->path,
+        other, 0), -1);
+    rules_expect(run, "a move to a refused name", os_path_move(other, n->path,
+        0), -1);
+    rules_expect(run, "a remove of a refused name",
+        os_path_remove(n->path) == 0, 0);
+    rules_expect(run, "a remove beside a name", os_path_remove(other), 0);
+}
+
+// Each call acts on the entry that has the name byte for byte, or it fails and
+// changes nothing. Linux and macOS take each name except for `.` and `..`, and
+// macOS takes only UTF-8.
 static void check_name(names_t *n)
 {
 #ifdef _WIN32
-    constexpr bool PLAIN = false;
+    bool taken = n->plain;
 #else
-    constexpr bool PLAIN = true;
+    bool taken = strcmp(n->name, ".") && strcmp(n->name, "..")
+        && !strchr(n->name, '\xFF');
 #endif
     char from[NAMES_PATH];
     bool dots = !strcmp(n->name, ".") || !strcmp(n->name, "..");
+    int64_t size = -1;
+    int64_t count = count_entries(n, &size);
+    int wrote = os_file_write(n->path, "nn", 2, 0);
     bool open = PLAIN && !dots && !strstr(n->path, "in./");
     rules_run_t *run = n->t->run;
 
-    join(from, n, "from");
-    rules_expect(run, "a write beside a name", os_file_write(from, "n", 1, 0),
-        0);
-    rules_expect(run, "a remove of a name", os_path_remove(n->path),
-        PLAIN && !dots ? 1 : -1);
-    rules_expect(run, "a move from a name", os_path_move(n->path, from, 0),
-        -1);
-    rules_expect(run, "a write to a name", os_file_write(n->path, "n", 1, 0),
-        open ? 0 : -1);
-    rules_expect(run, "a move to a name", os_path_move(from, n->path, 0),
-        open ? 0 : -1);
-    rules_expect(run, "a remove of the moved name", os_path_remove(n->path),
-        open ? 0 : PLAIN && !dots ? 1 : -1);
-    rules_expect(run, "a remove beside a name", os_path_remove(from),
-        open ? 1 : 0);
+    join(other, n, "from");
+    if (n->in && taken)
+        rules_expect(run, "a write to a plain name", wrote, 0);
+    rules_expect(run, "the entries after a write", count_entries(n, &size),
+        count + !wrote);
+    rules_expect(run, "the size of the named entry", size, wrote ? -1 : 2);
+    if (!run->broken && !wrote)
+        check_named(n, other, count + 1);
+    else if (!run->broken)
+        check_refused(n, other);
+    rules_expect(run, "the entries after a remove", count_entries(n, &size),
+        count);
     rules_expect(run, "the entries beside a name", is_kept(n), 1);
 }
 
@@ -163,6 +246,22 @@ void tree_check_names(const tree_t *t)
 
     n = (names_t){.t = t};
     snprintf(n.folder, sizeof(n.folder), "%.8000s/names", base ? base
+// The entry with the name that Windows gives to such a byte is there.
+static void check_bytes_past(const names_t *n)
+{
+    char path[NAMES_PATH];
+    uint64_t size = 0;
+    os_folder_t *f;
+
+    join(path, n, "x");
+    f = os_folder_open(path);
+    rules_expect(n->t->run, "the entry of a path that is not UTF-8",
+        os_path_entry("\xFF") == TREE_FILE, 0);
+    rules_expect(n->t->run, "the size of a name that is not UTF-8", f
+        ? os_folder_entry_size(f, "\xFF", &size) : 0, -1);
+    os_folder_close(f);
+}
+
         : t->base);
     free(base);
     put_kept(&n);
@@ -184,8 +283,10 @@ void tree_check_names(const tree_t *t)
     rules_expect(t->run, "a remove of the names", os_path_remove(n.folder),
         0);
 }
+            draw_path(&n);
 
 // The calls that change nothing. A layer that takes the rest of the heap as
+        check_bytes_past(&n);
 // the path gets blocks that held a name.
 static bool is_no_path(void)
 {
