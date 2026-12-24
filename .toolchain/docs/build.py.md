@@ -149,7 +149,7 @@ The content of an input only tells if a step of the same key is still good. So 2
 `shaped` gives each compile the command that the clean build of the file has, when the file reads nothing that differs:
 
 - A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
-  `reach` finds these files with `reached` of `scan.py`, and `used` of `scan.py` reads the names.
+  `reach` finds these files with `reached` of `scan.py`, and `macro_used` of `scan.py` reads the names.
   `reach` gets the `-D` flags of `defines` too, so a `-D` of the macro of an `#include` keeps the whole command.
   `.toolchain/docs/scan.py.md`, *The scan*, tells both.
   Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.

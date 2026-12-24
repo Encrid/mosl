@@ -220,7 +220,7 @@ def shaped(mine, number, memo):
             source, include = plain, mine['plain_include']
             reached = reach(root, source, include + mine['flags'] + mine['defines'], memo)
     defines = [one for one in mine['defines']
-               if reached is None or scan.system_read(one, mine.get('zig')) or scan.used(one, reached, memo)]
+               if reached is None or scan.system_read(one, mine.get('zig')) or scan.macro_used(one, reached, memo)]
     return source, include, defines
 
 

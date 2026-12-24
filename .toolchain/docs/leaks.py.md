@@ -69,7 +69,7 @@ The count reads the value only after the call, because before the call the value
 2. `rewrite.each` gives a syntax tree for each compiled file `.c` of `src`, one tree for each different command: `.toolchain/docs/rewrite.py.md`.
 3. In each tree, `rewrite.found` finds the functions of the two lists that the file uses, and their declarations. It skips a function that the file defines, but not a callback.
    `rewrite.united` joins the trees of a file.
-4. `rewrite.copied` copies `src` and `include` into `<build>/leaks/tree`.
+4. `rewrite.copy_area` copies `src` and `include` into `<build>/leaks/tree.new`.
 5. `rewritten` writes the count and the layer of `fail.py` into each copy of a file that uses such a function.
 
 Then `test.py` builds the copies and runs the cases, and `reported` writes the report: `.toolchain/docs/test.py.md`, *The leaks*.
