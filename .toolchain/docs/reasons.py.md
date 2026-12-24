@@ -49,11 +49,14 @@ For a number of the toolchain, `.toolchain/tests/settings.toml: ` comes before `
 
 ## The range
 
-With `--commits <range>`, `reasons.py` reads each commit that changes a file of these numbers.
+With `--commits <range>`, `reasons.py` reads each merge, and each other commit that changes a file of these numbers.
 These files are `.toolchain/project.toml`, the files of `.toolchain/config`, and `settings.toml` of `.toolchain/tests`.
-It compares each number in the commit with the number in its first parent. No key counts as 0.
 
-A commit can state any number that the `reasons.py` of its parent does not know. Thus the commit that brings `reasons.py` into a project also states the first numbers.
+It reads each text as TOML, so each form of a number counts, and a comment or a text does not.
+A commit with a file that is no TOML counts with the numbers of its parents, because `check` cannot read such a file.
+It compares each number in the commit with the smallest number in the parents of that commit. No key counts as 0. Thus a merge cannot bring a larger number back.
+
+A commit can state any number that the `reasons.py` of each of its parents does not know. Thus the commit that brings `reasons.py` into a project also states the first numbers.
 `commits.py` stops on a range that git does not know, and on a machine with no git. `reasons.py` then reads no commit.
 
 ## Functions
@@ -65,7 +68,11 @@ A commit can state any number that the `reasons.py` of its parent does not know.
 | `largest(rows)` | Gives the `<files>` of the rows. |
 | `number_faults(rows, key, stated, mark)` | Gives the faults of the rows of 1 key, with its number or `None`. `mark` is the text before `[test]`. |
 | `row_faults(found, stated, mark)` | Gives the faults of all rows of a folder, with the table `[test]` of its settings. |
-| `run_git(root, *words)` | Starts git with the arguments `words` in the project. Its result holds the output as UTF-8. |
-| `numbers_at(root, commit)` | Gives each number that the `reasons.py` of a commit knows: 0 with no key. |
+| `run_git(root, *words, given)` | Starts git with the arguments `words` in the project, and gives the bytes that it writes. `given` is its input. |
+| `stated_in(text)` | Gives the numbers in `[test]` of a TOML text, or `None` for a text that is no TOML. |
+| `texts_at(root, commits)` | Gives the text of each file that names a number, for each commit. It starts git 2 times for all commits. |
+| `numbers_in(texts)` | Gives each number that the `reasons.py` in the texts of a commit knows: 0 with no key. It gives `None` if a text is no TOML. |
+| `smallest(starts)` | Gives the smallest number of each key in the numbers of some commits. |
+| `numbers_of(texts, parents, commit)` | Gives the numbers of a commit, or the smallest ones of its parents if a text of it is no TOML. |
 | `raised(root, span)` | Gives the faults of the commits of a range. |
 | `main()` | Writes the report. |
