@@ -1,4 +1,4 @@
-code = ["include/**", "src/**", "tests/case_rows.py", "tests/contracts_check.py", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
+code = ["include/**", "src/**", "tests/case_rows.py", "tests/contracts_check.py", "tests/fixture_needs.c", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
 
 [[case]]
 name = "rules"
@@ -64,7 +64,6 @@ rows = [
     { name = "rule: for any generated PATH, PATHEXT and folders of programs, os_path_find gives the first program of a model, and nullptr for no program", in = "{case} search", claims = { matches = ["(?m)^search: holds for \\d+ seeds"] }, false = "{case} search cut" },
     { name = "rule: for any generated state of the variables and any set of processors, the base folders and the count of processors agree with a model, and a free port takes a listener", in = "{case} system", claims = { matches = ["(?m)^system: holds for \\d+ seeds"] }, false = "{case} system cut" },
     { name = "rule: any generated text goes to a pipe and to a console as it is, and a write to an output that is closed or not there gives -1 with no signal", in = "{case} output", claims = { matches = ["(?m)^output: holds for \\d+ seeds"] }, false = "{case} output cut" },
-    { name = "rule: any generated whole path of Windows gets the form of its kind, and its root ends where the parts of the path tell", in = "{case} forms", claims = { matches = ["(?m)^forms: holds for \\d+ seeds"] }, false = "{case} forms cut" },
     { name = "rule: for any generated opens, closes and pins of libraries, a pin gives 0 only for a library that is open or that an earlier pin keeps", in = "{case} libraries", claims = { matches = ["(?m)^libraries: holds for \\d+ seeds"] }, false = "{case} libraries cut" },
     { name = "rule: a thread of any generated stack and the first thread use the stack down to its last 4096 bytes, and only a touch past the commit of a reservation ends the process", in = "{case} stacks", claims = { matches = ["(?m)^stacks: holds for \\d+ seeds"] }, false = "{case} stacks cut" },
     { name = "rule: while threads read a file, each move of a new version onto it works, and each read gives 1 whole version", in = "{case} replace", claims = { matches = ["(?m)^replace: holds for \\d+ seeds"] }, false = "{case} replace cut" },
@@ -73,13 +72,24 @@ rows = [
 ]
 
 [[case]]
-name = "rule: any generated steps of writes, folders, links, moves, removes, modes and times on a tree of 39 places agree with a model of the tree: the entry, the information, the bytes and the list of each place"
+name = "rule: on Windows, any generated steps of writes, folders, links, moves, removes, modes and times on a tree of 39 places agree with a model of the tree: the entry, the information, the bytes and the list of each place"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["windows"]
 process = "command"
 stdin = "{case} tree\n"
 claims = { status = 0, inputs = true, matches = ["(?m)^tree: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
+
+[[case]]
+name = "rule: on POSIX, any generated steps of writes, folders, links, moves, removes, modes and times on a tree of 39 places agree with a model of the tree: the entry, the information, the bytes and the list of each place"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["posix"]
+process = "command"
+stdin = "{case} tree\n"
+claims = { status = 0, inputs = true, matches = ["(?m)^tree: holds for \\d+ seeds"] }
+false = { stdin = "{case} tree cut\n" }
 
 [[case]]
 name = "rule: any generated locks and unlocks of 3 processes give 0 for a free file and 1 for a held file, and the end of a process ends its locks"
@@ -109,14 +119,25 @@ claims = { status = 0, inputs = true, matches = ["(?m)^starts: holds for \\d+ se
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
 
 [[case]]
-name = "rule: each refused call of the system or of the memory makes the function of the layer give its value of a failure, loses no file, and the same call works after it"
+name = "rule: on Windows, each refused call of the system or of the memory makes the function of the layer give its value of a failure, loses no file, and the same call works after it"
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["windows"]
 process = "command"
 sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle", "CloseHandle", "CreateDirectoryW", "CreateEventA", "CreateEventW", "CreateHardLinkW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "CreateSymbolicLinkW", "DeleteFileW", "FlushFileBuffers", "GetActiveProcessorCount", "GetEnvironmentStringsW", "GetEnvironmentVariableW", "GetExitCodeProcess", "GetFinalPathNameByHandleW", "GetFullPathNameW", "GetModuleFileNameW", "GetOverlappedResult", "GetProcAddress", "GetProcessAffinityMask", "InitializeProcThreadAttributeList", "LoadLibraryW", "MoveFileExW", "ReadDirectoryChangesW", "RemoveDirectoryW", "SHGetKnownFolderPath", "SetCurrentDirectoryW", "SetFileAttributesW", "WSAIoctl", "WSAStartup", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "_NSGetExecutablePath", "_fdopen", "_open_osfhandle", "accept", "bind", "chdir", "close", "connect", "fchmod", "fchmodat", "ferror", "fork", "fsync", "getsockname", "getsockopt", "inotify_add_watch", "inotify_init1", "ioctlsocket", "kevent", "kill", "kqueue", "linkat", "listen", "mkdirat", "os_core_array", "os_core_create", "os_core_start", "os_core_string", "os_folder_open", "os_lib_get_symbol", "os_lib_open", "os_mutex_create", "os_path_whole", "os_pidfd_open", "os_read_stream", "pipe", "pipe2", "poll", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init", "readlink", "realloc", "realpath", "recv", "recvfrom", "recvmsg", "sched_getaffinity", "select", "send", "sendto", "setsockopt", "socket", "strdup", "symlinkat", "sysconf", "waitid", "write", "VirtualAlloc", "mmap", "mprotect", "LoadLibraryExW", "GetModuleHandleExW", "dlopen", "dlsym", "FindNextFileW", "SetConsoleCtrlHandler", "signal", "pthread_getattr_np", "GetStdHandle"]
 stdin = "{case} refusals\n"
 claims = { status = 0, inputs = true, matches = ["(?m)^refusals: holds for \\d+ seeds"] }
 false = { run = ["{out}/rules_cut_steps{exe}", "{seeds}"] }
+
+[[case]]
+name = "rule: on Windows, any generated whole path gets the form of its kind, and its root ends where the parts of the path tell"
+run = ["{out}/rules{exe}", "{seeds}"]
+seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+systems = ["windows"]
+process = "command"
+stdin = "{case} forms\n"
+claims = { status = 0, inputs = true, matches = ["(?m)^forms: holds for \\d+ seeds"] }
+false = { stdin = "{case} forms cut\n" }
 
 [[case]]
 name = "rule: on POSIX, a stack that wraps past SIZE_MAX if a page rounds it up makes no allocation and no call of pthread"

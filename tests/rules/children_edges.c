@@ -12,6 +12,7 @@
 #endif
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"
@@ -338,12 +339,12 @@ static void do_nothing(int)
 {
 }
 
-// A signal that the caller catches comes each 3 ms, and ends no call of the
+// A signal that the caller catches comes each 1 ms, and ends no call of the
 // layer.
 static void ring(bool on)
 {
     struct sigaction act = {.sa_handler = do_nothing};
-    struct itimerval every = {{0, on ? 3000 : 0}, {0, on ? 3000 : 0}};
+    struct itimerval every = {{0, on ? 1000 : 0}, {0, on ? 1000 : 0}};
 
     sigemptyset(&act.sa_mask);
     sigaction(SIGALRM, &act, nullptr);

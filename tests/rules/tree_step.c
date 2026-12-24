@@ -4,6 +4,7 @@
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "tree.h"
@@ -93,8 +94,10 @@ static void do_make(tree_t *t, int slot)
             ? 3 : 4);
     good = make_places(t, slot);
     tree_path(t, path, slot);
+    tree_grant(t, true);
     rules_expect(t->run, "a make of a folder", os_folder_make(path),
         good ? 0 : -1);
+    tree_grant(t, false);
 }
 
 static bool is_below(int slot, int folder)
@@ -146,6 +149,17 @@ static void move_nodes(tree_t *t, int from, int to)
 // The model leaves out a move of a folder onto a file, and of a file onto a
 // folder: each system has its own result. It also leaves out a move that takes
 // an entry past the last level.
+// Windows refuses a move onto a link to a folder, as onto a folder.
+static bool is_folder_link(const tree_node_t *n)
+{
+#ifdef _WIN32
+    return (n->kind == TREE_LINK && n->to_folder);
+#else
+    (void)n;
+    return (false);
+#endif
+}
+
 static bool is_plain_move(const tree_t *t, int from, int to)
 {
     const tree_node_t *a = from >= 0 ? &t->nodes[from] : nullptr;
@@ -155,6 +169,8 @@ static bool is_plain_move(const tree_t *t, int from, int to)
         return (false);
     if (!a || !b || a->kind == TREE_NONE)
         return (true);
+    if (is_folder_link(b))
+        return (false);
     if (a->kind == TREE_FOLDER && (b->kind != TREE_NONE || a->read_only
         || is_below(to, from)))
         return (false);

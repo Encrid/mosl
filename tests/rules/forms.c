@@ -91,8 +91,6 @@ void rules_check_forms(rules_run_t *run)
 #else
 void rules_check_forms(rules_run_t *run)
 {
-    for (unsigned kind = 0; kind < 5; kind++)
-        rules_reach(run, kind);
-    rules_expect(run, "a form of a path", run->cut, 0);
+    rules_expect(run, "a form of a path on a system with no forms", 1, 0);
 }
 #endif

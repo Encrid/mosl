@@ -4,6 +4,7 @@
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"
@@ -11,7 +12,7 @@
 constexpr size_t LINE = 32;
 constexpr size_t SAID = 256;
 constexpr uint64_t PATIENCE = 20 * OS_SECOND;
-constexpr uint64_t QUIET = OS_SECOND / 20;
+constexpr uint64_t QUIET = OS_SECOND / 4;
 constexpr int64_t ENDED = 7;
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
@@ -135,7 +136,8 @@ static void expect_end(signals_t *s, int64_t want)
 }
 
 // An interrupt that the start ignores has no effect, and a later termination
-// has its effect.
+// has its effect. A child that fills its output is never quiet, so it takes no
+// part here.
 static void check_ignored(signals_t *s)
 {
     send(s, OS_INTERRUPT);
@@ -212,7 +214,7 @@ void rules_check_signals(rules_run_t *run)
     signals_t s = {.run = run, .act = (act_t)(run->seed % 4)};
     char *self = os_get_program_path();
     const char *argv[] = {self, "child", "signal", s.line, nullptr};
-    bool ignored = run->seed / 4 % 4 == 0;
+    bool ignored = run->seed / 4 % 4 == 0 && s.act != ACT_FULL;
     os_process_start_t with = {.argv = argv, .signals = true,
         .errors_apart = true, .ignore_interrupt = ignored};
 

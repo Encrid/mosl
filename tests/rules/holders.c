@@ -4,11 +4,14 @@
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
 #ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
     #include <process.h>
+    #include <windows.h>
 #else
     #include <spawn.h>
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "rules.h"
@@ -59,6 +62,7 @@ static int start_other(char *self)
 int rules_holder(int argc, char **argv)
 {
     os_lock_t *locks[FILES] = {};
+    os_lock_t *taken;
     char *self = os_get_program_path();
     char line[8];
     size_t file;
@@ -69,9 +73,10 @@ int rules_holder(int argc, char **argv)
     while (fgets(line, sizeof(line), stdin)) {
         file = (size_t)(line[1] - '0') % FILES;
         got = 0;
-        if (line[0] == 'l')
-            got = os_lock(argv[3 + file], &locks[file]);
-        else if (line[0] == 's')
+        if (line[0] == 'l') {
+            got = os_lock(argv[3 + file], &taken);
+            locks[file] = got ? locks[file] : taken;
+        } else if (line[0] == 's')
             got = start_other(self);
         else {
             os_unlock(locks[file]);
