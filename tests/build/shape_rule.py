@@ -5,6 +5,7 @@ import random
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # The rule of the key of a compile: for a drawn project of sources, headers, macros and -D flags, and a drawn copy
@@ -21,6 +22,7 @@ from pathlib import Path
 MACROS = ('SHAPE_A', 'SHAPE_B', 'SHAPE_C', 'SHAPE_D')
 DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBUG')
 COUNT = 4
+WORKERS = 8
 
 
 def drawn_file(draw, name, others):
@@ -66,16 +68,20 @@ def drawn(seed, home):
     return defines, tree
 
 
-def preprocessed(zig, home, source, include, defines, memo):
-    argv = [zig, 'cc', '-E', '-P'] + include + defines + [source]
-    known = (str(home),) + tuple(argv)
-    if known not in memo:
-        done = subprocess.run(argv, cwd=home, capture_output=True, text=True)
-        memo[known] = done.stdout if done.returncode == 0 else 'error: ' + done.stderr
-    return memo[known]
+def preprocessed(zig, home, command):
+    done = subprocess.run([zig, 'cc', '-E', '-P'] + command, cwd=home, capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else 'error: ' + done.stderr
 
 
-def checked(build, scan, zig, home, seed, memo, counts):
+def filled(zig, needed, memo):
+    # Each command is a process of its own, so the pool runs them at the same time. The memo keeps each text for the
+    # later modes, since a seed draws the same files in each mode.
+    new = [one for one in dict.fromkeys(needed) if one not in memo]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        memo.update(zip(new, pool.map(lambda one: preprocessed(zig, one[0], list(one[1:])), new)))
+
+
+def planned(build, scan, zig, home, seed, counts):
     defines, tree = drawn(seed, home)
     plain = ['src/c%d.c' % n for n in range(COUNT)]
     clean = {'root': home.as_posix(), 'sources': plain, 'plain': plain, 'include': ['-Iinclude'],
@@ -83,22 +89,24 @@ def checked(build, scan, zig, home, seed, memo, counts):
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain], include=['-I' + (tree / 'include').as_posix()],
                   tree=tree.as_posix())
     shape = {}
-    failed = []
+    pairs = []
     for mine in (clean, copied):
         for number in range(COUNT):
             source, include, kept = build.shaped(mine, number, shape)
-            whole = preprocessed(zig, home, mine['sources'][number], mine['include'], defines, memo)
-            given = preprocessed(zig, home, source, include, kept, memo)
             counts['drops'] += len(defines) - len(kept)
             counts['moves'] += source != mine['sources'][number]
             reached = build.reach(scan.full(home), source, include, shape)
             counts['system'] += sum(1 for one in kept if scan.system_read(one, zig) and reached is not None
                                     and not scan.used(one, reached, shape))
-            if given.replace(tree.as_posix() + '/', '') != whole.replace(tree.as_posix() + '/', ''):
-                failed.append('seed %d: %s in %s: the command with %s gives another text than the whole command'
-                              % (seed, plain[number], 'the tree' if 'tree' in mine else 'the project',
-                                 ' '.join([source] + include + kept)))
-    return failed
+            told = 'seed %d: %s in %s: the command with %s gives another text than the whole command' % (
+                seed, plain[number], 'the tree' if 'tree' in mine else 'the project', ' '.join([source] + include + kept))
+            pairs.append(((str(home), *include, *kept, source),
+                          (str(home), *mine['include'], *defines, mine['sources'][number]), tree.as_posix() + '/', told))
+    return pairs
+
+
+def failures(pairs, memo):
+    return [told for given, whole, tree, told in pairs if memo[given].replace(tree, '') != memo[whole].replace(tree, '')]
 
 
 def cut(build, scan, mode):
@@ -123,8 +131,10 @@ def main():
         scan.used, build.changed_in, scan.system_read = kept
         cut(build, scan, mode)
         counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0}, [], 0
-        for seed in seeds:
-            found = checked(build, scan, zig, work / 'shape' / str(seed), seed, memo, counts)
+        plans = [planned(build, scan, zig, work / 'shape' / str(seed), seed, counts) for seed in seeds]
+        filled(zig, [command for pairs in plans for pair in pairs for command in pair[:2]], memo)
+        for pairs in plans:
+            found = failures(pairs, memo)
             failed, failing = failed + found, failing + bool(found)
         for one in failed[:3]:
             print(one)

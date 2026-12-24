@@ -1,7 +1,8 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
-import subprocess
+import contextlib
+import io
 import sys
 from pathlib import Path
 
@@ -47,8 +48,13 @@ def tail_of(mode, broken):
 
 
 def refused(code):
-    head = 'import sys; sys.path.insert(0, %r); import test; ' % str(ROOT / '.toolchain' / 'tools')
-    return subprocess.run([sys.executable, '-I', '-c', head + code], capture_output=True).returncode != 0
+    # The code runs in this process: a process of its own for each code took most of the time of the table.
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            exec(code, {'test': test})
+    except (Exception, SystemExit):
+        return True
+    return False
 
 
 def masks(config, mode):
