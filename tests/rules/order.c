@@ -54,33 +54,14 @@ static void check_reads(rules_run_t *run, rules_shared_t *shared)
         shared->back, 0);
 }
 
-static void check_waits(rules_run_t *run, os_event_t *e)
-{
-    uint64_t count = 1 + rules_below(run, 4);
-    uint64_t nanos;
-    uint64_t start;
-
-    for (uint64_t i = 0; i < count; i++) {
-        nanos = rules_below(run, WAIT_MOST);
-        start = os_get_now();
-        os_event_wait(e, nanos);
-        rules_expect(run, "a wait that ends before its nanoseconds",
-            os_get_now() - start >= nanos, 1);
-    }
-}
-
 void rules_check_clock(rules_run_t *run)
 {
     rules_shared_t shared = {.mutex = os_mutex_create(), .cut = run->cut};
-    os_event_t *e = os_event_create();
 
-    if (!shared.mutex || !e)
-        rules_expect(run, "a mutex and an event", -1, 0);
-    else {
+    if (rules_expect(run, "a mutex", shared.mutex != nullptr, 1)) {
         check_reads(run, &shared);
-        check_waits(run, e);
+        rules_check_waits(run);
     }
-    os_event_free(e);
     os_mutex_free(shared.mutex);
 }
 

@@ -24,7 +24,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `names` | `docs/extern/os.h.md`, *The files*, and the rows of `os_folder_read_file`, `os_get_file_info`, `os_folder_entry_size` and `os_path_remove`. | A name of 1 to 400 letters, digits, `-`, `_`, and inner spaces and dots, with 255 and 256 at the edge. Each seed that 4 divides gets a name of 256 to 259 bytes. Or a name of 1 to 60 characters of 1 to 4 bytes of UTF-8. Then 0 to 599 bytes of any value. | A long name is cut to 255 bytes before the write, as a layer that cuts a name in place of a refusal. |
 | `flags` | `docs/extern/os.h.md`, *enum os_move_flag*, and the row of `os_folder_base`. | A word of 32 bits with 1 bit or more that is not a flag, for `os_file_write` and for `os_path_move`. In 1 draw of 4, it is the lowest bit that is not a flag, alone. In 1 more draw of 4, it is bit 31 alone. A kind of 0, `OS_FOLDER_LOCAL` + 1 or `UINT32_MAX`, each in 1 draw of 8, else a kind above `OS_FOLDER_LOCAL`. | The call gets only its known bits, as a layer with no check of the bits. The kind is `OS_FOLDER_USER`. |
 | `sizes` | `docs/extern/os.h.md`, *The sockets*, and the rows of `os_reserve`, `os_thread_start` and `os_link_make`. | A length of 0, of `OS_DATAGRAM_MOST` + 1, or above it, each on a buffer of that length. A reservation near `SIZE_MAX`. A stack of `SIZE_MAX` - 4095, - 16383 or - 65535, each in 1 draw of 4, else near `SIZE_MAX`. | The send gets `OS_DATAGRAM_MOST` bytes, as a layer with no check of the length. |
-| `clock` | The rows of `os_get_now` and `os_event_wait`. | 1 to 4 threads, each with 1000 to 20999 reads. 1 to 4 waits of 0 to 3 ms. | A read in 1000 steps back by 1000 ns, as a clock that is not monotonic. |
+| `clock` | The rows of `os_get_now` and `os_event_wait`. | 1 to 4 threads, each with 1000 to 20999 reads. 1 to 4 waits of 0 to 3 ms. On Linux and macOS, the wall clock is up to 1 hour before or after the real one. A set before a wait of 0, and a set during a wait. The first wait of a child. | A read in 1000 steps back by 1000 ns, as a clock that is not monotonic. |
 | `order` | `docs/extern/os.h.md`, *The locks*, and the rows of `os_get_thread_id`, `os_mutex_lock`, `os_event_set` and `os_event_wait`. | 1 to 3 files, and 8 to 31 steps of a lock or an unlock. 2 to 6 threads, each with 50 to 449 turns. A wait of 1 ns to 3 ms. | The result 1 of `os_lock` becomes 0, as a lock with no check of a held file. |
 | `scale` | The need Scalable of `docs/contributing/needs.md`. | A folder with the file `t` alone, and a folder with `t` and 1 to 64 more files. | Each lookup first visits each entry of the folder, as a lookup that searches the folder. |
 | `streams` | *A seed*: the inputs of 2 seeds are apart. | The first 4 draws of the seed and of the next seed. No draw of 1 seed is a first draw of the other. | The old start, `seed` * the golden ratio + 1, so the draws of a seed are the draws of the seed before it, 1 later. |
@@ -39,6 +39,15 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `refusals` | The values of a failure in the tables of `docs/extern/os.h.md`. A refused call of the system makes the function that needs it give its value of a failure. Then the same function works again. | 1 in 4 of the operations of `tests/rules/refusals_*.c`. For each operation, each call of its list is refused at 1, then 2, until no call is refused. A text of 1 to 15 bytes, and the flags of a write. Each second share of the seeds works in a folder past the path limit of the system. | `cut1` takes a refused result as a whole one. `cut2` keeps the refusal for the later run. |
 | `watch` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 4 levels and a depth of 1 to 3. 12 or 100 steps, each a new file, a change, a remove or a rename at a drawn level. Then the folder is removed or moved, or the folder beside it is moved. Last, a watch of an empty folder sees its remove. | `cut1` watches 1 level more. `cut2` does not make 1 change of 1 seed in 8. `cut3` ends the other folder. `cut4` starts a watch that must be refused on a good folder. |
 | `children` | `docs/extern/os.h.md`, *The processes*. | A child of the rules program writes 6 parts of 1 to 200 bytes on its output and its errors. The errors are apart or not. It gets 0 to 999 bytes of input, or 1 MiB. It tells 4 variables. The name of 1 of them is the start of a name of `unset`. Then a child that waits is closed, killed or freed. | `cut1` changes `errors_apart`. `cut2` unsets another name. `cut3` ends the child by its input. `cut4` starts a good program. `cut5` closes no input. `cut6` starts the child with signals. |
+| `search` | The row of `os_path_find`. | 24 searches of 2 names in 3 folders, by a generated `PATH` and `PATHEXT`, with empty items, items of no folder and a dot. | `PATH` is removed before the search. |
+| `system` | The rows of `os_folder_base`, `os_get_processor_count` and `os_find_free_port`. | 16 states of the variables of the base folder: not there, empty, relative or whole. 4 sets of processors, each also with a refused call. 2 free ports, each with a listener. | The kind 0 in place of a good kind. |
+| `output` | The row of `os_output_write`. | A text of up to 256 KiB to a pipe. Then 1 of 5 states: a console, a closed output, no output, a closed output with caught signals, or with a signal that waits. | The child writes the text of another number. |
+| `forms` | The form of a whole path of `docs/intern/windows/whole_form.c.md`. It runs only on Windows. | 64 paths of a drive, a network, a prefix or a device, with up to 3 names. A twin makes the form from the parts, and never reads the text. | 1 bit of the form of the twin. |
+| `libraries` | The rows of `os_lib_open`, `os_lib_get_symbol`, `os_lib_close` and `os_lib_pin`. | 40 opens, closes and pins of 5 copies of a library. A library that needs another one, before and after the other one is beside it. Names that no library has. | Each pin must be refused. |
+| `stacks` | The rows of `os_thread_start` and `os_thread_stack_left`, and the ends of a commit. | A thread of a generated stack and the first thread use the stack down to 4096 bytes. On Windows, a larger guarantee lowers the count by as much. A child touches a byte of the last 64 KiB of a commit, and a byte past it. | The byte past the commit is in it. |
+| `replace` | The row of `os_path_move`: a reader of the old file ends its read. | 40 versions of a file of up to 256 KiB, each with 1 byte value, move onto a file that 3 threads read. | 1 byte in the middle of each version differs, as a read that mixes 2 versions. |
+| `edges` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 1 to 3 levels that comes into the watched folder and gets a new name. A take with no change. Up to 40000 changes that nobody takes. | The take after the changes that do not fit must give 0. |
+| `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full or a closed output. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. | No second signal comes, and the child must end with 1. |
 
 ## The reach
 
@@ -60,8 +69,20 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `datagrams` | A datagram of the most bytes, a shorter datagram. | None. |
 | `connections` | A 1-byte chunk, a stream of `STREAM_MOST` bytes. | The first chunk of each stream has 1 byte. A seed that 4 divides sends a stream of `STREAM_MOST` bytes. |
 | `process` | A backslash before a quote, a quoted argument that ends in a backslash, an empty argument, a space or a tab. | The first argument of each child holds a backslash before a quote. The second holds a space and ends in a backslash, so Windows quotes it and doubles that backslash. The third is empty. |
+| `search` | A program of a folder, of the current folder and after other items. A search that finds nothing. A path of a program, and of no program. | None. |
+| `system` | Each of the 4 states of `XDG_DATA_HOME` and of `HOME`. | None. |
+| `output` | Each state of the output. | The rest of the seed by 5 selects the state after the pipe. |
+| `forms` | Each kind of a path, and the root of a drive. | None. |
+| `libraries` | A pin of an open library and of a closed one, the first time and again. | None. |
+| `edges` | A take with no change, and changes that do not fit. | A seed that 4 divides makes the changes that do not fit. |
+| `signals` | Each signal, each state of the child, a second signal, and an ignored interrupt. | The rest of the seed by 4 selects the state. |
 
 The rule `process` has 3 cuts. `cut1` drops the last argument. `cut2` adds 1 to the exit code. `cut3` writes 1 byte less of the input.
+
+## The cuts
+
+A cut puts back a fault that a rule found in `src`. The rule must then break, so the cut is the proof of the fault.
+Only a test build sets a cut: a build of the layer that sets one with no `MOSL_TEST_BUILD` stops at an `#error`.
 
 ## The scale
 
