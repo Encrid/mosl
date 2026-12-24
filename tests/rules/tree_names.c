@@ -10,6 +10,7 @@
 #include "tree.h"
 
 constexpr unsigned TRIES = 12;
+constexpr unsigned ENDED = 5;
 constexpr unsigned NULLS = 32;
 constexpr size_t NAMES_PATH = TREE_PATH + 64;
 
@@ -115,23 +116,35 @@ static void check_name(names_t *n)
     rules_expect(run, "the entries beside a name", is_kept(n), 1);
 }
 
+// A file, a folder, and a link to a folder: beside it, whole, or from the root
+// with no drive. A target past the path limit of the system makes no link.
+static int make_ended(const names_t *n, const char *path, unsigned kind)
+{
+    char target[NAMES_PATH];
+
+    if (kind == 0)
+        return (os_file_write(path, "n", 1, 0));
+    if (kind == 1)
+        return (os_folder_make(path));
+    join(target, n, "x");
+    if (kind == 2 || n->t->deep)
+        return (os_link_make(path, "x"));
+    return (os_link_make(path, target + (kind == 4 && target[1] == ':'
+        ? 2 : 0)));
+}
+
 // A separator at the end changes nothing: a link goes, and its target stays.
-static void check_ends(names_t *n)
+static void check_ends(const names_t *n, unsigned kind)
 {
     static const char *const ENDS[] = {"", "/", "//"};
     char path[NAMES_PATH];
     char ended[NAMES_PATH + 4];
-    unsigned kind = (unsigned)rules_below(n->t->run, 3);
-    int made;
 
     join(path, n, "ended");
-    if (kind == 0)
-        made = os_link_make(path, "x");
-    else if (kind == 1)
-        made = os_file_write(path, "n", 1, 0);
-    else
-        made = os_folder_make(path);
-    rules_expect(n->t->run, "a make of an entry", made, 0);
+    rules_expect(n->t->run, "a make of an entry", make_ended(n, path, kind),
+        0);
+    rules_expect(n->t->run, "the kind of an entry", os_path_entry(path),
+        kind ? TREE_FOLDER : TREE_FILE);
     snprintf(ended, sizeof(ended), "%s%s", path,
         ENDS[rules_below(n->t->run, 3)]);
     rules_expect(n->t->run, "a remove with separators at the end",
@@ -154,8 +167,8 @@ void tree_check_names(const tree_t *t)
     free(base);
     put_kept(&n);
     rules_expect(t->run, "a remove of no name", os_path_remove(""), -1);
-    for (unsigned i = 0; i < 3 && !t->run->broken; i++)
-        check_ends(&n);
+    for (unsigned i = 0; i < ENDED && !t->run->broken; i++)
+        check_ends(&n, i);
     join(stand, &n, "x");
     // A tree past the path limit of the system can not hold the process.
     if (here && !t->deep && rules_expect(t->run, "a set of the folder",
