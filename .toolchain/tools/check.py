@@ -6,7 +6,8 @@ import sys
 
 from shared import HERE, arguments, die
 
-TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'reasons', 'style', 'c23')
+TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'reasons',
+         'copied', 'style', 'c23')
 
 
 def main():

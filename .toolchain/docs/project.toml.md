@@ -434,6 +434,10 @@ SAMPLE_MAKE_TYPE = ""
 SAMPLE_MAKE_DESC = "_desc"
 ```
 
+## [copied]
+
+The files and the parts of `.toolchain/tools` that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
+
 ## [[style.exception]]
 
 An exception lets one file break one rule of the style.
