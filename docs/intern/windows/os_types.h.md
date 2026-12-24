@@ -162,6 +162,7 @@ The files of a process define the other functions of the table.
 | `os_build_block(env, unset)` | The environment block of a process. |
 | `os_open_pipe(p, index, inbound, ends)` | The open of a pipe of a process. |
 | `os_make_console(p)` | The pseudo console of a process. |
+| `os_is_over(deadline)` | Tells if a deadline passed. |
 | `os_get_wait(deadline)` | The milliseconds of a wait. |
 | `os_close_stream(s)` | The end of a stream, also while a read waits. |
 | `os_drop_process(p)` | The free of each part of a process, which `src/windows/process_end.c` defines. |

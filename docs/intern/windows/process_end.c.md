@@ -15,6 +15,8 @@ Each function keeps the contract of `docs/extern/os.h.md`, *The processes*.
 `os_get_wait` gives the milliseconds until a deadline, rounded up, for `WaitForSingleObject` and `WaitForMultipleObjects`.
 `OS_FOREVER` gives `INFINITE`. A deadline that passed gives 0. A wait of more than about 49 days gives the longest finite wait.
 
+A wait goes on until `os_is_over` of `src/windows/event.c` tells that the deadline passed.
+
 ## Functions
 
 | Function | Result |

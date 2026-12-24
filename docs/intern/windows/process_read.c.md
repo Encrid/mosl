@@ -9,7 +9,7 @@ Each function keeps the contract of `docs/extern/os.h.md`, *The processes*.
 2. `WaitForMultipleObjects` waits for the stop event and for the events of the reads, up to the time that is left.
 3. The stop event gives 0: `os_process_kill` set it.
 4. A read that ended gives its bytes, which stay in the buffer of the pipe. Bytes give `OS_OUTPUT` or `OS_ERRORS`.
-5. With both pipes closed, the result is 0. After the time, it is -2.
+5. With both pipes closed, the result is 0. After the deadline, it is -2. A wait that ends before it waits again.
 
 A read that waits stays after the call. The next call waits for it, so no byte is lost.
 The first pipe that a read asks changes at each read, as on Linux and macOS: `docs/intern/posix/process_read.c.md`, *The read*.
