@@ -269,6 +269,9 @@ A folder opens by its path, and `os_folder_read_file` reads a file of it by its 
 - `os_folder_make` also takes a path past that limit, and makes each folder of it that is not there.
 - `os_folder_set` keeps the limit of each system, so the current folder stays short: `PATH_MAX` on Linux and macOS, and 260 characters on Windows. Windows needs an opt-in of the program for a longer current folder.
 
+A null path gives the failure of the call on each system, and changes nothing. This is true for each function that takes a path, a folder or the name of a program, and for the target of a link.
+Only the field `folder` of `os_process_start_t` can be null, for the current folder.
+
 The path of a folder can end with a separator. It can also be a root: `/` on Linux and macOS, or the root of a drive on Windows, for example `C:\`.
 
 While `os_folder_read_file` holds a file open, another program can write the file, delete it, or move a file onto its path.

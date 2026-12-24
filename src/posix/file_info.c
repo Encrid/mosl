@@ -30,7 +30,7 @@ int os_get_file_info(const char *path, os_file_info_t *info)
     if (!found)
         fill_info(&st, info);
     else
-        result = errno == ENOENT || errno == ENOTDIR ? 1 : -1;
+        result = path && (errno == ENOENT || errno == ENOTDIR) ? 1 : -1;
     os_close_parent(at);
     return (result);
 }

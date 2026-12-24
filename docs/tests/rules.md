@@ -61,6 +61,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 After its steps, the rule `tree` checks paths that the steps do not draw:
 
 - The root of the drive or `/`.
+- A null path for each call that takes one. The calls that change nothing come first, and the remove comes last. Thus a layer with a fault breaks the rule before it removes an entry.
 - 3 entries that go with 0 to 2 separators at the end of their paths. One can be a link, and its target must stay.
 - 12 names that end in dots or spaces, or that hold a folder with a dot at its end. They start at the current folder, at a folder of it, at the drive, or at the root.
   Each gets a remove, a move from it, a write and a move to it. The entries beside it must stay.

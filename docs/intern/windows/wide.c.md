@@ -3,6 +3,9 @@
 This file turns a text of UTF-8 into UTF-16, and back, on Windows.
 Each text of the layer is UTF-8, and each call of Windows takes UTF-16.
 
+Windows gives a size of 0 for a null text. `malloc(0)` can give a block that nothing writes, and its old bytes would then be the path of a call.
+Thus a size of 0 gives `nullptr`, and the call that needs the text fails.
+
 ## Functions
 
 | Function | Result |

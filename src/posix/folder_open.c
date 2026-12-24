@@ -21,7 +21,7 @@ os_folder_t *os_folder_open(const char *path)
 
     if (!f)
         return (nullptr);
-    f->dir = opendir(path);
+    f->dir = path ? opendir(path) : nullptr;
     if (!f->dir && errno == ENAMETOOLONG)
         at = os_open_parent(path, &name, false);
     if (at >= 0)
