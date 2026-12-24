@@ -103,6 +103,7 @@ static const rules_rule_t RULES[] = {
     {"replace", rules_check_replace, false, 1, {}},
     {"edges", rules_check_edges, false, 1,
         {"a take with no change", "changes that do not fit"}},
+    {"starts", rules_check_starts, false, 1, {}},
     {"signals", rules_check_signals, false, 1,
         {"an interrupt", "a termination", "a hang-up",
         "a program that works", "a closed output", "a full output",

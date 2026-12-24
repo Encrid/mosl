@@ -75,7 +75,7 @@ static int read_once(os_process_t *p, uint64_t deadline, size_t *len)
 int os_process_read(os_process_t *p, uint64_t nanos, const char **bytes,
     size_t *len)
 {
-    uint64_t deadline = nanos == OS_FOREVER ? OS_FOREVER : os_get_now() + nanos;
+    uint64_t deadline = os_get_deadline(nanos);
     int result = 1;
 
     while (result == 1)
