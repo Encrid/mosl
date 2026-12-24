@@ -47,6 +47,7 @@ Each rule checks the statements of `docs/extern/os.h.md` that the table names.
 | `stacks` | The rows of `os_thread_start` and `os_thread_stack_left`, and the ends of a commit. | A thread of a generated stack and the first thread use the stack down to 4096 bytes. On Windows, a larger guarantee lowers the count by as much. A child touches a byte of the last 64 KiB of a commit, and a byte past it. | The byte past the commit is in it. |
 | `replace` | The row of `os_path_move`: a reader of the old file ends its read. | 40 versions of a file of up to 256 KiB, each with 1 byte value, move onto a file that 3 threads read. | 1 byte in the middle of each version differs, as a read that mixes 2 versions. |
 | `holders` | `docs/extern/os.h.md`, *The locks*, between processes. | Locks, unlocks and ends of 3 processes on 2 files with names of UTF-8. The path of each odd seed is longer than the system takes. | The build `rules_cut_steps`. |
+| `rooms` | `docs/extern/os.h.md`, *The sockets*. | A datagram that fits its room or not. A wait with no datagram. A datagram to a port with no socket, then a datagram back. A full connection, a connection that the other side ended, and a port with no listener. | The build `rules_cut_steps`. |
 | `edges` | The rows of `os_watch_start` and `os_watch_take`. | A folder of 1 to 3 levels that comes into the watched folder and gets a new name. A take with no change. Up to 40000 changes that nobody takes. | The take after the changes that do not fit must give 0. |
 | `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name and by a path, from threads at one time, and with no stream of the caller. A read, a write and a wait with a time that wraps the clock, which a kill ends. Reads and waits of 0 to 4 ms. | The build `rules_cut_steps`. |
 | `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full or a closed output. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. | No second signal comes, and the child must end with 1. |
@@ -77,6 +78,7 @@ Each rule writes the seeds that reach each kind of its inputs, as `docs/contribu
 | `forms` | Each kind of a path, and the root of a drive. | None. |
 | `libraries` | A pin of an open library and of a closed one, the first time and again. | None. |
 | `holders` | A free file, a held file, a write to a locked file, the end of a holder, and the 2 kinds of a path. | Each odd seed has the long path. |
+| `rooms` | A datagram that fits its room, a longer one, a full connection, a port with no listener. | None. |
 | `edges` | A take with no change, and changes that do not fit. | A seed that 4 divides makes the changes that do not fit. |
 | `signals` | Each signal, each state of the child, a second signal, and an ignored interrupt. | The rest of the seed by 4 selects the state. |
 
@@ -93,6 +95,7 @@ The test build `rules_cut_steps` sets these cuts:
 | --- | --- | --- |
 | `MOSL_CUT_DEADLINE` | `starts` | A time that wraps the clock ends a read and a wait at once. |
 | `MOSL_CUT_LOCK_PATH` | `holders` | `os_lock` takes no name of UTF-8 on Windows, and no path past the limit of the system. |
+| `MOSL_CUT_ROUND` | `rooms` | A wait on a socket ends before its nanoseconds. |
 
 ## The scale
 
