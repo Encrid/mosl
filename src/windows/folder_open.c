@@ -23,16 +23,16 @@ wchar_t *os_get_whole(const char *path)
 {
     wchar_t *wide = os_widen(path);
     wchar_t *whole = nullptr;
-    DWORD size = 0;
+    DWORD size = wide ? GetFullPathNameW(wide, 0, nullptr, nullptr) : 0;
     DWORD got = 0;
 
-    if (wide)
-        size = GetFullPathNameW(wide, 0, nullptr, nullptr);
     if (size)
-        whole = calloc(OS_PLACE + size + 1 + OS_NAME_ROOM, sizeof(*whole));
-    if (whole)
+        whole = malloc((OS_PLACE + size + 1 + OS_NAME_ROOM) * sizeof(*whole));
+    if (whole) {
+        whole[OS_PLACE] = L'\0';
         got = GetFullPathNameW(wide, size, whole + OS_PLACE, nullptr);
-    if (whole && got != FAILED && got < size)
+    }
+    if (got != FAILED && got < size)
         os_mark_whole(whole, size);
     else {
         free(whole);

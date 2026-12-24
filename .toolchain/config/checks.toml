@@ -17,7 +17,7 @@ why = "The reachable refusal of an over-long path is at MultiByteToWideChar; a w
 [[branches.exception]]
 path = "src/windows/folder_open.c"
 line = 35
-col = 35
+col = 26
 side = "false"
 system = "windows"
 why = "The second length passes the first one only when a different thread changes the folder of the process between the 2 calls, and the tests do not force that moment."
