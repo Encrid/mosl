@@ -7,13 +7,13 @@ This file makes a socket of the system that never waits.
 1. `os_net_make` takes the memory of the socket, and makes the socket of the system.
 2. `os_net_set_nonblocking` sets the flags of the descriptor to `O_NONBLOCK`, with `fcntl`. A new socket has no other status flag to keep.
    The file ignores the result of `fcntl`: `docs/intern/posix/process_start.c.md` tells why.
-   It also sets `FD_CLOEXEC`, so that a child process gets no socket. A child with a copy would keep the port and the connection after `os_socket_close`.
+   It also sets `OS_SOCKET_KEPT`, which is `FD_CLOEXEC`, so that a child process gets no socket. A child with a copy would keep the port and the connection after `os_socket_close`.
 3. `os_net_set_nonblocking` also calls `os_quiet_pipe`. On macOS, a write to a closed connection then sends no `SIGPIPE`.
 4. With an address, `bind_at` binds the socket to it.
 
 On Linux, `OS_SOCKET_FLAGS` sets `FD_CLOEXEC` in the call that makes the socket. macOS has no such flag.
 There, a process that a different thread starts between the 2 calls gets the socket.
-No rule holds this flag, because a program cannot select that moment.
+The rule `starts` holds the flag of Linux. It makes the system refuse the second call, and a child process must still not get the socket.
 
 A failure closes the descriptor, frees the memory, and gives `nullptr`.
 

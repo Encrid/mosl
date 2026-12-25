@@ -6,6 +6,7 @@
 #ifndef MOSL_OS_NET_H
     #define MOSL_OS_NET_H
 
+    #include <fcntl.h>
     #include <netinet/in.h>
     #include <sys/socket.h>
 
@@ -18,10 +19,20 @@ constexpr int OS_SEND_FLAGS = MSG_NOSIGNAL;
 constexpr int OS_SEND_FLAGS = 0;
     #endif
 
-    #ifdef SOCK_CLOEXEC
+    #if defined(MOSL_CUT_GIVEN) && !defined(MOSL_TEST_BUILD)
+        #error "MOSL_CUT_GIVEN cuts a step: only a test build sets it"
+    #endif
+
+    #if defined(SOCK_CLOEXEC) && !defined(MOSL_CUT_GIVEN)
 constexpr int OS_SOCKET_FLAGS = SOCK_CLOEXEC;
     #else
 constexpr int OS_SOCKET_FLAGS = 0;
+    #endif
+
+    #if defined(MOSL_CUT_GIVEN) && !defined(SOCK_CLOEXEC)
+constexpr int OS_SOCKET_KEPT = 0;
+    #else
+constexpr int OS_SOCKET_KEPT = FD_CLOEXEC;
     #endif
 
 constexpr int OS_SEND_ROOM = 65536;

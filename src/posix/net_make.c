@@ -22,7 +22,7 @@ bool os_net_is_waiting(void)
 void os_net_set_nonblocking(int handle)
 {
     fcntl(handle, F_SETFL, O_NONBLOCK);
-    fcntl(handle, F_SETFD, FD_CLOEXEC);
+    fcntl(handle, F_SETFD, OS_SOCKET_KEPT);
     os_quiet_pipe(handle);
 }
 
