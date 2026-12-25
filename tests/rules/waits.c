@@ -65,25 +65,6 @@ static bool is_short(os_event_t *e, uint64_t nanos)
     return (os_get_now() - start < nanos);
 }
 
-// A wait leaves the processor to other threads.
-#ifdef _WIN32
-static void check_sleep(rules_run_t *, os_event_t *)
-{
-}
-#else
-constexpr unsigned SLEEPS = 4;
-
-static void check_sleep(rules_run_t *run, os_event_t *e)
-{
-    clock_t start = clock();
-
-    for (unsigned i = 0; i < SLEEPS; i++)
-        os_event_wait(e, WAIT_MOST);
-    rules_expect(run, "waits that use the processor", (uint64_t)(clock()
-        - start) * (OS_SECOND / CLOCKS_PER_SEC) > SLEEPS * WAIT_MOST / 2, 0);
-}
-#endif
-
 // The memory of an event with a set can go to a new event, which has none.
 static os_event_t *create_after_set(void)
 {
@@ -152,6 +133,33 @@ static void set_late(void *arg)
     os_event_set(s->e);
 }
 
+// A wait leaves the processor to other threads: a wait that ends by its time,
+// and a long one that a set ends.
+#ifdef _WIN32
+static void check_sleep(rules_run_t *, setter_t *)
+{
+}
+#else
+constexpr uint64_t SLEEP = 4 * WAIT_MOST;
+
+static void check_sleep(rules_run_t *run, setter_t *s)
+{
+    os_thread_t *t;
+    clock_t start;
+
+    s->after = SLEEP;
+    t = os_thread_start(set_late, s, RULES_STACK);
+    if (!rules_expect(run, "a thread that sets late", t != nullptr, 1))
+        return;
+    start = clock();
+    os_event_wait(s->e, WAIT_MOST);
+    os_event_wait(s->e, FAR);
+    rules_expect(run, "waits that use the processor", (uint64_t)(clock()
+        - start) * (OS_SECOND / CLOCKS_PER_SEC) > SLEEP / 6, 0);
+    os_thread_join(t);
+}
+#endif
+
 // A set ends 1 wait, also a wait that is on its way, and a wait of 0 takes a
 // set too.
 static void check_sets(rules_run_t *run, setter_t *s)
@@ -186,7 +194,7 @@ void rules_check_waits(rules_run_t *run)
         for (uint64_t i = 0; i < count; i++)
             rules_expect(run, "a wait that ends before its nanoseconds",
                 is_short(s.e, rules_below(run, WAIT_MOST)), 0);
-        check_sleep(run, s.e);
+        check_sleep(run, &s);
         check_sets(run, &s);
         check_step(run);
         check_first(run);

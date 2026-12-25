@@ -84,8 +84,11 @@ static int connect_pair(const refusals_try_t *t)
     os_socket_t *client = nullptr;
     os_address_t at = {};
 
-    if (listener && !os_socket_get_address(listener, &at))
+    if (listener && !os_socket_get_address(listener, &at)) {
+        if (!at.port)
+            return (end_pair(listener, client, REFUSALS_WRONG));
         client = os_tcp_connect(&at);
+    }
     if (!client)
         return (end_pair(listener, client, REFUSALS_REFUSED));
     return (end_pair(listener, client, take_connection(t, listener, client)));

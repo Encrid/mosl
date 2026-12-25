@@ -10,7 +10,11 @@
 #include "rules.h"
 
 constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
+#ifdef __linux__
+constexpr uint64_t BURST_LEAST = 8000;
+#else
 constexpr uint64_t BURST_LEAST = 500;
+#endif
 constexpr uint64_t BURST_MOST = 16'000;
 constexpr size_t LONG_NAME = 180;
 constexpr unsigned TOP_TAKES = 3;
@@ -160,10 +164,14 @@ static void check_moved(edges_t *t, size_t levels)
     put(t, name);
     rules_expect(t->run, "a change past the depth", is_told(t, name, "end3"),
         0);
+    make(t, "after");
     move(t, now, "../back");
     put(t, "end4");
     rules_expect(t->run, "the folder that went", take_both(t, now, "end4"),
         1);
+    put(t, "after/f");
+    rules_expect(t->run, "a change after a folder went", take_both(t,
+        "after/f", "after/f"), 1);
     snprintf(name, sizeof(name), "../back%s/h", BELOW[levels - 1]);
     put(t, name);
     snprintf(name, sizeof(name), "%s%s/h", now, BELOW[levels - 1]);
@@ -188,7 +196,8 @@ static void change(const edges_t *t, uint64_t count)
 }
 
 // Changes that nobody takes fill the room of the system, which is not the same
-// on each one. So each try makes 2 times the changes of the one before. Then a
+// on each one. So each try makes 2 times the changes of the one before. On Linux
+// the first try fills it, so no event of a folder comes before. Then a
 // take gives 2, and the watch goes on, also in a folder that is new since then.
 static void check_dropped(edges_t *t)
 {
@@ -256,12 +265,12 @@ void rules_check_edges(rules_run_t *run)
     t.w = os_watch_start(t.folder, (uint32_t)levels + 1);
     if (rules_expect(run, "a start of the watch", t.w && t.pause, 1)) {
         check_quiet(&t);
-        check_many(&t, many);
-        check_moved(&t, levels);
         if (rules_below(run, 4) == 0 || run->cut) {
             rules_reach(run, 1);
             check_dropped(&t);
         }
+        check_many(&t, many);
+        check_moved(&t, levels);
         rules_reach(run, 0);
         check_quiet(&t);
     }
