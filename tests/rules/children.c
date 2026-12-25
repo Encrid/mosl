@@ -130,7 +130,7 @@ static void write_input(child_t *c, os_process_t *p)
     c->mixed = 0;
     for (size_t i = 0; bytes && i < c->input; i++)
         c->mixed = c->mixed * MIX + (unsigned char)bytes[i];
-    // A signal ends a wait for room in the pipe, and not the write.
+    // A signal ends a wait for room in the pipe, and on some systems the write.
     rules_ring(true);
     rules_expect(c->run, "a write of the input", bytes
         ? os_process_write(p, bytes, c->input) : -1, 0);
