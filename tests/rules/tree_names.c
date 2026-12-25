@@ -347,15 +347,15 @@ void tree_check_here(const tree_t *t)
         free(kept);
         return;
     }
-    rules_expect(run, "a make in the current folder", os_folder_make("here1")
-        || os_folder_make("here2"), 0);
+    rules_expect(run, "a make in the current folder", os_folder_make("here1/a")
+        || os_folder_make("here2/a"), 0);
     rules_expect(run, "a write in the current folder", os_file_write(
-        "here1/f", "h", 1, 0), 0);
-    rules_expect(run, "a move in the current folder", os_path_move("here1/f",
-        "here2/f", OS_MOVE_DURABLE), 0);
+        "here1/a/f", "h", 1, 0), 0);
+    rules_expect(run, "a move in the current folder", os_path_move("here1/a/f",
+        "here2/a/f", OS_MOVE_DURABLE), 0);
     rules_expect(run, "a set of the folder of before", os_folder_set(kept),
         0);
-    snprintf(path, sizeof(path), "%s/here2/f", t->base);
+    snprintf(path, sizeof(path), "%s/here2/a/f", t->base);
     rules_expect(run, "the file of the current folder", os_path_entry(path),
         TREE_FILE);
     snprintf(path, sizeof(path), "%s/here1", t->base);

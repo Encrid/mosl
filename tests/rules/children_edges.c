@@ -19,6 +19,7 @@
 #include "rules.h"
 
 constexpr size_t STARTERS = 4;
+constexpr unsigned FAILS = 32;
 constexpr uint64_t PARTS = 4;
 constexpr size_t STREAMS = 3;
 constexpr size_t SAID = 4096;
@@ -102,6 +103,21 @@ static void expect_said(const edges_t *e, const char *what,
     rules_expect(e->run, what, strcmp(said, want), 0);
 }
 
+// The start of a process in a folder that is not there fails, whenever a signal
+// comes. The system tells it only after the process began.
+static void check_failed(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "said", "0", nullptr};
+    os_process_t *p = nullptr;
+
+    for (unsigned i = 0; i < FAILS && !p; i++)
+        p = os_process_start(&(os_process_start_t){.argv = argv,
+            .folder = "mosl_none"});
+    rules_expect(e->run, "a start in a folder that is not there", p != nullptr,
+        0);
+    os_process_free(p);
+}
+
 // A name with no separator is found on the PATH. A relative path starts in
 // the folder of the process, or in the folder of the caller if there is none.
 static void check_names(const edges_t *e)
@@ -130,6 +146,7 @@ static void check_names(const edges_t *e)
         expect_said(e, "a start in the folder of the caller", &with, want);
         rules_expect(e->run, "a set of the folder", os_folder_set(here), 0);
     }
+    check_failed(e);
     snprintf(name, sizeof(name), "/%s", e->name);
     with.folder = e->folder;
     expect_said(e, "a start of a path from the root", &with, "none");
