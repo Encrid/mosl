@@ -31,7 +31,7 @@ static struct os_stop *get_stop(void)
 static void catch_stop([[maybe_unused]] int number)
 {
     struct os_stop *stop = get_stop();
-    [[maybe_unused]] ssize_t written;
+    ssize_t written;
     int kept = errno;
 
     if (atomic_exchange_explicit(&stop->began, true, memory_order_seq_cst))
@@ -40,9 +40,11 @@ static void catch_stop([[maybe_unused]] int number)
         atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
     if (!os_has_room(FLAG_FIRST ? -1 : STDOUT_FILENO, LINE_WAIT))
         atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
-    written = write(STDOUT_FILENO,
-        (const char *)atomic_load_explicit(&stop->line, memory_order_seq_cst),
-        atomic_load_explicit(&stop->length, memory_order_seq_cst));
+    do {
+        written = write(STDOUT_FILENO, (const char *)atomic_load_explicit(
+            &stop->line, memory_order_seq_cst), atomic_load_explicit(
+            &stop->length, memory_order_seq_cst));
+    } while (written < 0 && errno == EINTR);
     atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
     errno = kept;
 }
