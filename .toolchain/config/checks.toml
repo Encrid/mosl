@@ -85,7 +85,7 @@ why = "A socket that never waits gives EINTR only when a signal comes during the
 
 [[branches.exception]]
 path = "src/posix/tcp.c"
-line = 54
+line = 63
 col = 9
 side = "true"
 system = "posix"
@@ -98,3 +98,11 @@ col = 13
 side = "true"
 system = "posix"
 why = "A send of UDP on Linux and macOS takes the datagram or fails; it gives EAGAIN only when the buffers of the system are full, which the tests do not force."
+
+[[branches.exception]]
+path = "src/posix/net_address.c"
+line = 48
+col = 23
+side = "true"
+system = "posix"
+why = "poll ends with no event before the deadline only when the wait is longer than its longest time, about 24 days, which the tests do not wait."

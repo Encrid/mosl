@@ -85,6 +85,8 @@ void tree_check_names(const tree_t *t);
 
 void tree_check_null(const tree_t *t);
 
+void tree_check_here(const tree_t *t);
+
 // Draws the umask of a run from its seed, or puts the old one back.
 void tree_mask(tree_t *t, bool on);
 

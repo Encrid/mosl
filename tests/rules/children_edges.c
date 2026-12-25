@@ -24,6 +24,8 @@ constexpr size_t STREAMS = 3;
 constexpr size_t SAID = 4096;
 constexpr size_t INPUT_MOST = 1 << 22;
 constexpr uint64_t BRIEF = OS_SECOND / 100;
+constexpr size_t FULL = 1 << 18;
+constexpr uint64_t REST = 125;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
 constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
 constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
@@ -537,6 +539,44 @@ int rules_stall(int argc, char **argv)
     return (0);
 }
 
+// Reads its input late, and ends with the rest of the count of its bytes.
+int rules_late(int, char **)
+{
+    os_event_t *pause = os_event_create();
+    uint64_t count = 0;
+
+    if (pause)
+        os_event_wait(pause, BRIEF);
+    while (fgetc(stdin) != EOF)
+        count++;
+    os_event_free(pause);
+    return ((int)(count % REST));
+}
+
+// The input of the child is full while signals come, and no signal ends the
+// write.
+static void check_full(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "late", nullptr};
+    size_t len = FULL + rules_below(e->run, FULL);
+    char *bytes = calloc(len, 1);
+    os_process_t *p = os_process_start(&(os_process_start_t){.argv = argv});
+    int64_t status = -1;
+
+    if (rules_expect(e->run, "a start of a child that reads late", p && bytes,
+        1)) {
+        rules_expect(e->run, "a write to a full input", os_process_write(p,
+            bytes, len), 0);
+        os_process_close(p, OS_INPUT);
+        rules_expect(e->run, "the wait for a child that reads late",
+            os_process_wait(p, LEFT_MOST, &status), 0);
+        rules_expect(e->run, "the bytes of a full input", status,
+            (int64_t)(len % REST));
+    }
+    os_process_free(p);
+    free(bytes);
+}
+
 static bool copy_self(edges_t *e)
 {
     char *self = os_get_program_path();
@@ -590,6 +630,7 @@ void rules_check_starts(rules_run_t *run)
     else {
         check_short(&e);
         check_long(&e);
+        check_full(&e);
     }
     rules_ring(false);
     if (rules_turn(run) % PARTS == 3)

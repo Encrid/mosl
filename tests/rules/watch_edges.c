@@ -124,7 +124,8 @@ static void check_many(edges_t *t, unsigned many)
 }
 
 // A folder with folders in it comes into the watched folder. Then it gets a
-// new name. Each change in it comes with the present name, down to the depth.
+// new name. Each change in it comes with the present name, down to the depth. A
+// folder whose name starts with the name of the one that went stays watched.
 static void check_moved(edges_t *t, size_t levels)
 {
     static const char *const BELOW[] = {"", "/s", "/s/s"};
@@ -132,6 +133,7 @@ static void check_moved(edges_t *t, size_t levels)
     char now[RULES_NAME / 4];
     char name[RULES_NAME];
     char end[RULES_NAME];
+    char after[RULES_NAME];
 
     snprintf(in, sizeof(in), "in%u", (unsigned)rules_below(t->run, 1000));
     snprintf(now, sizeof(now), "now%u", (unsigned)rules_below(t->run, 1000));
@@ -162,14 +164,16 @@ static void check_moved(edges_t *t, size_t levels)
     put(t, name);
     rules_expect(t->run, "a change past the depth", is_told(t, name, "end3"),
         0);
-    make(t, "after");
+    snprintf(after, sizeof(after), "%safter", now);
+    make(t, after);
+    strcat(after, "/f");
     move(t, now, "../back");
     put(t, "end4");
     rules_expect(t->run, "the folder that went", take_both(t, now, "end4"),
         1);
-    put(t, "after/f");
-    rules_expect(t->run, "a change after a folder went", take_both(t,
-        "after/f", "after/f"), 1);
+    put(t, after);
+    rules_expect(t->run, "a change after a folder went", take_both(t, after,
+        after), 1);
     snprintf(name, sizeof(name), "../back%s/h", BELOW[levels - 1]);
     put(t, name);
     snprintf(name, sizeof(name), "%s%s/h", now, BELOW[levels - 1]);
