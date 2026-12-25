@@ -3,6 +3,9 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#ifndef _WIN32
+    #include <unistd.h>
+#endif
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,9 +29,11 @@ static const char FLAG[] = "MOSL_FLAG";
 constexpr int64_t ENDED = 7;
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
+static const char REFUSED[] = "CreateThread";
 constexpr int64_t HUNG = 0xC000'013A;
 #else
 constexpr bool WINDOWS = false;
+static const char REFUSED[] = "poll";
 constexpr int64_t HUNG = ENDED;
 #endif
 
@@ -81,6 +86,13 @@ static void tell_flag(void *ends)
     os_event_free(pause);
 }
 
+static void close_output(void)
+{
+#ifndef _WIN32
+    close(STDOUT_FILENO);
+#endif
+}
+
 // A signal comes to the first thread, so a second one can see the flag first.
 static void leave(void *pause)
 {
@@ -97,7 +109,9 @@ static void leave(void *pause)
 // at once when the flag is set, and a command `l` ends it 50 ms after that. A
 // command `e` also ends it at once, and fills the output while a signal of a
 // timer comes each 1 ms. A command `g` does the same, and never ends the child.
-// With a last argument, Windows refuses the thread that writes the line.
+// A command `n` closes the output of the child itself, on Linux and macOS. With
+// a last argument, the system refuses the call that the line needs first: the
+// thread on Windows, and the wait for room on Linux and macOS.
 int rules_signalled(int argc, char **argv)
 {
     static char said[LINE];
@@ -114,7 +128,7 @@ int rules_signalled(int argc, char **argv)
     if (!told)
         return (3);
     if (argc == 5)
-        rules_refuse("CreateThread", 1);
+        rules_refuse(REFUSED, 1);
     say("ready\n");
     c = fgetc(stdin);
     while (c == 'b')
@@ -128,6 +142,11 @@ int rules_signalled(int argc, char **argv)
     rules_ring(c == 'e' || c == 'g');
     while (c == 'f' || c == 'e' || c == 'g')
         fputs("the output is full\n", stdout);
+    if (c == 'n') {
+        close_output();
+        say("closed\n");
+        c = fgetc(stdin);
+    }
     while (c != EOF) {
         fputs("x", stdout);
         fflush(stdout);
@@ -208,6 +227,11 @@ static void prepare(signals_t *s)
     wait_text(s, "the start of the child", s->err, "ready");
     if (s->act == ACT_CLOSED)
         os_process_close(s->p, OS_OUTPUT);
+    if (s->act == ACT_CLOSED && !WINDOWS && rules_below(s->run, 2)) {
+        rules_expect(s->run, "a close of the output", os_process_write(s->p,
+            "n", 1), 0);
+        wait_text(s, "the end of the output", s->err, "closed");
+    }
     if (s->act == ACT_FULL || s->act == ACT_BUSY)
         rules_expect(s->run, "a command", os_process_write(s->p,
             COMMANDS[s->act], 1), 0);

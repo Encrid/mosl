@@ -187,6 +187,8 @@ int rules_brief(int argc, char **argv);
 
 int rules_signs(int argc, char **argv);
 
+int rules_late(int argc, char **argv);
+
 void rules_check_signs(rules_run_t *run, const char *self);
 
 #endif

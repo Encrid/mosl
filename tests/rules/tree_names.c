@@ -334,6 +334,39 @@ static bool is_no_path(void)
         && os_lib_pin(nullptr) == -1 && os_folder_set(nullptr) == -1);
 }
 
+// A relative path starts in the current folder. The 2 folders of the move have
+// names of 1 length, and a durable move flushes both.
+void tree_check_here(const tree_t *t)
+{
+    rules_run_t *run = t->run;
+    char *kept = os_path_whole(".");
+    char path[TREE_PATH + 16];
+
+    if (t->deep || !rules_expect(run, "a set of the current folder", kept
+        ? os_folder_set(t->base) : -1, 0)) {
+        free(kept);
+        return;
+    }
+    rules_expect(run, "a make in the current folder", os_folder_make("here1")
+        || os_folder_make("here2"), 0);
+    rules_expect(run, "a write in the current folder", os_file_write(
+        "here1/f", "h", 1, 0), 0);
+    rules_expect(run, "a move in the current folder", os_path_move("here1/f",
+        "here2/f", OS_MOVE_DURABLE), 0);
+    rules_expect(run, "a set of the folder of before", os_folder_set(kept),
+        0);
+    snprintf(path, sizeof(path), "%s/here2/f", t->base);
+    rules_expect(run, "the file of the current folder", os_path_entry(path),
+        TREE_FILE);
+    snprintf(path, sizeof(path), "%s/here1", t->base);
+    rules_expect(run, "a remove of the first folder", os_path_remove(path),
+        0);
+    snprintf(path, sizeof(path), "%s/here2", t->base);
+    rules_expect(run, "a remove of the second folder", os_path_remove(path),
+        0);
+    free(kept);
+}
+
 // A null path is no path. The remove comes last: a layer that takes a null
 // path breaks the rule before it.
 void tree_check_null(const tree_t *t)

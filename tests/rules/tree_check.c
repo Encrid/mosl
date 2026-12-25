@@ -289,6 +289,7 @@ void tree_check_edges(tree_t *t)
 #endif
 
     check_root(t);
+    tree_check_here(t);
     tree_check_null(t);
     if (!t->run->broken)
         tree_check_names(t);

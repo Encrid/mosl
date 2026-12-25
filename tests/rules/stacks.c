@@ -20,6 +20,7 @@ constexpr size_t LAST = 4096;
 constexpr size_t SLACK = 65536;
 constexpr size_t MAIN_MOST = 1 << 30;
 constexpr size_t STACK_UNIT = 65536;
+constexpr uint64_t LITTLE = 4096;
 #ifndef _WIN32
 constexpr rlim_t MAIN_LIMIT = 8 << 20;
 #endif
@@ -100,6 +101,24 @@ static int use_thread(size_t size)
         return (3);
     os_thread_join(t);
     return (deep.enough ? (int)USED : 4);
+}
+
+static void set_ran(void *arg)
+{
+    *(bool *)arg = true;
+}
+
+// The least stack of the system is larger than these sizes.
+static void check_little(rules_run_t *run)
+{
+    bool ran = false;
+    os_thread_t *t = os_thread_start(set_ran, &ran, 1 + rules_below(run,
+        LITTLE));
+
+    if (rules_expect(run, "a thread with a little stack", t != nullptr, 1)) {
+        os_thread_join(t);
+        rules_expect(run, "the run of a thread with a little stack", ran, 1);
+    }
 }
 
 static int use_main(void)
@@ -187,6 +206,7 @@ void rules_check_stacks(rules_run_t *run)
     size_t past = run->cut ? in : commit + rules_below(run, STACK_UNIT);
 
     limit_stack();
+    check_little(run);
     rules_took(run, size);
     rules_took(run, in);
     rules_took(run, past);
