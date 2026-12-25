@@ -35,7 +35,7 @@ That thread runs `write_line`, which writes the line with `WriteFile` on the sta
 If the output is full, only that thread waits longer, and a second event still ends the process.
 If `CreateThread` fails, `catch_stop` sets the flag and writes the line itself. With a full output, a second event then waits too.
 
-The define `MOSL_CUT_LINE` makes the wait 0. A program that ends at the flag then loses its line. The guard of the define is in this file.
+The define `MOSL_CUT_LINE` makes a thread that does not run. The flag then comes with no line. The guard of the define is in this file.
 
 ## Functions
 

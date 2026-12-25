@@ -69,8 +69,10 @@ int rules_brief(int argc, char **argv)
 {
     os_event_t *e = os_event_create();
     uint64_t nanos = argc == 4 ? strtoull(argv[3], nullptr, 10) : 0;
+    bool broken = !e || is_short(e, nanos);
 
-    return (!e || is_short(e, nanos) ? BROKEN : 0);
+    os_event_free(e);
+    return (broken ? BROKEN : 0);
 }
 
 // The first wait of a process has the timer of the system as the process gets

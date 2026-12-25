@@ -16,10 +16,11 @@ constexpr DWORD ENDING[] = {
     #ifndef MOSL_TEST_BUILD
         #error MOSL_CUT_LINE cuts a step: only a test build sets it
     #endif
-constexpr DWORD LINE_WAIT = 0;
+constexpr DWORD START = CREATE_SUSPENDED;
 #else
-constexpr DWORD LINE_WAIT = 100;
+constexpr DWORD START = 0;
 #endif
+constexpr DWORD LINE_WAIT = 100;
 
 static struct os_stop *get_stop(void)
 {
@@ -45,7 +46,7 @@ static BOOL WINAPI catch_stop(DWORD event)
 
     if (atomic_exchange_explicit(&stop->began, true, memory_order_seq_cst))
         _Exit(1);
-    writer = CreateThread(nullptr, 0, write_line, stop, 0, nullptr);
+    writer = CreateThread(nullptr, 0, write_line, stop, START, nullptr);
     if (writer) {
         WaitForSingleObject(writer, LINE_WAIT);
         CloseHandle(writer);

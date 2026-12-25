@@ -45,7 +45,7 @@ Each of these cases is a rule case: its key `seeds` holds the fixed seeds, and i
 `python project.py test --group rules --seeds <count>` adds that count of random seeds.
 When the case fails, its verdict names the seeds that fail: write them in `seeds`. `.toolchain/docs/test.py.md`, *Rule cases*, tells the rest.
 
-In `rules.toml`, 4 rows of the table of the processes check the seeds 1 to 16 of `tests/rules/digest.txt`. Each claims the digest of its rule.
+In `rules.toml`, 1 case checks the seeds 1 to 16 of `tests/rules/digest.txt`. It claims the digests of 4 parts.
 
 ### The needs
 
