@@ -109,6 +109,8 @@ int os_pidfd_open(pid_t pid);
 
 int os_get_wait(uint64_t deadline);
 
+bool os_has_room(int fd, uint64_t nanos);
+
 char *os_find_program(const char *name);
 
 char **os_build_env(const char *const *env, const char *const *unset);

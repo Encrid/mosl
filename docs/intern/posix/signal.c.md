@@ -21,14 +21,14 @@ The system reads the bytes of the line, and the handler reads only atomic fields
 
 If `began` was set already, the signal is a second one, and `catch_stop` calls `_Exit` with 1.
 `_Exit` ends the process with no handler of `atexit` and no flush of a stream, so the end is at once.
-`poll`, `write` and `_Exit` are safe in a handler of a signal.
+`poll`, `clock_gettime`, `write` and `_Exit` are safe in a handler of a signal.
 The handler gives `errno` its old value back, because the thread can be between a failed call and the read of its `errno`.
 
 `catch_one` first reads the action of the signal. If it is `SIG_IGN`, the parent wants the signal ignored, and `catch_one` keeps it.
 `SA_RESTART` makes a call that a signal interrupts start again. Thus a stop does not make a read or a write of the program fail.
 
-The write of the line waits when the output is full. So `catch_stop` first waits with `poll` for room, for at most `LINE_WAIT`, 100 ms.
-With no room, it sets the flag before the write. It does this too for `POLLNVAL`, which macOS gives for some devices that it cannot poll.
+The write of the line waits when the output is full. So `catch_stop` first waits with `os_has_room` for room, for at most `LINE_WAIT`, 100 ms.
+With no room, or if macOS cannot tell it, `catch_stop` sets the flag before the write: `docs/intern/posix/output.c.md`, *The room*.
 
 The define `MOSL_CUT_LINE` sets the flag first and then waits 100 ms before each write. Without that wait, a test would see the lost line only in some runs.
 Its guard is in this file.

@@ -122,6 +122,7 @@ A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet
 | `os_wait_exit(p, wait)` | The wait for the end of a process, up to `wait` milliseconds. |
 | `os_pidfd_open(pid)` | The descriptor of a process on Linux, which `src/linux/pidfd.c` defines. |
 | `os_get_wait(deadline)` | The milliseconds of a wait, which `src/posix/process_read.c` defines. |
+| `os_has_room(fd, nanos)` | The wait of the handler of a signal for room, which `src/posix/output.c` defines. |
 | `os_find_program(name)` | The path of the program of a process. |
 | `os_build_env(env, unset)` | The environment of a process. |
 | `os_run_child(start, launch)` | The steps of a child after `fork`. |
