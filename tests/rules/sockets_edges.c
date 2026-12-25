@@ -65,6 +65,22 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
             0);
 }
 
+// A different program can take the port of a socket that is gone, and answer.
+// Such a datagram does not count.
+static int64_t receive(os_socket_t *s, const os_address_t *gone, bool wait)
+{
+    os_address_t from = *gone;
+    char room[ROOM];
+    int64_t got = 1;
+
+    while (got > 0 && from.port == gone->port) {
+        if (wait && os_socket_wait(s, LONG_WAIT))
+            return (0);
+        got = os_udp_receive(s, &from, room, ROOM);
+    }
+    return (got);
+}
+
 // A datagram to a port with no socket can come back as an error. The sender
 // then still takes the datagrams that others send to it.
 static void check_back(rules_run_t *run, os_socket_t *a, os_socket_t *b)
@@ -85,13 +101,11 @@ static void check_back(rules_run_t *run, os_socket_t *a, os_socket_t *b)
             len), (int64_t)len);
     (void)os_socket_wait(a, NO_WAIT);
     rules_expect(run, "a receive after a send to no socket",
-        os_udp_receive(a, nullptr, room, ROOM), 0);
+        receive(a, &at, false), 0);
     rules_expect(run, "a send back", os_udp_send(b, &back, room, len),
         (int64_t)len);
-    rules_expect(run, "a wait for the send back", os_socket_wait(a,
-        LONG_WAIT), 0);
-    rules_expect(run, "a receive of the send back", os_udp_receive(a, nullptr,
-        room, ROOM), (int64_t)len);
+    rules_expect(run, "a receive of the send back", receive(a, &at, true),
+        (int64_t)len);
 }
 
 // The system can take some writes after the end of the other side. Then each
@@ -130,15 +144,31 @@ static void fill(rules_run_t *run, os_socket_t *client, os_socket_t *server)
         FULL_CHUNK) > 0, 1);
 }
 
-// Windows tries a connect to a port with no listener again for 2 s, so only 1
-// seed in 16 does it.
+// The port of an open client has no listener, and no other program can take it.
+// Windows tries such a connect again for 2 s, so only 1 seed in 16 does it.
+static void check_refused(rules_run_t *run, const os_socket_t *open)
+{
+    os_socket_t *client = nullptr;
+    os_address_t at = {};
+    int got = -2;
+
+    if (rules_turn(run) % 16)
+        return;
+    rules_reach(run, 3);
+    if (!os_socket_get_address(open, &at)) {
+        client = os_tcp_connect(&at);
+        got = client ? os_tcp_wait_connect(client, LONG_WAIT) : -1;
+    }
+    rules_expect(run, "a connect to a port with no listener", got, -1);
+    os_socket_close(client);
+}
+
 static void check_connection(rules_run_t *run)
 {
     os_socket_t *listener = os_tcp_listen(&RULES_LOOPBACK, UINT32_MAX);
     os_socket_t *client = nullptr;
     os_socket_t *server = nullptr;
     os_address_t at = {};
-    int got = -1;
 
     if (listener && !os_socket_get_address(listener, &at)) {
         rules_expect(run, "an accept with no client", os_tcp_accept(listener,
@@ -150,19 +180,14 @@ static void check_connection(rules_run_t *run)
         && !os_tcp_accept(listener, &server))
         fill(run, client, server);
     rules_expect(run, "a server", server != nullptr, 1);
+    if (client)
+        check_refused(run, client);
     os_socket_close(server);
     if (server)
         check_ended(run, client);
     os_socket_close(client);
     os_socket_close(listener);
     os_socket_close(nullptr);
-    if (rules_turn(run) % 16)
-        return;
-    rules_reach(run, 3);
-    client = os_tcp_connect(&at);
-    got = client ? os_tcp_wait_connect(client, LONG_WAIT) : -1;
-    rules_expect(run, "a connect to a port with no listener", got, -1);
-    os_socket_close(client);
 }
 
 void rules_check_rooms(rules_run_t *run)
