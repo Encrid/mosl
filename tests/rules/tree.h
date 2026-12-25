@@ -47,6 +47,7 @@ typedef struct {
     char base[TREE_PATH];
     bool deep;
     unsigned marks;
+    unsigned mask;
     bool skipped;
     tree_node_t nodes[TREE_SLOTS];
 } tree_t;
@@ -83,6 +84,9 @@ void tree_check_edges(tree_t *t);
 void tree_check_names(const tree_t *t);
 
 void tree_check_null(const tree_t *t);
+
+// Draws the umask of a run from its seed, or puts the old one back.
+void tree_mask(tree_t *t, bool on);
 
 void tree_lock(const char *path, bool locked, unsigned mode, bool folder);
 
