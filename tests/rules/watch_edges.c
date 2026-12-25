@@ -260,12 +260,12 @@ void rules_check_edges(rules_run_t *run)
     t.w = os_watch_start(t.folder, (uint32_t)levels + 1);
     if (rules_expect(run, "a start of the watch", t.w && t.pause, 1)) {
         check_quiet(&t);
-        check_many(&t, many);
-        check_moved(&t, levels);
         if (rules_below(run, 4) == 0 || run->cut) {
             rules_reach(run, 1);
             check_dropped(&t);
         }
+        check_many(&t, many);
+        check_moved(&t, levels);
         rules_reach(run, 0);
         check_quiet(&t);
     }

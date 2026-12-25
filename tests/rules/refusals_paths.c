@@ -10,6 +10,7 @@
     #include <dlfcn.h>
     #include <limits.h>
     #include <sys/stat.h>
+    #include <unistd.h>
 #endif
 #include <stdio.h>
 #include <string.h>
@@ -114,6 +115,33 @@ static bool is_asked_right(const char *from, const char *to, uint32_t flags,
 }
 #endif
 
+// A durable move into a folder that it cannot open to flush it gives -1.
+#ifdef _WIN32
+static bool is_flush_told(const refusals_try_t *)
+{
+    return (true);
+}
+#else
+static bool is_flush_told(const refusals_try_t *t)
+{
+    char folder[REFUSALS_PATH];
+    char from[REFUSALS_PATH];
+    char to[REFUSALS_PATH];
+    int moved = -1;
+
+    snprintf(folder, sizeof(folder), "%s/locked", t->base);
+    snprintf(from, sizeof(from), "%s/locked/from", t->base);
+    snprintf(to, sizeof(to), "%s/locked/to", t->base);
+    if (os_folder_make(folder) || os_file_write(from, "", 0, 0))
+        return (false);
+    chmod(folder, 0300);
+    if (geteuid())
+        moved = os_path_move(from, to, OS_MOVE_DURABLE);
+    chmod(folder, 0700);
+    return (moved == -1 && !os_path_remove(folder));
+}
+#endif
+
 static int move(const refusals_try_t *t, const char *name, uint32_t flags)
 {
     char from[REFUSALS_PATH];
@@ -144,7 +172,10 @@ static int move_plain(const refusals_try_t *t)
 // The 2 names are in 2 folders, and the system can refuse the flush of each.
 static int move_durable(const refusals_try_t *t)
 {
-    return (move(t, "v/to", OS_MOVE_DURABLE));
+    int moved = move(t, "v/to", OS_MOVE_DURABLE);
+
+    return (moved != REFUSALS_WHOLE || is_flush_told(t) ? moved
+        : REFUSALS_WRONG);
 }
 
 static void put_tree(const refusals_try_t *t)

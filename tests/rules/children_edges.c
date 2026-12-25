@@ -108,7 +108,7 @@ static void check_names(const edges_t *e)
     char want[17];
     char name[RULES_PATH];
     const char *argv[] = {e->name, "child", "said", mark, nullptr};
-    os_process_start_t with = {.argv = argv, .folder = e->folder};
+    os_process_start_t with = {.argv = argv};
     char *kept = os_env_get("PATH");
     char *here = os_path_whole(".");
     unsigned number = (unsigned)rules_below(e->run, 100'000);
@@ -120,6 +120,7 @@ static void check_names(const edges_t *e)
     rules_put("PATH", kept);
     snprintf(name, sizeof(name), "./%s", e->name);
     argv[0] = name;
+    with.folder = e->folder;
     expect_said(e, "a start of a path in the folder", &with, want);
     with.folder = nullptr;
     expect_said(e, "a start of a path that is not there", &with, "none");

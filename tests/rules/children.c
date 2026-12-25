@@ -217,6 +217,24 @@ static void check_open(child_t *c, os_process_t *p)
         OS_TERMINATION), -1);
 }
 
+// The child reads nothing, so the pipe gets full and the write waits for room.
+#ifdef _WIN32
+static void check_room(const child_t *, os_process_t *)
+{
+}
+#else
+static void check_room(const child_t *c, os_process_t *p)
+{
+    char *bytes = calloc(INPUT_LONG, 1);
+
+    rules_refuse("poll", 1);
+    rules_expect(c->run, "a write whose wait for room fails", bytes
+        ? os_process_write(p, bytes, INPUT_LONG) : 0, -1);
+    rules_plan("");
+    free(bytes);
+}
+#endif
+
 static void check_held(child_t *c)
 {
     os_process_t *p = start(c, "hold", false);
@@ -243,8 +261,11 @@ static void check_held(child_t *c)
         else
             os_process_kill(p);
         check_ended(c, p, KILLED);
-    } else
+    } else {
+        if (act == 2)
+            check_room(c, p);
         os_process_free(p);
+    }
 }
 
 static void refuse_start(child_t *c, const char *what, const char *program,
