@@ -19,10 +19,19 @@ os_socket_t *os_tcp_listen(const os_address_t *at, uint32_t backlog)
     return (nullptr);
 }
 
+static int accept_one(int listener)
+{
+#ifdef SOCK_CLOEXEC
+    return (accept4(listener, nullptr, nullptr, OS_SOCKET_FLAGS));
+#else
+    return (accept(listener, nullptr, nullptr));
+#endif
+}
+
 static int take_socket(os_socket_t *listener, os_socket_t *s)
 {
     errno = 0;
-    s->handle = accept(listener->handle, nullptr, nullptr);
+    s->handle = accept_one(listener->handle);
     if (s->handle < 0)
         return (os_net_is_waiting() ? 1 : -1);
     os_net_set_nonblocking(s->handle);

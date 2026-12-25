@@ -11,6 +11,9 @@ This file makes a socket of the system that never waits.
 3. `os_net_set_nonblocking` also calls `os_quiet_pipe`. On macOS, a write to a closed connection then sends no `SIGPIPE`.
 4. With an address, `bind_at` binds the socket to it.
 
+On Linux, `OS_SOCKET_FLAGS` sets `FD_CLOEXEC` in the call that makes the socket. macOS has no such flag.
+There, a process that a different thread starts between the 2 calls gets the socket.
+
 A failure closes the descriptor, frees the memory, and gives `nullptr`.
 
 ## A call that would wait
