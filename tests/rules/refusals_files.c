@@ -3,6 +3,9 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#ifndef _WIN32
+    #include <unistd.h>
+#endif
 #include <stdio.h>
 
 #include "refusals.h"
@@ -28,6 +31,31 @@ static int write_new(const refusals_try_t *t)
     return (refusals_kind(wrote == -1, !wrote && refusals_holds(t, name)));
 }
 
+// A refused close leaves the file open, so the rule closes it. The system gives
+// the lowest free number to the next file.
+#ifdef _WIN32
+static void find_next(const refusals_try_t *)
+{
+}
+
+static void close_next(void)
+{
+}
+#else
+static int next;
+
+static void find_next(const refusals_try_t *)
+{
+    next = dup(STDERR_FILENO);
+    close(next);
+}
+
+static void close_next(void)
+{
+    close(next);
+}
+#endif
+
 static int write_closed(const refusals_try_t *t)
 {
     char path[REFUSALS_PATH];
@@ -36,6 +64,8 @@ static int write_closed(const refusals_try_t *t)
     snprintf(path, sizeof(path), "%s/c%u", t->base, t->turn);
     wrote = os_file_write(path, t->text, t->len, 0);
     refusals_end();
+    if (wrote == -1)
+        close_next();
     return (refusals_kind(wrote == -1, !wrote && os_path_entry(path) == 1));
 }
 
@@ -162,7 +192,7 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"write", .on = REFUSALS_POSIX},
         {"fsync", .on = REFUSALS_POSIX}}},
-    {"a write with a refused close", 0, nullptr, write_closed,
+    {"a write with a refused close", 0, find_next, write_closed,
         {{"CloseHandle", .on = REFUSALS_WINDOWS, .most = 1},
         {"close", .on = REFUSALS_POSIX, .most = 1}}},
     {"a write over a file", 0, put_old, write_over,

@@ -6,7 +6,9 @@
 #ifdef _WIN32
     #include <windows.h>
 #else
+    #include <fcntl.h>
     #include <signal.h>
+    #include <sys/time.h>
     #include <sys/wait.h>
     #include <unistd.h>
 #endif
@@ -25,6 +27,7 @@ constexpr bool CUT_BUILD = true;
 #else
 constexpr bool CUT_BUILD = false;
 #endif
+constexpr uint64_t SETTLES = 2 * OS_SECOND;
 constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
 constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
@@ -251,10 +254,32 @@ void rules_fill(rules_run_t *run, char *bytes, size_t len)
         bytes[i] = (char)rules_next(run);
 }
 
+#ifdef _WIN32
+void rules_ring(bool)
+{
+}
+#else
+static void do_nothing(int)
+{
+}
+
+// A signal that the caller catches comes each 1 ms, and ends no call of the
+// layer.
+void rules_ring(bool on)
+{
+    struct sigaction act = {.sa_handler = do_nothing};
+    struct itimerval every = {{0, on ? 1000 : 0}, {0, on ? 1000 : 0}};
+
+    sigemptyset(&act.sa_mask);
+    sigaction(SIGALRM, &act, nullptr);
+    setitimer(ITIMER_REAL, &every, nullptr);
+}
+#endif
+
 // What a seed can leave in the process: a file that is open, a child that did
 // not end or that nobody waited for, and a signal that is held back.
 typedef struct {
-    int file;
+    int files;
     int child;
     int held;
 } left_t;
@@ -265,12 +290,15 @@ static left_t get_left(void)
     return ((left_t){});
 }
 #else
+constexpr int FILES_MOST = 256;
+
 static left_t get_left(void)
 {
-    left_t left = {.file = dup(STDERR_FILENO)};
+    left_t left = {};
     sigset_t held;
 
-    close(left.file);
+    for (int i = 0; i < FILES_MOST; i++)
+        left.files += fcntl(i, F_GETFD) >= 0;
     left.child = waitpid(-1, nullptr, WNOHANG) >= 0;
     sigemptyset(&held);
     pthread_sigmask(SIG_BLOCK, nullptr, &held);
@@ -280,12 +308,28 @@ static left_t get_left(void)
 }
 #endif
 
-static void check_left(rules_run_t *run, left_t before)
+// macOS closes the files of a watch some time after the stop of the watch.
+static left_t settle(left_t before)
 {
+    os_event_t *pause = os_event_create();
+    uint64_t end = os_get_now() + SETTLES;
     left_t now = get_left();
 
-    if (now.file != before.file)
-        rules_expect(run, "the files that stay open", now.file, before.file);
+    while (pause && now.files != before.files && os_get_now() < end) {
+        os_event_wait(pause, OS_SECOND / 1000);
+        now = get_left();
+    }
+    os_event_free(pause);
+    return (now);
+}
+
+static void check_left(rules_run_t *run, left_t before)
+{
+    left_t now = settle(before);
+
+    if (now.files != before.files)
+        rules_expect(run, "the files that stay open", now.files,
+            before.files);
     if (now.child != before.child)
         rules_expect(run, "a child that stays", now.child, before.child);
     if (now.held != before.held)
