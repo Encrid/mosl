@@ -90,7 +90,7 @@ void tree_check_here(const tree_t *t);
 // Draws the umask of a run from its seed, or puts the old one back. On Linux, 1
 // seed in 4 also gives the base an access list for its new files. The system
 // then uses that list, and not the umask, so the model takes the mask that a new
-// file of the base shows.
+// file of the base shows. A tree past the path limit has no claim on the modes.
 void tree_mask(tree_t *t, bool on);
 
 void tree_lock(const char *path, bool locked, unsigned mode, bool folder);

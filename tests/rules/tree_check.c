@@ -75,6 +75,8 @@ void tree_mask(tree_t *t, bool on)
         return;
     }
     kept = umask((mode_t)t->mask);
+    if (t->deep)
+        return;
     set_list(t);
     t->mask = get_shown(t);
 #endif
