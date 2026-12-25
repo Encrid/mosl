@@ -274,21 +274,56 @@ void tree_check(tree_t *t, int slot)
     check_folder(t, slot, n);
 }
 
+#ifdef _WIN32
+// The numbers that Windows gives to SeBackupPrivilege and SeRestorePrivilege. A
+// lookup of their names would keep files of the system open.
+constexpr DWORD BACKUP = 17;
+constexpr DWORD RESTORE = 18;
+
+// An administrator can have a privilege on that opens each folder, whatever its
+// rights are. An account with no such privilege has nothing to put off.
+static void drop_privilege(DWORD number)
+{
+    TOKEN_PRIVILEGES off = {.PrivilegeCount = 1,
+        .Privileges[0].Luid.LowPart = number};
+    HANDLE token = nullptr;
+
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES,
+        &token))
+        return;
+    AdjustTokenPrivileges(token, FALSE, &off, 0, nullptr, nullptr);
+    CloseHandle(token);
+}
+
+static bool is_denied(const wchar_t *wide)
+{
+    HANDLE folder = CreateFileW(wide, 0, FILE_SHARE_READ | FILE_SHARE_WRITE
+        | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+
+    if (folder == INVALID_HANDLE_VALUE)
+        return (GetLastError() == ERROR_ACCESS_DENIED);
+    CloseHandle(folder);
+    return (false);
+}
+
 // Takes each right on a folder from each user, or gives all of them back. The
 // owner can always do it.
-#ifdef _WIN32
 static bool deny(const char *path, bool denied)
 {
     ACL none = {};
     SECURITY_DESCRIPTOR rights = {};
     wchar_t wide[TREE_PATH];
 
+    drop_privilege(BACKUP);
+    drop_privilege(RESTORE);
     return (InitializeAcl(&none, sizeof(none), ACL_REVISION)
         && InitializeSecurityDescriptor(&rights, SECURITY_DESCRIPTOR_REVISION)
         && SetSecurityDescriptorDacl(&rights, TRUE, denied ? &none : nullptr,
             FALSE)
         && MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, TREE_PATH)
-        && SetFileSecurityW(wide, DACL_SECURITY_INFORMATION, &rights));
+        && SetFileSecurityW(wide, DACL_SECURITY_INFORMATION, &rights)
+        && is_denied(wide) == denied);
 }
 #else
 static bool deny(const char *path, bool denied)
