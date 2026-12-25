@@ -219,6 +219,7 @@ void rules_check_tree(rules_run_t *run)
 
     t = (tree_t){.run = run};
     make_base(&t);
+    tree_mask(&t, true);
     if (t.deep)
         rules_reach(run, 0);
     tree_grant(&t, false);
@@ -237,6 +238,7 @@ void rules_check_tree(rules_run_t *run)
             t.nodes[slot].kind == TREE_NONE ? 1 : 0);
     }
     tree_grant(&t, true);
+    tree_mask(&t, false);
     rules_expect(run, "the files that the calls keep open",
         count_open() - held < HELD_MOST, 1);
 }

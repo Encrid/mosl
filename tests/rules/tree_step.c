@@ -22,6 +22,7 @@ static void do_write(tree_t *t, int slot, bool grown)
     char *bytes = malloc(len + 1);
     char path[TREE_PATH];
     bool good;
+    bool is_new;
     tree_node_t *n;
 
     // A write through a link that hangs is a matter of the system.
@@ -44,11 +45,15 @@ static void do_write(tree_t *t, int slot, bool grown)
         rules_reach(run, 1);
         return;
     }
-    if (n->kind == TREE_NONE)
-        *n = (tree_node_t){.kind = TREE_FILE};
+    is_new = n->kind == TREE_NONE;
+    if (is_new)
+        *n = (tree_node_t){.kind = TREE_FILE, .mode = 0666 & ~t->mask};
     else if (n->executable != (flags & OS_FILE_EXECUTABLE))
         rules_reach(run, 2);
     n->executable = flags & OS_FILE_EXECUTABLE;
+    n->mode &= 0666;
+    if (n->executable)
+        n->mode |= is_new ? 0111 & ~t->mask : (n->mode & 0444) >> 2;
     n->timed = false;
     n->len = len;
     n->mark = t->marks;

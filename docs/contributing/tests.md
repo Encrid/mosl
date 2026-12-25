@@ -52,7 +52,7 @@ In `rules.toml`, 1 case checks the seeds 1 to 16 of `tests/rules/digest.txt`. It
 | Need | The rule that shows it |
 | --- | --- |
 | Portable | A digest is a fixed text of the claims, and each target runs the same claims. So the same seeds give the same results on each system of the CI. |
-| Deterministic | A rule with a digest runs each seed 2 times, each in a new folder. The 2 runs must give the same digest. `test` also runs the table in the reverse order. |
+| Deterministic | A rule with a digest runs each seed 2 times, each in a new folder. The 2 runs must give the same digest. |
 | Scalable | The rule `scale`: the calls of a lookup of a name do not grow with the count of the entries of its folder. |
 | Explicit | The rules `flags` and `sizes`: each refused input gives its stated value, and the call does nothing. |
 

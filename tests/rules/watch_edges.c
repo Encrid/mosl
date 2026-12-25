@@ -3,6 +3,7 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,12 +11,8 @@
 #include "rules.h"
 
 constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
-#ifdef __linux__
-constexpr uint64_t BURST_LEAST = 8000;
-#else
 constexpr uint64_t BURST_LEAST = 500;
-#endif
-constexpr uint64_t BURST_MOST = 16'000;
+constexpr unsigned BURSTS = 6;
 constexpr size_t LONG_NAME = 180;
 constexpr unsigned TOP_TAKES = 3;
 constexpr unsigned MANY = 48;
@@ -196,17 +193,31 @@ static void change(const edges_t *t, uint64_t count)
 }
 
 // Changes that nobody takes fill the room of the system, which is not the same
-// on each one. So each try makes 2 times the changes of the one before. On Linux
-// the first try fills it, so no event of a folder comes before. Then a
+// on each one. So each try makes 2 times the changes of the one before. Linux
+// tells its room, and the first try fills it, so no event of a folder comes
+// before. Then a
 // take gives 2, and the watch goes on, also in a folder that is new since then.
+static uint64_t get_burst(void)
+{
+    FILE *room = fopen("/proc/sys/fs/inotify/max_queued_events", "r");
+    uint64_t events = 0;
+
+    if (!room)
+        return (BURST_LEAST);
+    if (fscanf(room, "%" SCNu64, &events) != 1)
+        events = 0;
+    fclose(room);
+    return (events / 2 + BURST_LEAST);
+}
+
 static void check_dropped(edges_t *t)
 {
     const char *taken = nullptr;
-    uint64_t count = BURST_LEAST;
+    uint64_t count = get_burst();
     char name[RULES_NAME];
     int got = 0;
 
-    while (got != 2 && got != -1 && count <= BURST_MOST) {
+    for (unsigned i = 0; got != 2 && got != -1 && i < BURSTS; i++) {
         change(t, count);
         snprintf(name, sizeof(name), "new%u", (unsigned)count);
         make(t, name);
