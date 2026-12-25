@@ -13,6 +13,7 @@ This file makes a socket of the system that never waits.
 
 On Linux, `OS_SOCKET_FLAGS` sets `FD_CLOEXEC` in the call that makes the socket. macOS has no such flag.
 There, a process that a different thread starts between the 2 calls gets the socket.
+No rule holds this flag, because a program cannot select that moment.
 
 A failure closes the descriptor, frees the memory, and gives `nullptr`.
 
