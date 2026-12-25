@@ -12,14 +12,16 @@ This file holds the folder calls for Windows.
 2. For each `\` after the root, `os_folder_make` ends the path there for a moment, and `CreateDirectoryW` makes that folder.
 3. At the end, `CreateDirectoryW` makes the last folder.
 4. `ERROR_ALREADY_EXISTS` is not an error if `GetFileAttributesW` finds a folder at the path.
-5. A link to a folder has the attributes of a folder, also when its target is gone. So for a link, `os_get_whole_info` of `src/windows/entry.c` must also open the target. A link that hangs gives -1.
+5. A link to a folder has the attributes of a folder, also when its target is gone. So for a link, `is_target_there` must also open the target. A link that hangs gives -1.
+   A user can have no right to open the target. The system then gives `ERROR_ACCESS_DENIED`. The target is there, so the make gives 0.
 
-The define `MOSL_CUT_HANGS` leaves out step 5. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+The define `MOSL_CUT_HANGS` leaves out step 5, and `MOSL_CUT_DENIED` gives -1 for a refused target. `docs/tests/rules.md`, *The cuts*, tells which build sets them.
 
 ## Functions
 
 | Function | Result |
 | --- | --- |
 | `os_folder_set` | Enters the working folder with `SetCurrentDirectoryW`. |
+| `is_target_there(link)` | Opens the target of `link` with no right. Gives true if it opens, or if the system refuses it. |
 | `make_one(whole)` | Makes the folder `whole`, or finds a folder there. Gives 0, or -1. |
 | `os_folder_make` | Makes the folder and each folder above it, as *The make* tells. Gives 0, or -1. |
