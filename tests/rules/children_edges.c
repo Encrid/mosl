@@ -27,11 +27,12 @@ constexpr uint64_t BRIEF = OS_SECOND / 100;
 constexpr uint64_t SHORT_MOST = OS_SECOND / 250;
 constexpr uint64_t SHARED_MOST = 2 * OS_SECOND;
 constexpr uint64_t LEFT_MOST = 30 * OS_SECOND;
+// 2^32 ms
+constexpr uint64_t WAIT_WRAP = 0x1'0000'0000 * 1'000'000;
 
 #ifdef _WIN32
 constexpr bool WINDOWS = true;
 constexpr uint64_t MS = OS_SECOND / 1000;
-constexpr uint64_t WAIT_WRAP = 0x1'0000'0000 * 1'000'000;
 #else
 constexpr bool WINDOWS = false;
 #endif
@@ -205,12 +206,17 @@ static void wait_job(void *arg)
     free(input);
 }
 
-// Gives OS_FOREVER, or a time so long that its sum with the clock is past
-// UINT64_MAX.
+// Gives OS_FOREVER, a time that has only some ms past a multiple of 2^32 ms, or
+// a time so long that its sum with the clock is past UINT64_MAX.
 static uint64_t get_long(rules_run_t *run)
 {
-    if (!rules_below(run, 4))
+    uint64_t kind = rules_below(run, 4);
+
+    if (!kind)
         return (OS_FOREVER);
+    if (kind == 1)
+        return ((1 + rules_below(run, 4)) * WAIT_WRAP + rules_below(run,
+            SHORT_MOST));
     return (OS_FOREVER - 1 - rules_below(run, os_get_now() / 2));
 }
 
@@ -521,6 +527,7 @@ static void check_kills(const edges_t *e)
     for (act_t act = ACT_READ; act < ACTS; act++)
         check_killed(e, act, false);
     check_killed(e, ACT_READ, true);
+    check_killed(e, ACT_WRITE, true);
 }
 
 // A start of a process is slow, so each seed checks 1 part of 4.
