@@ -45,7 +45,7 @@ typedef struct {
     act_t act;
 } signals_t;
 
-static void tell(const char *text)
+static void say(const char *text)
 {
     fputs(text, stderr);
     fflush(stderr);
@@ -69,7 +69,7 @@ static void tell_flag(void *)
         os_event_wait(pause, STEP);
     if (path)
         (void)os_file_write(path, "", 0, 0);
-    tell("flag\n");
+    say("flag\n");
     free(path);
     os_event_free(pause);
 }
@@ -103,7 +103,7 @@ int rules_signalled(int argc, char **argv)
         return (3);
     if (argc == 5)
         rules_refuse("CreateThread", 1);
-    tell("ready\n");
+    say("ready\n");
     c = fgetc(stdin);
     while (c == 'b')
         work = work + 1;
@@ -117,7 +117,7 @@ int rules_signalled(int argc, char **argv)
     while (c != EOF) {
         fputs("x", stdout);
         fflush(stdout);
-        tell("wrote\n");
+        say("wrote\n");
         c = fgetc(stdin);
     }
     return ((int)ENDED);
