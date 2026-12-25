@@ -4,7 +4,8 @@ This file gives the listen, the accept and the connect of TCP on Linux and macOS
 
 ## The accept
 
-`accept` gives a descriptor that waits, on Linux. Thus `take_socket` sets it to never wait, as `os_net_make` does.
+On Linux, `accept_one` calls `accept4` with `SOCK_CLOEXEC`: `docs/intern/posix/net_make.c.md`. On macOS, it calls `accept`.
+The new descriptor waits, on Linux. Thus `take_socket` sets it to never wait, as `os_net_make` does.
 With no connection, `accept` sets `EAGAIN`, and the call gives 1. Each other error frees the socket, which holds no descriptor.
 
 ## The connect

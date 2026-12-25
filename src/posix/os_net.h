@@ -18,6 +18,12 @@ constexpr int OS_SEND_FLAGS = MSG_NOSIGNAL;
 constexpr int OS_SEND_FLAGS = 0;
     #endif
 
+    #ifdef SOCK_CLOEXEC
+constexpr int OS_SOCKET_FLAGS = SOCK_CLOEXEC;
+    #else
+constexpr int OS_SOCKET_FLAGS = 0;
+    #endif
+
 constexpr int OS_SEND_ROOM = 65536;
 
 struct os_socket {

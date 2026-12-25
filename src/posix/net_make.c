@@ -42,7 +42,7 @@ os_socket_t *os_net_make(int type, const os_address_t *at)
 
     if (!s)
         return (nullptr);
-    s->handle = socket(AF_INET, type, 0);
+    s->handle = socket(AF_INET, type | OS_SOCKET_FLAGS, 0);
     if (s->handle >= 0)
         os_net_set_nonblocking(s->handle);
     if (s->handle >= 0 && bind_at(s->handle, at))
