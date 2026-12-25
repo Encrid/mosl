@@ -27,6 +27,7 @@ constexpr bool CUT_BUILD = true;
 #else
 constexpr bool CUT_BUILD = false;
 #endif
+constexpr uint64_t SETTLES = 2 * OS_SECOND;
 constexpr uint64_t BASIS = 0xCBF2'9CE4'8422'2325;
 constexpr uint64_t PRIME = 0x100'0000'01B3;
 constexpr uint64_t GOLDEN = 0x9E37'79B9'7F4A'7C15;
@@ -307,9 +308,24 @@ static left_t get_left(void)
 }
 #endif
 
+// macOS closes the files of a watch some time after the stop of the watch.
+static left_t settle(left_t before)
+{
+    os_event_t *pause = os_event_create();
+    uint64_t end = os_get_now() + SETTLES;
+    left_t now = get_left();
+
+    while (pause && now.files != before.files && os_get_now() < end) {
+        os_event_wait(pause, OS_SECOND / 1000);
+        now = get_left();
+    }
+    os_event_free(pause);
+    return (now);
+}
+
 static void check_left(rules_run_t *run, left_t before)
 {
-    left_t now = get_left();
+    left_t now = settle(before);
 
     if (now.files != before.files)
         rules_expect(run, "the files that stay open", now.files,
