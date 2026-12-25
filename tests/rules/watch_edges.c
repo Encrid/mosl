@@ -160,10 +160,14 @@ static void check_moved(edges_t *t, size_t levels)
     put(t, name);
     rules_expect(t->run, "a change past the depth", is_told(t, name, "end3"),
         0);
+    make(t, "after");
     move(t, now, "../back");
     put(t, "end4");
     rules_expect(t->run, "the folder that went", take_both(t, now, "end4"),
         1);
+    put(t, "after/f");
+    rules_expect(t->run, "a change after a folder went", take_both(t,
+        "after/f", "after/f"), 1);
     snprintf(name, sizeof(name), "../back%s/h", BELOW[levels - 1]);
     put(t, name);
     snprintf(name, sizeof(name), "%s%s/h", now, BELOW[levels - 1]);

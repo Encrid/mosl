@@ -9,7 +9,6 @@
 #else
     #include <fcntl.h>
     #include <signal.h>
-    #include <sys/time.h>
     #include <unistd.h>
 #endif
 #include <stdatomic.h>
@@ -503,28 +502,6 @@ static void check_streams(const edges_t *e)
         drop_stream(copy);
 }
 
-#ifdef _WIN32
-static void ring(bool)
-{
-}
-#else
-static void do_nothing(int)
-{
-}
-
-// A signal that the caller catches comes each 1 ms, and ends no call of the
-// layer.
-static void ring(bool on)
-{
-    struct sigaction act = {.sa_handler = do_nothing};
-    struct itimerval every = {{0, on ? 1000 : 0}, {0, on ? 1000 : 0}};
-
-    sigemptyset(&act.sa_mask);
-    sigaction(SIGALRM, &act, nullptr);
-    setitimer(ITIMER_REAL, &every, nullptr);
-}
-#endif
-
 int rules_said(int argc, char **argv)
 {
     for (int i = 3; i < argc; i++)
@@ -599,7 +576,7 @@ void rules_check_starts(rules_run_t *run)
     if (run->broken || !rules_expect(run, "a second name of the program",
         copy_self(&e), 1))
         return;
-    ring(true);
+    rules_ring(true);
     if (rules_turn(run) % PARTS == 0) {
         check_names(&e);
         check_case(&e);
@@ -612,7 +589,7 @@ void rules_check_starts(rules_run_t *run)
         check_short(&e);
         check_long(&e);
     }
-    ring(false);
+    rules_ring(false);
     if (rules_turn(run) % PARTS == 3)
         check_streams(&e);
 }
