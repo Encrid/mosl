@@ -26,6 +26,7 @@ Each function is in the list one time. `listed` stops if a table names a functio
 - The count is a `[[gnu::weak]]` variable with hidden visibility. Thus the files of one program or of one library share one count, on each system.
 - A `[[gnu::constructor]]` reads the number of each such function from the variable `C23_FAIL` of the environment. A function with no number never fails.
 - At each call, the layer reads the turn of `C23_FAIL`: *The turn*.
+- On macOS, `getenv` takes a lock, and macOS ends a program that takes it again in a handler of a signal. So `c23b_fenv` reads the variables there with no lock.
 - The layer holds the parts of the artifacts that compile the file, as a text with a space before and after each name.
   The constructor reads `C23_FAIL` only if the variable `C23_FAIL_PART` is not set, or if the text holds its value. Else no call of the file fails.
 
