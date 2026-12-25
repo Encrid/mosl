@@ -16,8 +16,10 @@
         #error MOSL_CUT_LINE cuts a step: only a test build sets it
     #endif
 constexpr bool FLAG_FIRST = true;
+constexpr int ROOM = -1;
 #else
 constexpr bool FLAG_FIRST = false;
+constexpr int ROOM = STDOUT_FILENO;
 #endif
 constexpr uint64_t LINE_WAIT = OS_SECOND / 10;
 
@@ -36,9 +38,8 @@ static void catch_stop([[maybe_unused]] int number)
 
     if (atomic_exchange_explicit(&stop->began, true, memory_order_seq_cst))
         _Exit(1);
-    if (FLAG_FIRST)
-        atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
-    if (!os_has_room(FLAG_FIRST ? -1 : STDOUT_FILENO, LINE_WAIT))
+    atomic_store_explicit(&stop->caught, FLAG_FIRST, memory_order_seq_cst);
+    if (!os_has_room(ROOM, LINE_WAIT))
         atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
     do {
         written = write(STDOUT_FILENO, (const char *)atomic_load_explicit(

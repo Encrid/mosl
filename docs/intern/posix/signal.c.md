@@ -31,7 +31,7 @@ The write of the line waits when the output is full. So `catch_stop` first waits
 With no room, or if macOS cannot tell it, `catch_stop` sets the flag before the write: `docs/intern/posix/output.c.md`, *The room*.
 A signal with a handler of the program can stop the write before its first byte. `catch_stop` then writes the line again.
 
-The define `MOSL_CUT_LINE` sets the flag first and then waits 100 ms before each write. Without that wait, a test would see the lost line only in some runs.
+The define `MOSL_CUT_LINE` sets the flag first and then waits 100 ms before the write, on the descriptor -1 that never has room. Without that wait, a test would see the lost line only in some runs.
 Its guard is in this file.
 
 `SA_NODEFER` lets a second signal of the same kind run the handler again in that time, so the second signal still ends the process.
