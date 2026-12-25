@@ -3,6 +3,7 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,16 +61,17 @@ static void rest(uint64_t nanos)
     os_event_free(pause);
 }
 
-static void tell_flag(void *)
+static void tell_flag(void *ends)
 {
     os_event_t *pause = os_event_create();
     char *path = os_env_get(FLAG);
 
-    while (pause && !os_signal_is_caught())
+    while (pause && !os_signal_is_caught() && !atomic_load((atomic_bool *)ends))
         os_event_wait(pause, STEP);
-    if (path)
+    if (path && os_signal_is_caught())
         (void)os_file_write(path, "", 0, 0);
-    say("flag\n");
+    if (os_signal_is_caught())
+        say("flag\n");
     free(path);
     os_event_free(pause);
 }
@@ -92,14 +94,17 @@ static void leave(void *pause)
 int rules_signalled(int argc, char **argv)
 {
     static char said[LINE];
+    static atomic_bool ends;
+    os_thread_t *told = nullptr;
     int c = 0;
     volatile unsigned work = 0;
 
     if (argc != 4 && argc != 5)
         return (2);
     snprintf(said, sizeof(said), "%s\n", argv[3]);
-    if (os_signal_catch(said) || !os_thread_start(tell_flag, nullptr,
-        RULES_STACK))
+    if (!os_signal_catch(said))
+        told = os_thread_start(tell_flag, &ends, RULES_STACK);
+    if (!told)
         return (3);
     if (argc == 5)
         rules_refuse("CreateThread", 1);
@@ -120,6 +125,8 @@ int rules_signalled(int argc, char **argv)
         say("wrote\n");
         c = fgetc(stdin);
     }
+    atomic_store(&ends, true);
+    os_thread_join(told);
     return ((int)ENDED);
 }
 

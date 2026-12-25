@@ -109,12 +109,16 @@ static int use_main(void)
 
 static int touch(size_t commit, size_t at)
 {
-    volatile char *base = os_reserve(RESERVED, commit);
+    void *range = os_reserve(RESERVED, commit);
+    volatile char *base = range;
+    bool held = false;
 
     if (!base)
         return (3);
     base[at] = 1;
-    return (base[at] == 1 ? (int)USED : 4);
+    held = base[at] == 1;
+    os_release(range, RESERVED);
+    return (held ? (int)USED : 4);
 }
 
 int rules_deep(int argc, char **argv)
