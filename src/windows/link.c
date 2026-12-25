@@ -58,14 +58,14 @@ int os_link_make(const char *path, const char *target)
     wchar_t *whole = os_get_whole(path);
     wchar_t *aim = os_widen(target);
     DWORD flags = SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE;
-    int kind = get_target_kind(path, target);
+    int kind = path && target ? get_target_kind(path, target) : -1;
     int linked = -1;
 
     if (kind == 1)
         flags |= SYMBOLIC_LINK_FLAG_DIRECTORY;
     for (size_t i = 0; aim && aim[i]; i++)
         aim[i] = aim[i] == L'/' ? L'\\' : aim[i];
-    if (whole && aim && *target && kind >= 0
+    if (whole && aim && kind >= 0
         && CreateSymbolicLinkW(whole, aim, flags))
         linked = 0;
     free(whole);

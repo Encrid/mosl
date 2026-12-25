@@ -22,13 +22,27 @@ The measure does not probe a constant part: `static_assert`, `sizeof`, `_Generic
 
 1. `rewrite.each` gives a syntax tree for each command that compiles a file `.c` of `src`: `.toolchain/docs/rewrite.py.md`, *The steps*.
 2. In each syntax tree, `walked` finds the conditions, the labels and the functions of `src` and `include`.
+   `headers_probed` then looks for the files that got no probe: *A file with no probe*.
 3. `rewrite.found` finds the functions of `listed` of `fail.py` that the file uses. `rewrite.united` joins the trees of a file, and `fail.layer` gives the layer.
 4. With `--part`, `mine` keeps only the probes and the gaps of the files of the named parts. With `--group`, it keeps only those of the code of the named groups.
-5. `written` copies `src` and `include` into `<build>/branches/tree`, and writes the probes and the layers into the copies.
+5. `written` copies `src` and `include` into `<build>/branches/tree.new`, and writes the probes and the layers into the copies.
 
-A header gets the probes of each tree that includes it.
+A header gets the probes of each tree of a file of `src` that includes it.
 A file that 2 artifacts compile with different flags, for example a different `defines`, gets the probes of both trees.
 `test.py` then builds the copies, runs the cases and calls `reported`: `.toolchain/docs/test.py.md`, *The branches*.
+
+## A file with no probe
+
+A header that no file of `src` includes, such as a public header for the users of a library, is in none of these trees.
+`unprobed.py` finds each file of `src` and `include` that has a condition and got no probe: `.toolchain/docs/unprobed.py.md`.
+
+If such a file is a header, `rewrite.each` gives a tree for each test source that reads it, of each kind of artifact.
+The header then gets the probes of these trees. No other file gets a probe from them, and with no such header, no test source gets a tree.
+A test source that reads the header by a path outside the copies, such as `../../include/a.h`, does not reach the probes. Then the report gives each branch of the header.
+
+Each file that still has a condition and no probe is a fault. Nothing compiles it, or it is a file of a different language, such as `.wat` or `.cpp`.
+Only an exemption of the side `file`, with its reason, excuses it: *Exemptions*.
+A file that only a different target of the project compiles is no fault, because a machine of that target measures it. The report names it.
 
 ## The files of the named parts
 
@@ -96,6 +110,10 @@ A module holds only the chunks of its own files, so its memory grows only with i
 ## The report
 
 `reported` reads the file of the hits. An outcome is reached if its byte is 1.
+It writes `branches: files that only a different target compiles, and this run does not measure: <path>, <path>`, if there is one.
+
+It writes `branches: files of a different language, whose branches this run does not count: <number>`, also for a file that an exemption excuses.
+
 Then it writes these lines, in the order of the files, the lines and the columns:
 
 - `<path>:<line>:<column>: no case makes this condition true`
@@ -103,17 +121,21 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: no case reaches this case`
 - `<path>:<line>:<column>: no case calls this function`
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
+- `<path>: this file has a condition and no probe`
 - `<path>:<line>:<column>: this exemption states no reason`
-- `<path>:<line>:<column>: this exemption excuses no unreached outcome`
+- `<path>:<line>:<column>: this exemption excuses no unreached branch`
 
-Then it writes `branches: <outcomes> outcomes, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
-If an outcome is not reached, or a branch is not measured, it stops: `outcomes not reached: <number>; branches not measured: <number>`.
+Then it writes `branches: <outcomes> branches, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
+If an outcome is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`. With a file that has no probe, `; files with no probe: <number>` follows.
 
 ## Exemptions
 
 `[[branches.exception]]` of `project.toml` marks a defensive branch that stays though no test drives it.
 Each exemption names a branch by `path`, `line`, `column` and `side`, and states a `why`.
-The `side` is `true`, `false`, `function`, `case` or `macro`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
+The `side` is `true`, `false`, `function`, `case`, `macro` or `file`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
+
+An exemption of the side `file` takes no `line` and no `col`. It excuses a file that has a condition and no probe. Its `why` tells what tests the file instead.
+
 An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
 
 `reported` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
@@ -123,12 +145,13 @@ An exemption that matches no unreached outcome is a fault, so a branch that a ca
 An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
 It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
 
-It must still name a branch of the code: `this exemption names no outcome`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
+It must still name a branch of the code: `this exemption names no branch`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
 `.toolchain/docs/project.toml.md`, *[[branches.exception]]*.
 
 ## Limits
 
 - A probe that runs before the constructor of its file keeps its outcome only if the constructor runs later.
+- A header can have a part that only the macros of a test turn on. If a source of `src` reads the header too, the header gets its probes there. That part then has no probe and no line in the report.
 - The measure uses only the target of this machine and wasm. The files of a different system, for example `src/posix` on Windows, are measured on a machine of that system.
 - A wasm module gives its outcomes only through a host that reads its area. If the process of the host ends before the end of an instance, the outcomes of that instance are lost.
 - A header that two artifacts compile with different macros gets the probes of both.
@@ -155,9 +178,11 @@ It must still name a branch of the code: `this exemption names no outcome`. A `m
 | `Probing.skip(loc, kind)` | Keeps a branch that cannot get a probe. |
 | `walked(root, path, tree)` | Gives the probes of the syntax tree of one file and of its headers. |
 | `rewritten(text, path, edits, prefix, part, outer)` | Gives a file with its probes and its layer `outer`, and the line and column of each probe. `part` gives the first byte and the number of bytes of the file in the file of the hits. The chunk of a wasm module holds them too. |
+| `gathered(found, probings, only)` | Adds the probes and the gaps of syntax trees to `found`. With `only`, it adds those of these files. |
+| `headers_probed(config, values, found)` | Adds the probes of the headers that only test sources read. It gives the rows of the files that have none: *A file with no probe*. |
 | `mine(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
 | `probed(config, values, named)` | Writes the copies with the probes and the layers, as *The steps* tells. It gives the probes and the branches that are not measured. `named` holds the parts of `--part`, and `claimed` is the function of `--group`. |
-| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copied`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
+| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copy_area`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `joined(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
 | `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match. |

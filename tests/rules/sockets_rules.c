@@ -11,7 +11,7 @@
 constexpr unsigned DATAGRAMS = 6;
 constexpr size_t STREAM_MOST = 1 << 18;
 constexpr size_t CHUNK_MOST = 1 << 14;
-constexpr uint64_t LONG_WAIT = OS_FOREVER - 1;
+constexpr uint64_t LONG_WAIT = 5 * OS_SECOND;
 
 static size_t datagram_len(rules_run_t *run)
 {
@@ -52,6 +52,8 @@ static void send_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     rules_expect(run, "the bytes", got == (int64_t)len
         && !memcmp(room, bytes, len), 1);
     rules_expect(run, "the sender", same_address(&from, &at_a), 1);
+    rules_expect(run, "the address of a socket", memcmp(at_a.ip,
+        RULES_LOOPBACK.ip, sizeof(at_a.ip)), 0);
     free(room);
 }
 
@@ -64,7 +66,7 @@ void rules_check_datagrams(rules_run_t *run)
     if (!a || !b || !bytes)
         rules_expect(run, "a pair of sockets", -1, 0);
     else {
-        for (unsigned i = 0; i < DATAGRAMS; i++)
+        for (unsigned i = 0; i < DATAGRAMS && !run->broken; i++)
             send_one(run, a, b, bytes);
     }
     free(bytes);
@@ -128,13 +130,13 @@ static void talk(rules_run_t *run, os_socket_t *client, os_socket_t *listener)
     char room[4];
 
     rules_expect(run, "a connect", os_tcp_wait_connect(client, LONG_WAIT), 0);
-    rules_expect(run, "a listen wait", os_socket_wait(listener, LONG_WAIT),
-        0);
-    rules_expect(run, "an accept", os_tcp_accept(listener, &server), 0);
+    if (rules_expect(run, "a listen wait", os_socket_wait(listener, LONG_WAIT),
+        0))
+        rules_expect(run, "an accept", os_tcp_accept(listener, &server), 0);
     if (server) {
         size_t len = 1 + rules_below(run, STREAM_MOST);
 
-        if (run->seed % 4 == 0)
+        if (rules_turn(run) % 4 == 0)
             len = STREAM_MOST;
         if (len == STREAM_MOST)
             rules_reach(run, 1);

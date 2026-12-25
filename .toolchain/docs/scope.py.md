@@ -42,6 +42,7 @@ A project with no group of the whole takes each of its groups in their place. A 
 A pull request into `main` does the same.
 
 A file of `src`, `include`, `tests` or `tools` that no group tests stops the tool. Thus no code is left with no test.
+If the change deletes that file, the tool gives the groups of the whole.
 Each other path gives no group: a document and a workflow change no code.
 
 Only `check` reads the tables `[check]`, `[dup]`, `[prose]` and `[style]` of `.toolchain/project.toml`, and no case reads them.

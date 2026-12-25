@@ -32,6 +32,8 @@ wchar_t *os_find_program(const os_process_start_t *start)
     char *whole = nullptr;
     wchar_t *wide = nullptr;
 
+    if (!start->argv[0])
+        return (nullptr);
     if (!strpbrk(start->argv[0], "\\/")) {
         whole = os_find_text(start->argv[0]);
     } else {

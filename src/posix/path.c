@@ -9,5 +9,5 @@
 
 char *os_path_whole(const char *path)
 {
-    return (realpath(path, nullptr));
+    return (path ? realpath(path, nullptr) : nullptr);
 }

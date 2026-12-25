@@ -1,139 +1,25 @@
-code = ["include/**", "src/common/**", "src/leaks.toml", "src/linux/**", "src/macos/**", "src/posix/**", "src/windows/entry.c", "src/windows/event.c", "src/windows/folder.c", "src/windows/folder_open.c", "src/windows/folder_read.c", "src/windows/folder_watch.c", "src/windows/library.c", "src/windows/lock.c", "src/windows/memory.c", "src/windows/mutex.c", "src/windows/os_sockets.h", "src/windows/os_types.h", "src/windows/os_whole.h", "src/windows/path.c", "src/windows/signal.c", "src/windows/stack.c", "src/windows/thread.c", "src/windows/watch_read.c", "src/windows/watch_take.c", "src/windows/whole_form.c", "src/windows/wide.c", "tests/.gitkeep", "tests/case_rows.py", "tests/clock_test.c", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/fixture_two.c", "tests/folders_test.c", "tests/leaks/**", "tests/lock_test.c", "tests/memory_test.c", "tests/os_test.c", "tests/package/**", "tests/pins_test.c", "tests/refuse_test.c", "tests/signal_test.c", "tests/stack_left_test.c", "tests/stack_test.c", "tests/threads_test.c", "tests/wait_driver.py", "tests/wait_test.c", "tests/watch_test.c", "tests/whole_test.c", "tools/**", ".toolchain/config/**", ".toolchain/project.toml", ".toolchain/tools/signals.py"]
+code = ["include/**", "src/**", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/leaks/**", "tests/package/**", ".toolchain/config/**", ".toolchain/project.toml"]
 
 [[case]]
-name = "threads"
-run = ["{out}/threads{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "os_mutex_lock waits while another thread holds the mutex", in = "held", claims = { line = ["mutex: waited, then taken"] }, false = "free" },
-    { name = "os_get_thread_id gives 2 live threads 2 different numbers, and never 0", in = "ids thread", claims = { line = ["ids: differ, none 0"] }, false = "ids main" },
-]
+name = "a shared library that links os.a exports its own entry and no function of the layer"
+kind = "format"
+run = ["{python}", "tests/exports_check.py", "{out}/exports{library}", "exports_count"]
+process = "command"
+claims = { status = 0, line = ["exports: exports_count", "os exports: 0"] }
+false = { run = ["{python}", "tests/exports_check.py", "{out}/exports{library}", "exports_none"] }
 
 [[case]]
-name = "wait"
-run = ["{out}/wait{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "a wait of no time consumes a set", in = "20000000 0 3 taken", claims = { line = ["0 of 3 waits took less than 20000000 ns", "status 0"] }, false = "20000000 0 3 set" },
-]
+name = "the table of that library names each function of the header"
+kind = "format"
+run = ["{python}", "tests/exports_check.py", "--each", "tests/exports/exports.c", "include/os.h"]
+process = "command"
+claims = { status = 0, line = ["functions of the header not in the table: 0"] }
+false = { run = ["{python}", "tests/exports_check.py", "--each", "tests/fixture.c", "include/os.h"] }
 
 [[case]]
-name = "whole"
-run = ["{out}/whole{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "a whole network path gets the form \\\\?\\UNC\\server\\share", in = "\\\\server\\share\\x", claims = { line = ["\\\\?\\UNC\\server\\share\\x"] }, false = "C:\\server\\share\\x" },
-    { name = "a whole path in the form \\\\?\\ stays as it is", in = "\\\\?\\C:\\x", claims = { line = ["\\\\?\\C:\\x"] }, false = "\\\\x\\C:\\x" },
-    { name = "a whole path in the form \\\\.\\ stays as it is", in = "\\\\.\\C:\\x", claims = { line = ["\\\\.\\C:\\x"] }, false = "\\\\y\\C:\\x" },
-    { name = "a whole drive path, which GetFullPathNameW makes of a relative path, gets the form \\\\?\\", in = "C:\\dir\\x", claims = { line = ["\\\\?\\C:\\dir\\x"] }, false = "\\\\dir\\x" },
-    { name = "a whole path that ends with a separator loses one separator", in = "C:\\mods\\", claims = { line = ["\\\\?\\C:\\mods"] }, false = "C:\\mods\\\\" },
-    { name = "the whole root of a drive loses its separator", in = "C:\\", claims = { line = ["\\\\?\\C:"] }, false = "C:\\\\" },
-    { name = "the root of a whole network path ends after its share", in = "root \\\\?\\UNC\\server\\share\\x", claims = { line = ["root ends at 20"] }, false = "root \\\\?\\UNC\\server\\x\\y\\z" },
-    { name = "the root of a whole path of a drive ends after the drive, also at the end of the path", in = "root \\\\?\\C:", claims = { line = ["root ends at 6"] }, false = "root \\\\?\\UNC\\a\\b" },
-]
-
-[[case]]
-name = "lock"
-run = ["{out}/lock{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "a write through a different handle is refused by the lock on Windows, and made on Linux and macOS", in = "write {case}/r4.lock", claims = { line = ["{lock_write}"] }, false = "write {case}/none/f4.lock" },
-]
-
-[[case]]
-name = "clock"
-run = ["{out}/clock{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "the clock of the os layer moves in steps below a microsecond", in = "1000", claims = { line = ["step below 1000 ns"] }, false = "1" },
-]
-
-[[case]]
-name = "watch"
-run = ["{out}/watch{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "a take with no change gives 0 at once", in = "{case}/r5 quiet", claims = { line = ["quiet: 1000 of 1000 takes gave 0, at once"] }, false = "{case}/f5 quiet busy" },
-    { name = "changes that do not fit between two takes give 2, and the watch goes on", in = "{case}/r7 overflow", claims = { line = ["overflow: 2, then after.txt"] }, false = "{case}/f7 overflow few" },
-    { name = "a folder that comes into a watched folder gets its watch before its name comes, down to the depth", in = "{case}/r11 folders", claims = { line = ["folders: new, new/x.txt, new/inner and sub"] }, false = "{case}/f11 folders flat" },
-    { name = "a folder renamed in a watched folder comes as its two names, and its entries come with the new name", in = "{case}/r12 renamed", claims = { line = ["renamed: sub, moved and moved/inner/x.txt"] }, false = "{case}/f12 renamed still" },
-    { name = "the root of the drive of a folder, or /, can be watched", in = "{case}/r13 root", claims = { line = ["root: watched"] }, false = "{case}/f13 root missing" },
-]
-
-[case.folders]
-"{case}/r0" = []
-"{case}/f0" = []
-"{case}/r1" = []
-"{case}/f1" = []
-"{case}/r2" = []
-"{case}/f2" = []
-"{case}/r3" = []
-"{case}/f3" = []
-"{case}/r4" = []
-"{case}/f4" = []
-"{case}/r5" = []
-"{case}/f5" = []
-"{case}/r7" = []
-"{case}/f7" = []
-"{case}/r11" = []
-"{case}/f11" = []
-"{case}/r12" = []
-"{case}/f12" = []
-"{case}/r13" = []
-"{case}/f13" = []
-
-[[case]]
-name = "folders"
-run = ["{out}/folders{exe}"]
-claims = { status = 0 }
-rows = [
-    { name = "a middle folder that grants only the right to search does not stop a long path, as for a short one; Windows opens no middle folder", in = "{case}/r0 middle", claims = { line = ["search only: read 9 bytes: deep file"] }, false = "{case}/f0 last" },
-    { name = "a folder path that ends with a separator opens, lists and reads, also past the path limit", in = "{case}/r1 slash", claims = { line = ["slash: listed, and read 9 bytes: deep file"] }, false = "{case}/f1 slash-file" },
-    { name = "the root of the drive of a folder, or /, opens and lists", in = "{case}/r2 root", claims = { line = ["root: listed"] }, false = "{case}/f2 root-missing" },
-    { name = "os_folder_make of a folder that is there past the path limit gives 0, and keeps no file open", in = "{case}/r3 make", claims = { line = ["make: 0, 0 more files"] }, false = "{case}/f3 make-file" },
-    { name = "os_folder_make of a file that is there past the path limit gives -1, and keeps no file open", in = "{case}/r4 make-file", claims = { line = ["make: -1, 0 more files"] }, false = "{case}/f4 make" },
-]
-
-[case.folders]
-"{case}/r0" = []
-"{case}/f0" = []
-"{case}/r1" = []
-"{case}/f1" = []
-"{case}/r2" = []
-"{case}/f2" = []
-"{case}/r3" = []
-"{case}/f3" = []
-"{case}/r4" = []
-"{case}/f4" = []
-
-[[case]]
-name = "os: the cases of a process of their own"
-run = ["{python}", "tests/case_rows.py", "{case}", "{toolchain}/tools"]
-sweep = ["pthread_getattr_np", "calloc", "malloc", "realloc", "ferror", "inotify_init1", "os_path_whole", "os_folder_open", "os_mutex_create", "os_lib_open", "os_lib_get_symbol", "os_core_string", "os_core_array", "os_core_create", "os_core_start", "GetFinalPathNameByHandleW", "CreateFileW", "ReadDirectoryChangesW", "inotify_add_watch"]
-claims = { status = 0 }
-rows = [
-    { name = "the os layer runs every call and its error paths", in = "{ run = ['{out}/os{exe}', '{case}'] }", claims = { matches = ["os ok"] }, false = "{ run = ['{out}/os{exe}', '{case}/none'] }", refused = ["FAIL: lock"] },
-    { name = "a shared library that links os.a exports its own entry and no function of the layer", in = "{ run = ['{python}', 'tests/exports_check.py', '{out}/exports{library}', 'exports_count'] }", claims = { line = ["exports: exports_count", "os exports: 0", "status 0"] }, false = "{ run = ['{python}', 'tests/exports_check.py', '{out}/exports{library}', 'exports_none'] }" },
-    { name = "the table of that library names each function of the header", in = "{ run = ['{python}', 'tests/exports_check.py', '--each', 'tests/exports/exports.c', 'include/os.h'] }", claims = { line = ["functions of the header not in the table: 0", "status 0"] }, false = "{ run = ['{python}', 'tests/exports_check.py', '--each', 'tests/fixture.c', 'include/os.h'] }" },
-    { name = "a wait of less than a millisecond lasts until its nanoseconds pass", in = "{ run = ['{python}', 'tests/wait_driver.py', '{out}/wait{exe}', '500000', '0', '200'] }", claims = { line = ["0 of 200 first waits of a process took less than 500000 ns"] }, false = "{ run = ['{python}', 'tests/wait_driver.py', '{out}/wait{exe}', '500000', '0', '200', 'set'] }" },
-    { name = "a wall clock behind the clock of the kernel does not change a wait, simulated on Linux and macOS", in = "{ run = ['{out}/wait{exe}', '50000000', '3600', '20'] }", claims = { line = ["0 of 20 waits took less than 50000000 ns"] }, false = "{ run = ['{out}/wait{exe}', '50000000', '3600', '20', 'set'] }" },
-    { name = "a byte of a reservation past its commit faults when touched", in = "{ run = ['{out}/memory{exe}', 'touch', '131072', '65536', '65536'] }", claims = { line = ["touch 65536"], lacks = ["touched"], matches = ["(?m)^status -?[1-9][0-9]*$"] }, false = "{ run = ['{out}/memory{exe}', 'touch', '131072', '65536', '65535'] }" },
-    { name = "a thread gets the stack that its start asks for", in = "{ run = ['{out}/stack{exe}', '4194304', '3145728'] }", claims = { line = ["a call 3145728 bytes deep returned", "status 0"] }, false = "{ run = ['{out}/stack{exe}', '1048576', '3145728'] }" },
-    { name = "each started thread can use the stack that os_thread_stack_left gives, down to its last 4096 bytes", in = "{ run = ['{out}/stack_left{exe}', 'thread', '4194304', '1048576'], fail = { pthread_getattr_np = 1 } }", claims = { line = ["thread of 4194304 bytes: used down to 4096 bytes", "thread of 1048576 bytes: used down to 4096 bytes", "status 0"] }, false = "{ run = ['{out}/stack_left{exe}', 'thread', '4194304', '1048576', 'past'], fail = { pthread_getattr_np = 1 } }" },
-    { name = "the first thread of a process can use the stack that os_thread_stack_left gives, down to its last 4096 bytes", in = "{ run = ['{out}/stack_left{exe}', 'main'] }", claims = { line = ["main: used down to 4096 bytes", "status 0"] }, false = "{ run = ['{out}/stack_left{exe}', 'main', 'past'] }" },
-    { name = "a process pins any number of libraries", in = "{ run = ['{out}/pins{exe}', '{case}', '65'] }", claims = { line = ["pinned 65 of 65 libraries"] }, false = "{ run = ['{out}/pins{exe}', '{case}', '65', 'closed'] }" },
-    { name = "an interrupt sets the flag, and the program ends its work", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt' }, { wait = 'a second signal ends it at once' }] }", claims = { line = ["status 0"], order = ["ready", "caught", "stopped"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt' }, { wait = 'a second signal ends it at once', signal = 'interrupt', pause = 1 }] }" },
-    { name = "a termination sets the flag, and the program ends its work", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'termination' }, { wait = 'a second signal ends it at once' }] }", claims = { line = ["status 0"], order = ["ready", "caught", "stopped"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'termination' }, { wait = 'a second signal ends it at once', signal = 'termination', pause = 1 }] }" },
-    { name = "a hang-up sets the flag, and the program ends its work", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'hang-up' }, { wait = 'a second signal ends it at once' }] }", claims = { line = ["status 0"], order = ["ready", "caught", "stopped"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt' }, { wait = 'a second signal ends it at once', signal = 'hang-up', pause = 1 }] }" },
-    { name = "the first signal writes the line at once, while the program hangs", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt', pause = 1 }] }", claims = { order = ["ready", "a second signal ends it at once", "caught"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt', pause = 1 }], ignore = ['interrupt'] }" },
-    { name = "a second signal ends the program at once with status 1", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt' }, { wait = 'a second signal ends it at once', signal = 'interrupt', pause = 1 }] }", claims = { line = ["status 1"], lacks = ["caught", "stopped"], order = ["ready", "a second signal ends it at once"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt' }, { wait = 'a second signal ends it at once' }] }" },
-    { name = "a second signal ends the program at once while its output is full", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once', 'fill'], stdin = \"\\n\\n\", script = [{ wait = 'ready', pause = 1 }, { signal = 'interrupt', pause = 1 }, { signal = 'interrupt', pause = 1 }] }", claims = { line = ["status 1"], order = ["ready"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once', 'fill'], stdin = \"\\n\\n\", script = [{ wait = 'ready', pause = 1 }, { signal = 'interrupt', pause = 1 }] }" },
-    { name = "a signal that the parent ignores stays ignored", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt', pause = 1 }, { signal = 'hang-up', pause = 1 }, { wait = 'a second signal ends it at once' }], ignore = ['interrupt'] }", claims = { line = ["status 0"], order = ["ready", "caught", "stopped"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', signal = 'interrupt', pause = 1 }, { signal = 'hang-up', pause = 1 }, { wait = 'a second signal ends it at once' }] }" },
-    { name = "a write to a closed output does not end the program", in = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', close = 'output', pause = 1 }, { signal = 'interrupt', pause = 1 }] }", claims = { line = ["status 0"], order = ["ready"] }, false = "{ run = ['{out}/signal{exe}', 'a second signal ends it at once'], stdin = \"\\n\\n\", script = [{ wait = 'ready', close = 'output', pause = 1 }, { signal = 'interrupt', pause = 1 }, { signal = 'interrupt', pause = 1 }] }" },
-    { name = "the zip of a release holds fail.toml", in = "{ run = ['{python}', '{root}/.toolchain/tools/build.py', '--root', '{root}', '--out', '{case}/out', '--pack'] }", claims = { line = ["status 0"], order = ["{case}/out/mosl-{target}.zip", "fail.toml", "package proof: mosl ran"] }, false = "{ run = ['{python}', '{root}/.toolchain/tools/build.py', '--root', '{root}', '--out', '{case}/out', '--pack', '--leave', 'fail.toml'] }" },
-    { name = "a folder past the path limit of the system lists and reads its file, whose name has 255 bytes", in = "{ run = ['{out}/folders{exe}', '{case}', 'deep'] }", claims = { line = ["deep: 0 refused, read 9 bytes: deep file"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'joined'] }" },
-    { name = "the current folder is refused past the path limit of the system", in = "{ run = ['{out}/folders{exe}', '{case}', 'current'] }", claims = { line = ["current: refused"] }, false = "{ run = ['{out}/folders{exe}', '{case}', 'base'] }" },
-    { name = "os_lock gives 1 while another process holds the lock of the file", in = "{ run = ['{out}/lock{exe}', 'lock', '{case}/held.lock', 'keep'], helper = { run = ['{out}/lock{exe}', 'hold', '{case}/held.lock'], wait = 'hold: 0', stdin = \"end\\n\", claims = { line = ['hold: 0'] } } }", claims = { line = ["lock: 1, then 1"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'lock', '{case}/held.lock', 'keep'] }" },
-    { name = "the end of a process ends its lock, and a later os_lock takes it within 10 seconds", in = "{ run = ['{out}/lock{exe}', 'retry', '{case}/left.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/left.lock', 'none'], wait = 'leave: 0', claims = { line = ['leave: 0'] } } }", claims = { line = ["retry: 0"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'retry', '{case}/left.lock'], helper = { run = ['{out}/lock{exe}', 'hold', '{case}/left.lock'], wait = 'hold: 0', stdin = \"end\\n\", claims = { line = ['hold: 0'] } } }" },
-    { name = "a program that the process starts with a call other than os_process_start does not get the file of the lock", in = "{ run = ['{out}/lock{exe}', 'retry', '{case}/child.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/child.lock', 'start'], wait = 'leave: 0', stdin = \"end\\n\", claims = { line = ['leave: 0', 'child: end, 0 files'] } } }", claims = { line = ["retry: 0"], lacks = ["case_rows.py: the helper "] }, false = "{ run = ['{out}/lock{exe}', 'retry', '{case}/child.lock'], helper = { run = ['{out}/lock{exe}', 'leave', '{case}/child.lock', 'share'], wait = 'leave: 0', stdin = \"end\\n\", claims = { line = ['leave: 0', 'child: end, 0 files'] } } }" },
-]
+name = "the zip of a release holds fail.toml"
+kind = "format"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}", "--out", "{case}/out", "--pack"]
+process = "command"
+claims = { status = 0, order = ["{case}/out/mosl-{target}.zip", "fail.toml", "package proof: mosl ran"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}", "--out", "{case}/out", "--pack", "--leave", "fail.toml"] }

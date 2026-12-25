@@ -60,16 +60,34 @@ static void c23b_ftold(void)
 #else
 #include <stdlib.h>
 #include <string.h>
+#ifdef __APPLE__
+extern char ***_NSGetEnviron(void);
+static char *c23b_fenv(const char *name)
+{
+    size_t len = strlen(name);
+
+    for (char **at = *_NSGetEnviron(); at && *at; at++) {
+        if (!strncmp(*at, name, len) && (*at)[len] == '=')
+            return (*at + len + 1);
+    }
+    return (nullptr);
+}
+#else
+static char *c23b_fenv(const char *name)
+{
+    return (getenv(name));
+}
+#endif
 static long long c23b_fget(const char *key)
 {
-    const char *all = getenv("C23_FAIL");
+    const char *all = c23b_fenv("C23_FAIL");
     const char *at = all ? strstr(all, key) : nullptr;
 
     return (at ? atoll(at + strlen(key)) : 0);
 }
 static int c23b_fmine(const char *parts)
 {
-    const char *at = getenv("C23_FAIL_PART");
+    const char *at = c23b_fenv("C23_FAIL_PART");
     char want[130];
     size_t len = 0;
 
@@ -91,7 +109,7 @@ static int c23b_fmine(const char *parts)
 static long long c23b_ft;
 static void c23b_ftold(void)
 {
-    char *all = getenv("C23_FAIL");
+    char *all = c23b_fenv("C23_FAIL");
     char *at = all ? strstr(all, " told=0") : nullptr;
 
     if (at)
@@ -230,9 +248,10 @@ def wrapped(text, outer):
 
 def failed(config, values):
     calls = listed(config, values)
-    root, where = Path(values['root']), rewrite.tree(values, 'fail')
-    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls)))
-    rewrite.copied(root, where)
+    root, where = Path(values['root']), rewrite.new_tree(values, 'fail')
+    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls),
+                                        mark=rewrite.mark_of(calls)))
+    rewrite.copy_area(root, where)
     for (path, used, declared, _), parts in files:
         if not used:
             continue

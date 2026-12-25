@@ -37,6 +37,7 @@ typedef struct {
 
 // Each refused call of the list must refuse the function. With `may`, the
 // layer can also go on without the call, and must then do all of its work.
+// With `goes_on`, it must go on.
 // `most` limits the calls that the rule refuses: 0 for no limit. `also` is a
 // call that the rule refuses together with each one. `on` gives the systems
 // where the function must make the call, so the rule refuses it there. With
@@ -45,6 +46,7 @@ typedef struct {
 typedef struct {
     const char *name;
     bool may;
+    bool goes_on;
     unsigned most;
     const char *also;
     unsigned on;
@@ -63,6 +65,7 @@ extern const refusals_op_t REFUSALS_PATHS[];
 extern const refusals_op_t REFUSALS_SYSTEM[];
 extern const refusals_op_t REFUSALS_SOCKETS[];
 extern const refusals_op_t REFUSALS_PROCESSES[];
+extern const refusals_op_t REFUSALS_REST[];
 
 void refusals_join(char *path, const refusals_try_t *t, const char *name);
 

@@ -77,5 +77,5 @@ char *os_find_text(const char *name)
 
 char *os_path_find(const char *name)
 {
-    return (os_find_text(name));
+    return (name ? os_find_text(name) : nullptr);
 }

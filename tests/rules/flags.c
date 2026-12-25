@@ -15,8 +15,8 @@ static uint32_t make_bad(rules_run_t *run, uint32_t known, uint32_t width)
     uint64_t edge = rules_below(run, 4);
     uint32_t bits = (uint32_t)rules_next(run);
 
-    if (run->seed % 4 < 2)
-        edge = run->seed % 4;
+    if (rules_turn(run) % 4 < 2)
+        edge = rules_turn(run) % 4;
     rules_reach(run, (unsigned)(edge < 2 ? edge : 2));
 
     if (edge == 0)
@@ -34,8 +34,8 @@ static uint32_t make_kind(rules_run_t *run)
     uint64_t edge = rules_below(run, 8);
     uint32_t kind = 0;
 
-    if (run->seed % 8 < 3)
-        edge = run->seed % 8;
+    if (rules_turn(run) % 8 < 3)
+        edge = rules_turn(run) % 8;
     rules_reach(run, (unsigned)(edge < 3 ? 3 + edge : 6));
 
     if (edge == 1)

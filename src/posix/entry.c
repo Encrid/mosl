@@ -23,7 +23,7 @@ int os_path_entry(const char *path)
 
     if (!found)
         kind = S_ISDIR(st.st_mode) ? 3 : 1 + ((st.st_mode & 0111) != 0);
-    else if (errno == ENOENT || errno == ENOTDIR)
+    else if (path && (errno == ENOENT || errno == ENOTDIR))
         kind = 0;
     os_close_parent(at);
     return (kind);
@@ -48,8 +48,10 @@ int os_link_make(const char *path, const char *target)
 {
     const char *name = nullptr;
     int at = os_open_parent(path, &name, false);
-    int linked = at == -1 || !*target ? -1 : symlinkat(target, at, name);
+    int linked = -1;
 
+    if (at != -1 && target && *target)
+        linked = symlinkat(target, at, name);
     os_close_parent(at);
     return (linked ? -1 : 0);
 }

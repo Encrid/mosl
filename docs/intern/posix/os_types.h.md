@@ -48,7 +48,8 @@ The state of the signals: `docs/intern/posix/signal.c.md`, *The state*.
 
 | Field | Content |
 | --- | --- |
-| `caught` | True after the first signal. |
+| `began` | True after the first signal. |
+| `caught` | What `os_signal_is_caught` gives. |
 | `line` | The address of the line that the handler writes at the first signal. |
 | `length` | The number of bytes of `line`. |
 
@@ -110,6 +111,7 @@ A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet
 | `os_cond_wait(e, nanos)` | Waits on the condition of `e` until its flag is set or `nanos` nanoseconds pass. The caller holds the mutex of `e`. |
 | `os_open_search(at, name)` | Opens the folder `name` of the folder `at` for search only, and gives its descriptor, or -1. |
 | `os_get_last_start(path)` | The start of the last name of `path`. |
+| `os_copy_entry(path)` | The path of the entry that a remove takes: `docs/intern/posix/entry_name.c.md`. |
 | `os_open_parent(path, name, make)` | The folder before the last name of `path`. |
 | `os_close_parent(at)` | Closes a folder that `os_open_parent` gave. |
 | `os_sync_folder(at, name)` | Writes the entries of the folder of `name` in `at` to the disk. Gives 0 on success. |
@@ -120,6 +122,7 @@ A file of `src/linux` and a file of `src/macos` define `os_open_pipe`, `os_quiet
 | `os_wait_exit(p, wait)` | The wait for the end of a process, up to `wait` milliseconds. |
 | `os_pidfd_open(pid)` | The descriptor of a process on Linux, which `src/linux/pidfd.c` defines. |
 | `os_get_wait(deadline)` | The milliseconds of a wait, which `src/posix/process_read.c` defines. |
+| `os_has_room(fd, nanos)` | The wait of the handler of a signal for room, which `src/posix/output.c` defines. |
 | `os_find_program(name)` | The path of the program of a process. |
 | `os_build_env(env, unset)` | The environment of a process. |
 | `os_run_child(start, launch)` | The steps of a child after `fork`. |

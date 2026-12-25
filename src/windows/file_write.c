@@ -13,7 +13,8 @@
 int os_file_write(const char *path, const void *bytes, size_t len,
     uint32_t flags)
 {
-    wchar_t *whole = flags & ~OS_FILE_FLAGS ? nullptr : os_get_whole(path);
+    bool known = !(flags & ~OS_FILE_FLAGS);
+    wchar_t *whole = known ? os_get_named(path) : nullptr;
     HANDLE file = INVALID_HANDLE_VALUE;
     int wrote = -1;
 

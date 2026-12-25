@@ -21,11 +21,11 @@ constexpr unsigned HERE = REFUSALS_LINUX;
 constexpr unsigned HERE = REFUSALS_MACOS;
 #endif
 constexpr unsigned TURNS_MOST = 200;
-constexpr uint64_t SHARE = 4;
+constexpr uint64_t SHARE = 8;
 constexpr size_t LEVELS = 22;
 constexpr size_t LEVEL = 200;
 static const refusals_op_t *const GROUPS[] = {REFUSALS_FILES, REFUSALS_PATHS,
-    REFUSALS_SYSTEM, REFUSALS_SOCKETS, REFUSALS_PROCESSES};
+    REFUSALS_SYSTEM, REFUSALS_SOCKETS, REFUSALS_PROCESSES, REFUSALS_REST};
 
 static bool ended;
 static bool ended_told;
@@ -62,11 +62,18 @@ void refusals_join(char *path, const refusals_try_t *t, const char *name)
 
 bool refusals_holds(const refusals_try_t *t, const char *name)
 {
-    os_folder_t *f = os_folder_open(t->folder);
+    char folder[REFUSALS_PATH];
+    const char *last = strrchr(name, '/');
     size_t len = 0;
-    char *bytes = f ? os_folder_read_file(f, name, &len) : nullptr;
-    bool same = bytes && len == t->len && !memcmp(bytes, t->text, len);
+    os_folder_t *f;
+    char *bytes;
+    bool same;
 
+    snprintf(folder, sizeof(folder), "%s/%.*s", t->folder, last
+        ? (int)(last - name) : 0, name);
+    f = os_folder_open(folder);
+    bytes = f ? os_folder_read_file(f, last ? last + 1 : name, &len) : nullptr;
+    same = bytes && len == t->len && !memcmp(bytes, t->text, len);
     os_folder_close(f);
     return (same);
 }
@@ -103,7 +110,8 @@ static void check_turn(rules_run_t *run, const refusals_op_t *op,
         got = REFUSALS_WHOLE;
     if (call->may && got == REFUSALS_WHOLE)
         got = REFUSALS_REFUSED;
-    rules_expect(run, what, got, REFUSALS_REFUSED);
+    rules_expect(run, what, got, call->goes_on
+        ? REFUSALS_WHOLE : REFUSALS_REFUSED);
 }
 
 // The rule goes on with the next function after a broken one, so that a run
@@ -164,13 +172,14 @@ static void check_op(rules_run_t *run, const refusals_op_t *op,
         rules_reach(run, op->kind);
 }
 
-// Each second seed works in a folder past the path limit of the system.
+// Each second group of 8 seeds works in a folder past the path limit of the
+// system.
 static size_t make_folder(rules_run_t *run, refusals_try_t *t)
 {
     size_t at = (size_t)snprintf(t->folder, REFUSALS_PATH, "%s", run->folder);
     size_t first = at + 1 + LEVEL;
 
-    if (run->seed / SHARE % 2) {
+    if (rules_turn(run) / SHARE % 2) {
         for (size_t i = 0; i < LEVELS; i++) {
             t->folder[at] = '/';
             memset(t->folder + at + 1, 'd', LEVEL);
@@ -179,7 +188,7 @@ static size_t make_folder(rules_run_t *run, refusals_try_t *t)
         t->folder[at] = '\0';
     }
     rules_expect(run, "a folder of the tries", os_folder_make(t->folder), 0);
-    return (run->seed / SHARE % 2 ? first : 0);
+    return (rules_turn(run) / SHARE % 2 ? first : 0);
 }
 
 void rules_check_refusals(rules_run_t *run)
@@ -195,7 +204,7 @@ void rules_check_refusals(rules_run_t *run)
     rules_fill(run, t.text, t.len);
     for (size_t g = 0; g < sizeof(GROUPS) / sizeof(GROUPS[0]); g++) {
         for (const refusals_op_t *op = GROUPS[g]; op->name; op++, at++) {
-            if ((run->seed + at) % SHARE == 0)
+            if ((rules_turn(run) + at) % SHARE == 0)
                 check_op(run, op, &t);
         }
     }

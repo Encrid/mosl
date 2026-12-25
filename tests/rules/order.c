@@ -11,6 +11,7 @@ constexpr uint64_t THREADS_MOST = 6;
 constexpr uint64_t FILES_MOST = 3;
 constexpr uint64_t WAIT_MOST = 3'000'000;
 constexpr uint64_t STEP_BACK = 1000;
+constexpr uint64_t HELD = 1'000'000;
 
 static uint64_t read_now(const rules_shared_t *shared, uint64_t at)
 {
@@ -54,33 +55,14 @@ static void check_reads(rules_run_t *run, rules_shared_t *shared)
         shared->back, 0);
 }
 
-static void check_waits(rules_run_t *run, os_event_t *e)
-{
-    uint64_t count = 1 + rules_below(run, 4);
-    uint64_t nanos;
-    uint64_t start;
-
-    for (uint64_t i = 0; i < count; i++) {
-        nanos = rules_below(run, WAIT_MOST);
-        start = os_get_now();
-        os_event_wait(e, nanos);
-        rules_expect(run, "a wait that ends before its nanoseconds",
-            os_get_now() - start >= nanos, 1);
-    }
-}
-
 void rules_check_clock(rules_run_t *run)
 {
     rules_shared_t shared = {.mutex = os_mutex_create(), .cut = run->cut};
-    os_event_t *e = os_event_create();
 
-    if (!shared.mutex || !e)
-        rules_expect(run, "a mutex and an event", -1, 0);
-    else {
+    if (rules_expect(run, "a mutex", shared.mutex != nullptr, 1)) {
         check_reads(run, &shared);
-        check_waits(run, e);
+        rules_check_waits(run);
     }
-    os_event_free(e);
     os_mutex_free(shared.mutex);
 }
 
@@ -184,6 +166,9 @@ static void check_turns(rules_run_t *run, rules_shared_t *shared,
     os_mutex_lock(shared->mutex);
     started = start_turns(slots, threads, count);
     check_ids(run, slots, count);
+    os_event_wait(slots[0].told, HELD);
+    rules_expect(run, "the turns while a different thread holds the mutex",
+        (int64_t)shared->count, 0);
     os_mutex_unlock(shared->mutex);
     for (uint64_t i = 0; i < count; i++) {
         if (threads[i])

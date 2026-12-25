@@ -5,9 +5,14 @@ Each function keeps the contract of `docs/extern/os.h.md`, *Functions*.
 
 ## The path
 
-`widened` turns a path of UTF-8 into the wide form of Windows, with `MultiByteToWideChar`.
-A name with no `/` and no `\` is a bare name, and `widened` keeps it as it is.
-For a path, it makes the path full with `GetFullPathNameW`, since Windows looks beside a library only for a full path.
+`get_form` turns a path of UTF-8 into the wide form of Windows with `os_widen`. A path that is not UTF-8 fails.
+A name with no `/` and no `\` is a bare name, and `get_form` keeps it as it is.
+For a path, it makes the path full, since Windows looks beside a library only for a full path:
+
+- A full path of less than `MAX_PATH` characters stays plain, as `GetFullPathNameW` gives it. The name that `GetModuleFileNameW` gives the library is then plain too.
+- A longer path gets the form `\\?\` of `os_get_whole`: `docs/intern/windows/folder_open.c.md`, *The path*.
+
+The define `MOSL_CUT_LIMIT` refuses a path of `MAX_PATH` characters or more. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
 
 ## Opening
 
@@ -23,14 +28,13 @@ If no library of that path is open, `GetModuleHandleExW` fails, and `os_lib_pin`
 
 ## Limits
 
-A path must be shorter than `MAX_PATH` wide characters, and so must its full form.
-For a longer path, `MultiByteToWideChar` or `GetFullPathNameW` fails, and `widened` gives false.
+A path can have about 32,767 characters, the limit of the form `\\?\`.
 
 ## Functions
 
 | Function | Result |
 | --- | --- |
-| `widened(path, full, bare)` | Gives the wide form of a path into `full`, as *The path* tells, and tells if the name is bare. Gives false for a path that is too long. |
+| `get_form(path, bare)` | Gives the wide form of a path, as *The path* tells, and tells if the name is bare. Gives `nullptr` on failure. The caller frees it. |
 | `os_lib_open` | Opens a bare name with `LoadLibraryW`, and a path with `LoadLibraryExW`. Gives `nullptr` on failure. |
 | `os_lib_get_symbol` | Gives the result of `GetProcAddress` for `name` in the library: the address, or `nullptr`. |
 | `os_lib_close` | Closes the library with `FreeLibrary`. |

@@ -40,8 +40,8 @@ static bool rename_posix(const wchar_t *from, const wchar_t *to)
 int os_path_move(const char *from, const char *to, uint32_t flags)
 {
     bool known = !(flags & ~OS_MOVE_FLAGS);
-    wchar_t *from_whole = known ? os_get_whole(from) : nullptr;
-    wchar_t *to_whole = known ? os_get_whole(to) : nullptr;
+    wchar_t *from_whole = known ? os_get_named(from) : nullptr;
+    wchar_t *to_whole = known ? os_get_named(to) : nullptr;
     DWORD how = MOVEFILE_REPLACE_EXISTING;
     int moved = -1;
 

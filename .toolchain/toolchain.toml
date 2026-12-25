@@ -10,7 +10,6 @@ x86_64-windows-gnu = { host = "x86_64-windows", format = "zip", sha256 = "b03f47
 x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", sha256 = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a" }
 aarch64-macos = { host = "aarch64-macos", format = "tar.xz", sha256 = "75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d" }
 aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", sha256 = "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795" }
-x86_64-macos = { host = "x86_64-macos", format = "tar.xz", sha256 = "9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7" }
 aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", sha256 = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
 
 [fetch]
@@ -96,21 +95,6 @@ rpath = ["-Wl,-rpath,$ORIGIN"]
 soname = ["-Wl,-soname,{name}{library}"]
 stack = "-Wl,-z,stack-size=16777216"
 errno = "-fmath-errno"
-runtime = []
-
-[targets.x86_64-macos]
-runs_on = ["Darwin", "x86_64"]
-system = "posix"
-triple = "x86_64-macos.13.0.0...15.6.0"
-cpu = "core2"
-exe = ""
-library = ".dylib"
-define = []
-pic = ["-fPIC"]
-rpath = ["-Wl,-rpath,@loader_path"]
-soname = ["-Wl,-install_name,@rpath/{name}{library}"]
-stack = "-Wl,-stack_size,16777216"
-errno = "-fno-math-errno"
 runtime = []
 
 [targets.aarch64-windows-gnu]

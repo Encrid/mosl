@@ -3,6 +3,9 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#ifndef _WIN32
+    #include <unistd.h>
+#endif
 #include <stdio.h>
 
 #include "refusals.h"
@@ -28,6 +31,31 @@ static int write_new(const refusals_try_t *t)
     return (refusals_kind(wrote == -1, !wrote && refusals_holds(t, name)));
 }
 
+// A refused close leaves the file open, so the rule closes it. The system gives
+// the lowest free number to the next file.
+#ifdef _WIN32
+static void find_next(const refusals_try_t *)
+{
+}
+
+static void close_next(void)
+{
+}
+#else
+static int next;
+
+static void find_next(const refusals_try_t *)
+{
+    next = dup(STDERR_FILENO);
+    close(next);
+}
+
+static void close_next(void)
+{
+    close(next);
+}
+#endif
+
 static int write_closed(const refusals_try_t *t)
 {
     char path[REFUSALS_PATH];
@@ -36,6 +64,8 @@ static int write_closed(const refusals_try_t *t)
     snprintf(path, sizeof(path), "%s/c%u", t->base, t->turn);
     wrote = os_file_write(path, t->text, t->len, 0);
     refusals_end();
+    if (wrote == -1)
+        close_next();
     return (refusals_kind(wrote == -1, !wrote && os_path_entry(path) == 1));
 }
 
@@ -158,10 +188,11 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"CreateFileW", .on = REFUSALS_WINDOWS, .most = 1},
         {"WriteFile", .on = REFUSALS_WINDOWS},
         {"FlushFileBuffers", .on = REFUSALS_WINDOWS},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1},
+        {"MultiByteToWideChar", .on = REFUSALS_WINDOWS},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"write", .on = REFUSALS_POSIX},
         {"fsync", .on = REFUSALS_POSIX}}},
-    {"a write with a refused close", 0, nullptr, write_closed,
+    {"a write with a refused close", 0, find_next, write_closed,
         {{"CloseHandle", .on = REFUSALS_WINDOWS, .most = 1},
         {"close", .on = REFUSALS_POSIX, .most = 1}}},
     {"a write over a file", 0, put_old, write_over,
@@ -182,7 +213,7 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"fstat", .on = REFUSALS_POSIX},
         {"os_read_stream", .on = REFUSALS_EVERY},
         {"fdopendir", .on = REFUSALS_POSIX | REFUSALS_DEEP},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {"a size of a file", 1, put_text, read_size,
         {{"malloc"},
         {"calloc", .on = REFUSALS_EVERY},
@@ -196,13 +227,13 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"CreateFileW", .on = REFUSALS_WINDOWS},
         {"GetFileInformationByHandle", .on = REFUSALS_WINDOWS},
         {"fstatat", .on = REFUSALS_POSIX},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {"an entry of a path", 1, put_text, read_entry,
         {{"malloc", .on = REFUSALS_WINDOWS},
         {"CreateFileW", .on = REFUSALS_WINDOWS},
         {"GetFileInformationByHandle", .on = REFUSALS_WINDOWS},
         {"fstatat", .on = REFUSALS_POSIX},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {"a hard link", 2, put_nothing, link_hard,
         {{"malloc", .on = REFUSALS_WINDOWS},
         {"CreateHardLinkW", .on = REFUSALS_WINDOWS},
@@ -212,6 +243,6 @@ const refusals_op_t REFUSALS_FILES[] = {
         {"CreateSymbolicLinkW", .on = REFUSALS_WINDOWS},
         {"symlinkat", .on = REFUSALS_POSIX},
         {"GetFileAttributesW", .on = REFUSALS_WINDOWS, .may = true},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1}}},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS}}},
     {},
 };

@@ -1,37 +1,20 @@
-code = ["tests/build/dump_keys.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/scan.py", ".toolchain/tools/locks.py", ".toolchain/tools/build.py", ".toolchain/tools/shared.py"]
+code = ["tests/build/dump_jobs.py", "tests/build/runs.py", "tests/shared/guard.py", "tests/shared/digests.py", ".toolchain/tools/rewrite.py", ".toolchain/tools/scan.py", ".toolchain/tools/locks.py", ".toolchain/tools/build.py", ".toolchain/tools/shared.py"]
 
 [[case]]
-name = "the trees of the rewrite runs"
-run = ["{python}", "{root}/tests/build/dump_keys.py", "{root}", "{case}"]
-claims = { status = 0 }
-rows = [
-    { name = "dumps-2-variants-with-the-same-flags-make-1-tree", in = "variants", claims = { line = ["2 variants of 1 source make 1 tree: yes"] }, false = "variants named" },
-    { name = "dumps-a-macro-that-a-paste-can-make-keeps-a-tree-for-each-value", in = "pasted", claims = { line = ["a macro that ## can make keeps a tree for each value: yes"] }, false = "pasted blind" },
-    { name = "dumps-2-artifacts-that-differ-by-a-folder-and-by-flags-of-the-code-make-1-tree", in = "neutral", claims = { line = ["2 artifacts that differ by a folder and by flags of the code make 1 tree: yes"] }, false = "neutral counted" },
-    { name = "dumps-an-include-of-a-macro-of-no-literal-file-makes-its-tree-again-in-each-run", in = "unscanned", claims = { line = ["an include of a macro of no literal file makes its tree again in each run: yes"] }, false = "unscanned kept" },
-    { name = "dumps-a-change-of-rewrite.py-makes-a-new-tree", in = "code", claims = { line = ["a change of rewrite.py makes a new tree: yes"] }, false = "code same" },
-    { name = "dumps-a-changed-header-behind-an-isystem-header-of-its-name-first-in-the-command-makes-a-new-tree", in = "ordered", claims = { line = ["a changed header behind an -isystem header of its name first in the command makes a new tree: yes"] }, false = "ordered first" },
-    { name = "dumps-a-header-of-1-name-in-2-folders-keeps-a-tree-for-each-order-of-the-folders", in = "reversed", claims = { line = ["a header of 1 name in 2 folders keeps a tree for each order of the folders: yes"] }, false = "reversed same" },
-    { name = "dumps-a-changed-header-makes-a-new-tree", in = "header", claims = { line = ["a changed header makes a new tree: yes"] }, false = "header unread" },
-    { name = "dumps-a-second-run-with-no-change-dumps-nothing", in = "again", claims = { line = ["a second run with no change dumps nothing: yes"] }, false = "again unkept" },
-    { name = "dumps-a-second-run-waits-for-the-trees-with-a-line", in = "waits", claims = { line = ["a second run waits with a line: yes"] }, false = "waits other" },
-    { name = "dumps-2-folders-of-locks-share-the-dump-slots-of-the-machine", in = "shared", claims = { line = ["a run with another folder of locks waits for the dump slot of the machine: yes"] }, false = "shared apart" },
-    { name = "dumps-a-run-waits-for-the-key-that-another-run-dumps", in = "keyed", claims = { line = ["a run waits for the key that another run dumps: yes"] }, false = "keyed other" },
-    { name = "dumps-an-include-of-a-macro-with-another-value-in-a-file-makes-its-tree-again-in-each-run", in = "unscanned", claims = { line = ["an include of a macro of no literal file makes its tree again in each run: yes"] }, false = "unscanned values" },
-    { name = "dumps-an-include-of-a-macro-of-a-literal-file-keeps-its-tree-until-the-file-changes", in = "literal", claims = { line = ["an include of a macro of a literal file keeps its tree until the file changes: yes"] }, false = "literal unread" },
-    { name = "dumps-a-comment-mark-in-quotes-hides-no-define-of-a-macro-of-a-literal-file", in = "literal", claims = { line = ["an include of a macro of a literal file keeps its tree until the file changes: yes"] }, false = "literal quotes" },
-    { name = "dumps-an-include-of-a-macro-that-no-file-defines-keeps-its-tree", in = "unset", claims = { line = ["an include of a macro that no file defines, also in a comment, keeps its tree: yes"] }, false = "unset comments" },
-    { name = "dumps-an-include-of-a-macro-that-a-flag-gives-makes-its-tree-again-in-each-run", in = "given", claims = { line = ["an include of a macro that a -D gives makes its tree again in each run: yes"] }, false = "given closed" },
-    { name = "dumps-an-include-of-a-macro-that-a-flag-with-parameters-gives-makes-its-tree-again-in-each-run", in = "function", claims = { line = ["an include of a macro that a -D with parameters gives makes its tree again in each run: yes"] }, false = "function split" },
-    { name = "dumps-an-include-of-a-macro-of-a-literal-file-in-2-folders-keeps-a-tree-for-each-order-of-the-folders", in = "twice", claims = { line = ["an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders: yes"] }, false = "twice sorted" },
-    { name = "dumps-a-flag-include-pch-makes-its-tree-again-in-each-run", in = "pchagain", claims = { line = ["a flag -include-pch makes its tree again in each run: yes"] }, false = "pchagain scanned" },
-    { name = "dumps-a-names-file-that-another-run-holds-or-removes-is-scanned-again", in = "names", claims = { line = ["a names file that another run holds or removes is scanned again: yes"] }, false = "names held" },
-    { name = "dumps-a-kind-with-no-step-each-gives-no-dump-job", in = "eachless", claims = { line = ["a kind with no step each gives no dump job: yes"] }, false = "eachless cut" },
-    { name = "dumps-a-run-removes-the-trees-that-no-run-read-for-14-days", in = "removed", claims = { line = ["a run removes the trees that no run read for 14 days, and keeps the others: yes"] }, false = "removed kept" },
-    { name = "dumps-a-run-that-reads-a-kept-tree-marks-it-as-read", in = "touched", claims = { line = ["a run that reads a kept tree marks it as read: yes"] }, false = "touched old" },
-    { name = "dumps-a-long-dump-phase-writes-its-count", in = "ticks", claims = { line = ["a long dump phase writes its count: yes"] }, false = "ticks silent" },
-    { name = "dumps-a-run-counts-no-tree-of-an-include-of-a-macro-as-kept", in = "unkept", claims = { line = ["a run counts no tree of an include of a macro as kept: yes"] }, false = "unkept counted" },
-    { name = "dumps-a-missing-source-stops-the-run-with-a-line", in = "missing", claims = { line = ["a missing source stops the run with a line: yes"] }, false = "missing read" },
-    { name = "dumps-a-run-changes-the-mode-of-no-file-of-its-build-folder", in = "modes", claims = { line = ["a run changes the mode of no file of its build folder: yes"] }, false = "modes all" },
-    { name = "dumps-a-flag-include-pch-names-no-forced-header", in = "precompiled", claims = { line = ["a flag -include-pch names no forced header: yes"] }, false = "precompiled forced" },
+name = "for each generated project, the rewrite runs dump the sources of the artifacts that the compiler makes"
+run = ["{python}", "{root}/tests/build/dump_jobs.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+
+[[case.rows]]
+name = "rule: for each generated project, the rewrite runs dump the sources of the artifacts that the compiler makes"
+in = "kept"
+false = ["no-each", "no-kind"]
+
+[case.rows.claims]
+matches = [
+    "the dump jobs: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of compiled and other artifacts: [1-9][0-9]*",
+    "the reach of only other artifacts: [1-9][0-9]*",
 ]

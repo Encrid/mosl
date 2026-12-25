@@ -7,7 +7,8 @@ Each function keeps the contract of `docs/extern/os.h.md`, *Functions*.
 
 `get_stop` keeps one `struct os_stop` of `src/windows/os_types.h`, which holds the flag, the line and its length.
 Windows calls the handler on a thread of its own for each event, so the flag is atomic.
-The flag and a second signal work as on Linux and macOS: `docs/intern/posix/signal.c.md`, *The handler*.
+`began` tells that a first signal came, so a second one ends the process, as on Linux and macOS: `docs/intern/posix/signal.c.md`, *The handler*.
+`caught` is the flag that `os_signal_is_caught` gives. It is set after the line: *The line*.
 
 ## The handler
 
@@ -27,9 +28,14 @@ A parent that makes a process ignore Ctrl-C sets a flag of the process, which a 
 ## The line
 
 `catch_stop` does not write the line itself, because a write waits when the output is full.
-A handler that waits keeps the second event out, as *The handler* tells. So at the first event, `catch_stop` starts a thread with `CreateThread`, and closes its handle at once.
+A handler that waits keeps the second event out, as *The handler* tells. So at the first event, `catch_stop` starts a thread with `CreateThread`.
 That thread runs `write_line`, which writes the line with `WriteFile` on the standard output.
-If the output is full, only that thread waits, and a second event still ends the process.
+
+`catch_stop` waits for the end of that thread for at most `LINE_WAIT`, 100 ms, and then sets the flag. A program can end as soon as it sees the flag, and the end of a process ends each of its threads.
+If the output is full, only that thread waits longer, and a second event still ends the process.
+If `CreateThread` fails, `catch_stop` sets the flag and writes the line itself. With a full output, a second event then waits too.
+
+The define `MOSL_CUT_LINE` makes a thread that does not run. The flag then comes with no line. The guard of the define is in this file.
 
 ## Functions
 

@@ -18,6 +18,8 @@ So `os_write_all` blocks `SIGPIPE` in the thread for the time of the writes.
 4. Linux and macOS differ when the program ignores `SIGPIPE`: `src/linux/pipe_signal.c` and `src/macos/pipe_signal.c`.
 5. `pthread_sigmask` gives back the old mask.
 
+The define `MOSL_CUT_WRITE` gives -1 for a `write` that `EINTR` cuts. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+
 A `SIGPIPE` that waited before the writes stays, so the process gets it as before.
 
 ## Functions

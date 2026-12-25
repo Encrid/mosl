@@ -1,0 +1,102 @@
+code = [".toolchain/tools/test.py", ".toolchain/tools/shared.py", ".toolchain/tools/watch.py", "tests/build/runs.py", "tests/build/verdicts.py", "tests/build/limits.py", "tests/shared/guard.py", "tests/shared/digests.py"]
+
+[[case]]
+name = "for each generated table, test.py runs the worlds at the same time with the results of a serial run, and the reverse order, and tells each end"
+run = ["{python}", "{root}/tests/build/runs.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+
+[[case.rows]]
+name = "rule: for each generated table, test.py runs the worlds at the same time with the results of a serial run, and the reverse order, and tells each end"
+in = "kept"
+false = ["serial", "no-cap", "completed", "one-folder", "ports", "kept-once", "no-crash", "crash-of-helper", "blame-all", "guilty-of-first"]
+
+[case.rows.claims]
+matches = [
+    "the worlds: [0-9]+ seeds, 0 fail",
+    "the reverse order: [0-9]+ seeds, 0 fail",
+    "the ports: [0-9]+ seeds, 0 fail",
+    "the ends: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a row that fails only by: [1-9][0-9]*",
+    "the reach of a crash after the last answer: [1-9][0-9]*",
+    "the reach of a crash before the last answer: [1-9][0-9]*",
+    "the reach of a crash of the helper: [1-9][0-9]*",
+    "the reach of a panic after the last answer: [1-9][0-9]*",
+    "the reach of a panic before the last answer: [1-9][0-9]*",
+    "the reach of a row that differs: [1-9][0-9]*",
+    "the reach of a row that loses its true: [1-9][0-9]*",
+    "the reach of a row that refused: [1-9][0-9]*",
+    "the reach of alone: [1-9][0-9]*",
+    "the reach of apart: [1-9][0-9]*",
+    "the reach of capped: [1-9][0-9]*",
+    "the reach of kept-shared: [1-9][0-9]*",
+    "the reach of parallel: [1-9][0-9]*",
+    "the reach of repeat: [1-9][0-9]*",
+]
+
+[[case]]
+name = "for each generated run, test.py gives the verdict of the documents, and names each failed seed"
+run = ["{python}", "{root}/tests/build/verdicts.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+
+[[case.rows]]
+name = "rule: for each generated run, test.py gives the verdict of the documents, and names each failed seed"
+in = "kept"
+false = ["first-fault", "near", "any-claim", "meant-of-others", "no-tail", "refused-passes", "no-count", "case-passes", "blank", "first-seed", "seed-top", "more-first"]
+
+[case.rows.claims]
+matches = [
+    "the verdicts of a table: [0-9]+ seeds, 0 fail",
+    "the verdict of a case: [0-9]+ seeds, 0 fail",
+    "the refused texts: [0-9]+ seeds, 0 fail",
+    "the seeds: [0-9]+ seeds, 0 fail",
+    "the lists of faults: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a list of faults: [1-9][0-9]*",
+    "the reach of a wrong list: [1-9][0-9]*",
+    "the reach of fails, as it must: [1-9][0-9]*",
+    "the reach of fails only by a: [1-9][0-9]*",
+    "the reach of a case that fails, as it: [1-9][0-9]*",
+    "the reach of failed seeds: [1-9][0-9]*",
+    "the reach of a blank text: [1-9][0-9]*",
+    "the reach of a case that refused, and no: [1-9][0-9]*",
+    "the reach of a case that still as written: [1-9][0-9]*",
+    "the reach of a fault with no seed: [1-9][0-9]*",
+    "the reach of a named line outside the answers: [1-9][0-9]*",
+    "the reach of added seeds: [1-9][0-9]*",
+    "the reach of as written: [1-9][0-9]*",
+    "the reach of did not end in: [1-9][0-9]*",
+    "the reach of has no answer: [1-9][0-9]*",
+    "the reach of is in a run: [1-9][0-9]*",
+    "the reach of is one of 2: [1-9][0-9]*",
+    "the reach of refused, and no claim: [1-9][0-9]*",
+    "the reach of still as written: [1-9][0-9]*",
+    "the reach of wrong seeds: [1-9][0-9]*",
+]
+
+[[case]]
+name = "for each generated command and setting, test.py keeps the limit, stops at a wrong setting, and knows a failed assertion"
+run = ["{python}", "{root}/tests/build/limits.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+
+[[case.rows]]
+name = "rule: for each generated command and setting, test.py keeps the limit, stops at a wrong setting, and knows a failed assertion"
+in = "kept"
+false = ["late-code", "late-lost", "masks-high", "refusal-any", "no-mingw", "each-assertion"]
+
+[case.rows.claims]
+matches = [
+    "the limits: [0-9]+ seeds, 0 fail",
+    "the settings: [0-9]+ seeds, 0 fail",
+    "the assertions: [0-9]+ seeds, 0 fail",
+    "the forced tables: [0-9]+, 0 fail",
+    "the reach of a command past its limit: [1-9][0-9]*",
+    "the reach of a wrong refusal: [1-9][0-9]*",
+    "the reach of an assertion: glibc: [1-9][0-9]*",
+    "the reach of an assertion: holds: [1-9][0-9]*",
+    "the reach of an assertion: mingw: [1-9][0-9]*",
+    "the reach of wrong masks: [1-9][0-9]*",
+]

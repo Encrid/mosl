@@ -13,7 +13,7 @@ INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])(
 EMBED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*embed\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 SPLICE = re.compile(rb'\\\r?\n')
 PROBED = re.compile(rb'\b__has_(include(?:_next)?|embed)[ \t]*\([ \t]*(?:([<"])([^>"\n]+)[>"])?')
-COMMENT = re.compile(rb'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|/\*.*?\*/|//[^\n]*', re.S)
+COMMENT = re.compile(rb'("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|\b[0-9](?:\'?[\w.])*)|/\*.*?\*/|//[^\n]*', re.S)
 LITERAL = re.compile(rb'"[^"\n]+"|<[^>\n]+>')
 DEFINED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)\b[ \t]*(.*?)[ \t\r]*$', re.M)
 WORD = re.compile(rb'[A-Za-z_][A-Za-z0-9_]*')
@@ -41,6 +41,11 @@ def joined(flags, at):
     return one, at
 
 
+def forced_in(root, dirs, value):
+    near = list(dict.fromkeys(full(folder / value) for folder in [root] + dirs))
+    return [path for path in near if path.is_file()] or near[:1]
+
+
 def split(root, flags):
     dirs, kept, forced, embeds, at = [], [], [], [], 0
     while at < len(flags):
@@ -56,12 +61,12 @@ def split(root, flags):
         elif long == '--embed-dir':
             embeds.append(full(root / value))
         elif short or long:
-            forced.append(full(root / value))
+            forced.append(value)
             one = (short or long).lstrip('-').join(('-', ' ')) + value
         if long != '--embed-dir':
             kept.append(one)
         at += 1
-    return dirs, kept, forced, embeds
+    return dirs, kept, [path for value in forced for path in forced_in(root, dirs, value)], embeds
 
 
 def pastes(text):
@@ -180,24 +185,24 @@ def digest(path, memo):
 
 
 def located_in(name, places, memo):
-    found = []
+    hits = []
     for place in places:
         known = ('file', place, name)
         if known not in memo:
             memo[known] = full(place / name) if (place / name).is_file() else None
         if memo[known]:
-            found.append(memo[known])
-    return found
+            hits.append(memo[known])
+    return hits
 
 
-def used(flag, files, memo):
+def macro_used(flag, files, memo):
     known = ('used', flag, files)
     if known not in memo:
-        memo[known] = named_in(flag, files, memo)
+        memo[known] = macro_named(flag, files, memo)
     return memo[known]
 
 
-def named_in(flag, files, memo):
+def macro_named(flag, files, memo):
     name = flag[2:].split('=', 1)[0].encode()
     for path in files:
         _, _, words, made = facts(path, memo)
@@ -222,21 +227,24 @@ def names_kept(lib):
     if kept.is_file():
         with contextlib.suppress(OSError):
             return kept.read_bytes()
+
     words = set()
     for top in (lib / 'include', lib / 'libc' / 'include'):
         for path in top.rglob('*') if top.is_dir() else []:
             if path.is_file():
                 words.update(WORD.findall(path.read_bytes()))
     names = b'\n' + b'\n'.join(sorted(words)) + b'\n'
+    part = None
     try:
         with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
+            part = out.name
             out.write(names)
+        os.replace(part, kept)
     except OSError:
+        if part:
+            with contextlib.suppress(OSError):
+                os.unlink(part)
         return names
-    try:
-        os.replace(out.name, kept)
-    except PermissionError:
-        os.unlink(out.name)
     for old in lib.parent.glob('mc23t-names-*.txt'):
         if old != kept:
             with contextlib.suppress(OSError):

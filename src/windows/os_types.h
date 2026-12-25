@@ -91,6 +91,7 @@ typedef struct {
 } os_launch_t;
 
 struct os_stop {
+    atomic_bool began;
     atomic_bool caught;
     const char *line;
     DWORD length;
@@ -141,6 +142,8 @@ wchar_t *os_build_block(const char *const *env, const char *const *unset);
 int os_open_pipe(os_process_t *p, int index, bool inbound, HANDLE ends[2]);
 
 int os_make_console(os_process_t *p);
+
+bool os_is_over(uint64_t deadline);
 
 DWORD os_get_wait(uint64_t deadline);
 

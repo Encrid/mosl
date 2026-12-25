@@ -84,7 +84,8 @@ The state of the signals: `docs/intern/windows/signal.c.md`, *The state*.
 
 | Field | Content |
 | --- | --- |
-| `caught` | True after the first event. |
+| `began` | True after the first event. |
+| `caught` | True when `os_signal_is_caught` gives true. |
 | `line` | The line that a thread writes at the first event. |
 | `length` | The number of bytes of `line`. |
 
@@ -162,6 +163,7 @@ The files of a process define the other functions of the table.
 | `os_build_block(env, unset)` | The environment block of a process. |
 | `os_open_pipe(p, index, inbound, ends)` | The open of a pipe of a process. |
 | `os_make_console(p)` | The pseudo console of a process. |
+| `os_is_over(deadline)` | Tells if a deadline passed. |
 | `os_get_wait(deadline)` | The milliseconds of a wait. |
 | `os_close_stream(s)` | The end of a stream, also while a read waits. |
 | `os_drop_process(p)` | The free of each part of a process, which `src/windows/process_end.c` defines. |

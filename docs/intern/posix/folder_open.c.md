@@ -5,7 +5,7 @@ Each function keeps the contract of `docs/extern/os.h.md`, *The folders*.
 
 ## The path
 
-`os_folder_open` first gives the path to `opendir`, which opens a path of at most `PATH_MAX` bytes at once.
+A null path opens nothing. `os_folder_open` first gives each other path to `opendir`, which opens a path of at most `PATH_MAX` bytes at once.
 If `opendir` fails with `ENAMETOOLONG`, `os_open_parent` of `src/posix/parent.c` opens the folder before the last name.
 Then `openat` opens the last name with `O_RDONLY`, and `fdopendir` makes its stream.
 Thus the walk needs the right to read the last folder, as `opendir` of a short path.

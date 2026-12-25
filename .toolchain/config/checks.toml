@@ -1,30 +1,22 @@
 [[branches.exception]]
-path = "src/windows/library.c"
-line = 21
-col = 13
+path = "src/windows/folder_open.c"
+line = 23
+col = 16
 side = "false"
 system = "windows"
-why = "GetFullPathNameW gives zero only for a path it cannot resolve; widened has already made the path a valid wide string of at most MAX_PATH-1 characters, so the tests do not force it."
+why = "The second length passes the first one only when a different thread changes the folder of the process between the 2 calls, and the tests do not force that moment."
 
 [[branches.exception]]
-path = "src/windows/library.c"
-line = 21
-col = 20
+path = "src/windows/path.c"
+line = 18
+col = 16
 side = "false"
 system = "windows"
-why = "The reachable refusal of an over-long path is at MultiByteToWideChar; a wide path that fits yet whose full form passes MAX_PATH depends on the working directory, which the tests do not force."
+why = "The second length passes the first one only when a different thread changes the folder of the process between the 2 calls, and the tests do not force that moment."
 
 [[dup.exception]]
 paths = ["docs/contributing/coding_style.md", "docs/contributing/coding_style_cxx.md"]
 why = "Each coding guide states each of its rules in full, for a reader of one language."
-
-[[branches.exception]]
-path = "src/posix/write_all.c"
-line = 40
-col = 13
-side = "true"
-system = "posix"
-why = "write gives EINTR only when a signal interrupts it, and no case of the layer sends a signal during a write."
 
 [[branches.exception]]
 path = "src/windows/process_pipes.c"
@@ -32,7 +24,7 @@ line = 52
 col = 9
 side = "true"
 system = "windows"
-why = "The stop event ends a pending write only when the WriteFile of the row r13 comes before the teardown of the killed child closes its pipe. That order of the teardown against the WriteFile is outside the code, and docs/extern/os.h.md gives no way to see it. docs/tests/process.md, r13, tells it."
+why = "The stop event ends a pending write only when the WriteFile of the part `starts` comes before the teardown of the killed child closes its pipe. That order of the teardown against the WriteFile is outside the code, and docs/extern/os.h.md gives no way to see it."
 may_reach = true
 
 [[branches.exception]]
@@ -69,7 +61,7 @@ why = "A socket that never waits gives EINTR only when a signal comes during the
 
 [[branches.exception]]
 path = "src/posix/tcp.c"
-line = 54
+line = 63
 col = 9
 side = "true"
 system = "posix"
@@ -82,3 +74,11 @@ col = 13
 side = "true"
 system = "posix"
 why = "A send of UDP on Linux and macOS takes the datagram or fails; it gives EAGAIN only when the buffers of the system are full, which the tests do not force."
+
+[[branches.exception]]
+path = "src/posix/net_address.c"
+line = 48
+col = 23
+side = "true"
+system = "posix"
+why = "poll ends with no event before the deadline only when the wait is longer than its longest time, about 24 days, which the tests do not wait."

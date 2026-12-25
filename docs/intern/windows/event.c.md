@@ -15,6 +15,11 @@ The page of `Sleep` on Microsoft Learn tells it: https://learn.microsoft.com/en-
 So after a time-out, `os_event_wait` measures the time that passed with `os_get_now`. While `nanos` have not passed, it calls `WaitForSingleObject` again.
 The loop runs while the time that passed is `nanos` or less. Thus a wait of 0 nanoseconds also waits one time, and consumes a set.
 
+## The end of a wait
+
+`os_process_wait`, `os_process_read` and `os_net_select` wait with a deadline. They wait again until `os_is_over` tells that it passed, for the reason above.
+The define `MOSL_CUT_EARLY` makes each deadline 0, so the first time-out ends the call. `docs/tests/rules.md`, *The cuts*, tells which build sets it.
+
 ## Limits
 
 `os_event_create` checks the result of `CreateEventA`, and gives `nullptr` if it fails.
@@ -23,6 +28,7 @@ The loop runs while the time that passed is `nanos` or less. Thus a wait of 0 na
 
 | Function | Result |
 | --- | --- |
+| `os_is_over(deadline)` | Tells if the deadline passed. |
 | `os_event_create` | Allocates the event with `malloc`, and makes an event object with `CreateEventA`. The object resets itself, starts not set, and has no name. Gives `nullptr` if there is no memory, or no event object. |
 | `os_event_free` | Closes the handle of the event object, and frees the event. A null event does nothing. |
 | `os_event_set` | Sets the event object with `SetEvent`. |

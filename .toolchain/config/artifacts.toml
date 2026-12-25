@@ -41,158 +41,13 @@ path = true
 sources = ["tests/fixture_two.c"]
 
 [[artifact]]
-name = "os"
-kind = "program"
+name = "fixture_needs"
+kind = "library"
 test = true
-sources = ["tests/os_test.c"]
-link = ["{out}/os.a"]
-include = ["include"]
-defines = ["{paths}"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "memory"
-kind = "program"
-test = true
-sources = ["tests/memory_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "threads"
-kind = "program"
-test = true
-sources = ["tests/threads_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "clock"
-kind = "program"
-test = true
-sources = ["tests/clock_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "wait"
-kind = "program"
-test = true
-sources = ["tests/wait_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "stack"
-kind = "program"
-test = true
-sources = ["tests/stack_test.c"]
-link = ["{out}/os.a"]
-include = ["include"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "pins"
-kind = "program"
-test = true
-sources = ["tests/pins_test.c"]
-link = ["{out}/os.a"]
-include = ["include"]
-defines = ["{paths}"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "signal"
-kind = "program"
-test = true
-sources = ["tests/signal_test.c"]
-link = ["{out}/os.a"]
-include = ["include"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "lock"
-kind = "program"
-test = true
-sources = ["tests/lock_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "folders"
-kind = "program"
-test = true
-sources = ["tests/folders_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "watch"
-kind = "program"
-test = true
-sources = ["tests/watch_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "whole"
-kind = "program"
-test = true
-sources = ["tests/whole_test.c", "src/windows/whole_form.c"]
-include = ["src/windows", "{toolchain}/runtime"]
-flags = ["{quiet}"]
-
-[[artifact]]
-name = "stack_left"
-kind = "program"
-test = true
-sources = ["tests/stack_left_test.c"]
-link = ["{out}/os.a"]
-include = ["include"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "files"
-kind = "program"
-test = true
-sources = ["tests/files_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "environment"
-kind = "program"
-test = true
-sources = ["tests/environment_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}", "{socket_libraries}"]
-
-[[artifact]]
-name = "process"
-kind = "program"
-test = true
-sources = ["tests/process_test.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
-
-[[artifact]]
-name = "sockets"
-kind = "program"
-test = true
-sources = ["tests/sockets/*.c"]
-link = ["{out}/os.a"]
-include = ["include", "{toolchain}/runtime"]
-flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+folder = "built"
+path = true
+sources = ["tests/fixture_needs.c"]
+link = ["{out}/built/fixture_two{library}"]
 
 [[artifact]]
 name = "rules"
@@ -201,36 +56,67 @@ test = true
 sources = ["tests/rules/*.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
 name = "rules_cut"
 kind = "program"
 test = true
-sources = ["tests/rules/*.c", "src/{system}/thread.c"]
+sources = ["tests/rules/*.c", "src/{system}/thread.c", "src/{system}/write_all.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_WRAP", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_WRAP", "MOSL_CUT_WRITE", "MOSL_TEST_BUILD"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
+name = "rules_cut_steps"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/common/deadline.c", "src/{system}/lock.c", "src/{system}/net_*.c", "src/{system}/folder*.c", "src/{system}/event.c", "src/{system}/signal.c"]
+link = ["{out}/os.a"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}", "MOSL_CUT_DEADLINE", "MOSL_CUT_LOCK", "MOSL_CUT_AGAIN", "MOSL_CUT_HANGS", "MOSL_CUT_LINE", "MOSL_TEST_BUILD"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
+name = "rules_cut_second"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/{system}/net_*.c", "src/{system}/tcp.c", "src/{system}/folder.c", "src/{system}/library.c", "src/{system}/event.c"]
+link = ["{out}/os.a"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}", "MOSL_CUT_EARLY", "MOSL_CUT_DENIED", "MOSL_CUT_GIVEN", "MOSL_CUT_LIMIT", "MOSL_TEST_BUILD"]
+flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
+
+[[artifact]]
+name = "rules_cut_start"
+kind = "program"
+test = true
+sources = ["tests/rules/*.c", "src/{system}/process_start.c"]
+link = ["{out}/os.a"]
+include = ["include", "tests/rules", "{toolchain}/runtime"]
+defines = ["{paths}", "MOSL_CUT_SIGNALS", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
 name = "rules_cut_link"
 kind = "program"
 test = true
-sources = ["tests/rules/*.c", "src/{system}/move.c"]
+sources = ["tests/rules/*.c", "src/{system}/move*.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_MOVE_LINK", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_MOVE_LINK", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
 name = "rules_cut_listed"
 kind = "program"
 test = true
-sources = ["tests/rules/*.c", "src/{system}/move.c"]
+sources = ["tests/rules/*.c", "src/{system}/move*.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_LISTED", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_LISTED", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
@@ -240,7 +126,7 @@ test = true
 sources = ["tests/rules/*.c", "src/{system}/parent.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_DEEP_NAME", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_DEEP_NAME", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]
@@ -250,5 +136,5 @@ test = true
 sources = ["tests/rules/*.c", "src/{system}/memory.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["MOSL_CUT_COMMIT_ZERO", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_COMMIT_ZERO", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]

@@ -96,9 +96,9 @@ What `os_process_start` needs: `struct os_process_start`.
 | Field | Type | Content |
 | --- | --- | --- |
 | `argv` | `const char *const *` | The arguments, with `nullptr` after the last. `argv[0]` names the program. |
-| `folder` | `const char *` | The working folder of the process. |
-| `env` | `const char *const *` | The variables that change, each as `NAME=value`, with `nullptr` after the last. |
-| `unset` | `const char *const *` | The names of the variables that go, with `nullptr` after the last. |
+| `folder` | `const char *` | The working folder of the process, or `nullptr` for the folder of the caller. |
+| `env` | `const char *const *` | The variables that change, each as `NAME=value`, with `nullptr` after the last. Or `nullptr` for none. |
+| `unset` | `const char *const *` | The names of the variables that go, with `nullptr` after the last. Or `nullptr` for none. |
 | `errors_apart` | `bool` | `true`: the errors go into a pipe of their own. `false`: they go into the pipe of the output. |
 | `signals` | `bool` | `true`: `os_process_signal` can reach the process. `false`: each signal to it gives -1. |
 | `ignore_interrupt` | `bool` | `true`: the process starts with the interrupt ignored. `false`: it starts with the default action of the interrupt. |
@@ -196,7 +196,7 @@ Each function that can fail is `[[nodiscard]]`: the caller must use its result.
 | `os_folder_set` | Moves the process into `folder`, so that relative paths start in `folder`. Gives 0 on success. |
 | `os_folder_make` | Makes `folder`, and each folder above it that is not there. Gives 0 on success, also when `folder` is there already. |
 | `os_folder_open` | Opens the folder `path`, so that the caller can list it and read its files, as *The folders* tells. Gives `nullptr` if no folder of `path` opens. |
-| `os_folder_read_entry` | Gives the name of the next entry of the folder, and sets `*is_folder` to true if the entry is a folder. It skips `.` and `..`. The entries come in the order of the file system, which differs by system and by file system. Thus a caller that needs an order sorts the names. The name stays valid until the next call. Gives `nullptr` after the last entry. |
+| `os_folder_read_entry` | Gives the name of the next entry of the folder, and sets `*is_folder` to true if the entry is a folder. On Linux and macOS, a link to nothing is no folder. It skips `.` and `..`. The entries come in the order of the file system, so a caller that needs an order sorts the names. The name stays valid until the next call. Gives `nullptr` after the last entry. |
 | `os_folder_read_file` | Reads the whole file `name` of the folder. It gives the bytes, then one zero byte, and sets `*len` to the count of the bytes. The bytes belong to the folder: they stay valid until its next read or its close, and the caller does not free them. `name` is one name of the folder, with no separator. Gives `nullptr` if the file does not open or read, or if it is a folder. |
 | `os_folder_entry_size` | Gives 0, and sets `*size` to the size in bytes of the file `name`, as *The folders* tells. It reads no byte of the file. `name` is one name of the folder, with no separator. Gives -1 and keeps `*size` if no file of `name` is there, if it is a folder, or if the call fails. |
 | `os_folder_close` | Closes a folder, and frees its bytes. A null `f` does nothing. |
@@ -269,12 +269,16 @@ A folder opens by its path, and `os_folder_read_file` reads a file of it by its 
 - `os_folder_make` also takes a path past that limit, and makes each folder of it that is not there.
 - `os_folder_set` keeps the limit of each system, so the current folder stays short: `PATH_MAX` on Linux and macOS, and 260 characters on Windows. Windows needs an opt-in of the program for a longer current folder.
 
+A null path gives the failure of the call on each system, and changes nothing. This is true for each function that takes a path, a folder or the name of a program, and for the target of a link.
+Of the paths, only the field `folder` of `os_process_start_t` can be null, for the current folder.
+
 The path of a folder can end with a separator. It can also be a root: `/` on Linux and macOS, or the root of a drive on Windows, for example `C:\`.
 
 While `os_folder_read_file` holds a file open, another program can write the file, delete it, or move a file onto its path.
 On Windows, the layer opens the file with `FILE_SHARE_READ`, `FILE_SHARE_WRITE` and `FILE_SHARE_DELETE` for that. The read then gives the bytes of the file that it opened.
 
-A library loads by its path, so `os_lib_open` keeps the limit of the loader of each system. That limit is 4096 bytes on Linux, 1024 on macOS, and 260 characters on Windows.
+A library loads by its path, so `os_lib_open` keeps the limit of the loader of each system. That limit is 4096 bytes on Linux, 1024 on macOS, and about 32,767 characters on Windows.
+On Windows, a library past 260 characters loads by the form `\\?\`, and `GetModuleFileNameW` then gives its name in that form. Windows also finds the libraries beside it.
 
 ## The libraries
 
@@ -403,6 +407,16 @@ The layer writes it with one call of the system, past the buffer of `stdio`.
 So a program that keeps its lines in a buffer must flush each line as it writes it, for example with `fflush`.
 Else the line of the signal can come before older lines. On Windows, `_IOLBF` gives a full buffer, so a line buffer does not do it.
 
+The flag is set after the line is written. Thus a program that ends as soon as it sees the flag still gives the line.
+In 3 cases, the flag comes before the line, and a program that ends at the flag can lose the line:
+
+- The output is full. The line then waits for the output, and the flag comes about 100 ms after the signal.
+- Windows refuses the thread that writes the line. If the output is also full, a second signal then waits for it too.
+- macOS cannot tell if the output has room, as for some devices.
+
+On Linux and macOS, the system tells of room for 512 bytes. A longer line can wait for a reader, and the flag then waits with it.
+A shorter line does so only if a different thread fills the output at that moment.
+
 On Linux and macOS, these signals are `SIGINT`, `SIGTERM` and `SIGHUP`.
 A signal that the parent made the process ignore stays ignored, for example `SIGHUP` under `nohup`.
 The process also ignores `SIGPIPE`. Thus a write to a closed output fails, and does not end the process.
@@ -464,7 +478,7 @@ The sources of these limits:
 
 `os_process_start` starts a program with the fields of `os_process_start_t`.
 It keeps the limit of the system for `argv[0]` and for `folder`, as `os_folder_set` does.
-Each text of `argv`, `env` and `unset` is UTF-8. On Windows, the layer turns each text into UTF-16 for the system.
+Each text of `argv`, `env` and `unset` is UTF-8. On Windows, the layer turns each text into UTF-16 for the system, and a text that is not UTF-8 gives `nullptr`.
 
 The program:
 
@@ -496,7 +510,9 @@ Thus one thread reads the two pipes, and no pipe fills while the thread waits fo
 | -2 | `nanos` passed, and no byte came. |
 
 `os_process_wait` waits up to `nanos` nanoseconds for the end of the process. With `OS_FOREVER`, it has no time limit.
-On Linux and macOS, a read and a wait count in whole milliseconds, so `nanos` rounds up to a millisecond.
+A read and a wait count in whole milliseconds, so `nanos` rounds up to a millisecond.
+On Linux and macOS, a wait with a limit ends after at most about 24 days.
+On Linux and macOS, a signal that the caller catches ends no start, no read, no write and no wait of a process.
 
 | Result of `os_process_wait` | Meaning |
 | --- | --- |
@@ -524,7 +540,13 @@ The signals of the process at its start:
 
 ## The files
 
-Each call on a path takes a path past the limit of the system, as `os_folder_open` does: *The folders*.
+Each call on a path takes a path past the limit of the system, as `os_folder_open` does: *The folders*. `os_lock` does this too.
+
+Each path is UTF-8 on each system. On Windows, a path that is not UTF-8 gives the failure of the call. Linux and macOS get the bytes with no change.
+A name of Windows that is not whole UTF-16 comes from the layer with U+FFFD in place of each wrong unit. Such an entry has no path in the layer.
+
+No call keeps a file or a folder open after its end. Only an open folder, a watch and a lock do, until the call that ends them.
+A call that fails keeps nothing open, and the same call can work later.
 
 `os_file_write` makes the file `path`, or replaces all its bytes. The folder of the file must be there.
 
@@ -572,7 +594,19 @@ The move also replaces a file at `to` that another program holds open:
 - On Linux and macOS, `renameat` replaces the entry. An open handle keeps the old file.
 - On Windows, the layer first renames with `SetFileInformationByHandle` and `FileRenameInfoEx`, with `FILE_RENAME_FLAG_REPLACE_IF_EXISTS` and `FILE_RENAME_FLAG_POSIX_SEMANTICS`. A handle that shares the delete then keeps the old file, and the path gives the new one.
 - If the system refuses that rename, for example a file system with no such semantics, the layer moves with `MoveFileExW`. That move fails while another handle holds `to` open.
+- Windows can refuse the move with ERROR_ACCESS_DENIED if `to` had 2 hard links and lost 1 of them. A run measured such a refusal for 1 minute. Both files then stay.
+- After such a refusal, a caller can remove `to` and move again. Between the 2 calls, nothing is at `to`, so a reader finds no file. If the caller ends there, the new file is only at `from`.
 - On Windows, no rename replaces a file that runs, such as a library that a process loaded.
+
+An open of `to` while the move runs is different on each system:
+
+- On Linux and macOS, `renameat` is 1 step for each other thread and process. A read gives the old file or the new one.
+- On Windows, the rename removes the old name before it adds the new one. In that time, a read of `to` can fail, and `os_path_entry` can give 0 or -1.
+- That time is mostly too short to see. It lasts as long as the system stalls the move: one run measured 113 ms, in which no open worked.
+- After the move returns, each read gives the new file.
+
+This matters for a program that watches a file which another program replaces. On Windows, it must not take 1 answer that nothing is there as a remove.
+It asks again, or it shares a lock of `os_lock` with the program that moves.
 
 With `OS_MOVE_DURABLE`, `os_path_move` waits for the disk before it returns. On macOS, the cache of the drive can still hold the move.
 With no `OS_MOVE_DURABLE`, the call does not wait for the disk, and the system writes the move later.
@@ -603,6 +637,26 @@ The sources of a durable move:
 - It removes a read-only entry too. It removes a link, and keeps its target.
 - It gives 0 when it removed `path`, 1 when nothing was at `path`, and -1 on a failure.
 - After a failure, some entries can be gone.
+- A path with no name, such as a root or an empty path, gives -1, and nothing goes. A last name `.` or `..` gives -1 too.
+
+For `os_path_remove` and `os_path_move`, a separator at the end of a path changes nothing. Thus a link with a separator at its end goes or moves itself, and its target stays.
+
+Windows gives some paths to another entry than the one that the path names. `os_path_remove`, `os_path_move` and `os_file_write` act only on the entry that has the last name of the path, byte for byte.
+On Windows, each gives -1 for these paths, and changes nothing:
+
+| Path | What the system takes |
+| --- | --- |
+| `a.`, `a ` or `x/...` | The path with no dots and no spaces at its end: `a` or `x`. |
+| `x./a` | The folder with no single dot at its end: `x/a`. |
+| `C:a` or `C:` | A path from the current folder of the drive. |
+| `a:b` or `a::$DATA` | A stream of `a`, or the bytes of `a` itself. |
+| `NUL` | A device. The system tells if a name is one: `NUL.txt` is a device on some versions of Windows, and a file on others. |
+| `C:/` or `//server/share` | A root, which has no entry of its own. |
+| A path that is not UTF-8 | Another name: the layer refuses it before the system gets it. |
+
+On Linux and macOS, `a.`, `...`, `a:b` and `NUL` are names as each other name.
+Each other call of Windows acts on the entry that the system takes. None of them takes an entry or its bytes away.
+
 
 `os_link_make` makes `path` a symbolic link to `target`. A relative `target` starts in the folder of `path`.
 An empty `target` gives -1 on each system, because a link to no path is of no use.
@@ -647,7 +701,7 @@ It gives `nullptr` if the variable is not there, or if the copy fails.
 - A name with a separator is a path. The call gives it if it is a file with an execute bit, or on Windows a file.
 - Else the call looks in each folder of the `PATH` of the caller, in order.
 - On Windows, if `name` has no extension, it tries `name` with each extension of `PATHEXT`, in order, and then `name` alone. With no `PATHEXT`, it tries no extension.
-- It looks in the current folder only if `PATH` names it.
+- It looks in the current folder only if `PATH` names it. On Linux and macOS, an empty item of `PATH` names it, and on Windows such an item names nothing.
 
 ## The base folders
 
@@ -686,7 +740,7 @@ The sources of the base folders:
 
 `os_output_write` writes all the bytes to the standard output, with no change and no text mode. Thus a line end stays `\n`, also on Windows.
 
-- On Linux and macOS, `write` runs until each byte is out. If a signal stops a write, the call writes the rest.
+- On Linux and macOS, `write` runs until each byte is out. If a signal stops a write, the call writes the rest. A `SIGPIPE` that waited before the call still waits after it.
 - On Windows, `WriteFile` writes the bytes to a pipe or to a file.
 - A console of Windows gets `WriteConsoleW`, after the turn of the bytes from UTF-8 into UTF-16. Thus a path in UTF-8 shows right.
 - The bytes of one call go out with one call of the system when the system takes them all at once.
@@ -703,7 +757,7 @@ Each socket is of IPv4. The layer opens no socket of IPv6.
 - A datagram longer than the `len` of `os_udp_receive` is lost, and the receive gives -1. Thus a caller gives room for the largest datagram that it reads.
 - On Linux and macOS, `os_udp_open` gives the socket a room of 65536 bytes to send. Thus macOS sends a datagram of up to `OS_DATAGRAM_MOST` bytes.
 - On Windows, a datagram that came back from a port with no socket does not end the reads of the socket.
-- A read of TCP gives -1 when the other end closed the connection, and when the connection failed. The caller closes the socket.
+- A read of TCP gives -1 when the other end closed the connection, and when the connection failed. The caller closes the socket. A caller gives room for 1 byte or more, because a read of 0 bytes can give -1 too.
 - A write to a connection that the other end closed gives -1, and sends no signal to the process.
 - `os_tcp_connect` only starts the connection. `os_tcp_wait_connect` tells when it is made. A connection that the system refuses at once gives `nullptr`.
 - The layer sets no option of reuse. A port that a closed connection held can stay taken for a time.

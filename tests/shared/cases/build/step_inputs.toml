@@ -1,25 +1,23 @@
 code = [".toolchain/tools/build.py", ".toolchain/tools/fetch.py", ".toolchain/tools/scan.py", ".toolchain/tools/shared.py", ".toolchain/tools/take.py", "tests/build/step_inputs.py"]
 
 [[case]]
-name = "for each generated folder of tools and kind, the step of an artifact takes build.py, each module that it imports, each file that a step of the kind names, and the imports of each named script as inputs"
+name = "for each generated folder of tools and kind, the step of an artifact takes each file that its tools and its scripts read"
 run = ["{python}", "{root}/tests/build/step_inputs.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
-rows = [
-    { name = "own_modules follows each from-import", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of from: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-from" },
-    { name = "own_modules follows the imports of each module it finds", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of depth: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-depth" },
-    { name = "own_modules follows the imports inside a function", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of nested: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "top-only" },
-    { name = "the step of an artifact takes build.py as a file, so zig hashes its bytes", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of tools: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "text-tool" },
-    { name = "the step of an artifact takes each other module of the tools as an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of tools: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-inputs" },
-    { name = "the step of an artifact takes each file that an argument of a step of the kind names as an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of scripts: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-scripts" },
-    { name = "the step of an artifact takes no file in the output folder as an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of out: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "with-out" },
-    { name = "the step of an artifact takes each module that a named script imports as an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of script-imports: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-script-imports" },
-    { name = "the step of an artifact with a missing link reads the unlinked steps", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of unlinked: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "steps-only" },
-    { name = "a relative argument names a file in the folder of cwd", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of cwd: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-cwd" },
-    { name = "a list variable names each of its files", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of lists: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-flat" },
-    { name = "an argument with an unset variable names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of unset: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-unset" },
-    { name = "an argument whose variable holds an unset variable names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of inner: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-recurse" },
-    { name = "an argument with a variable that holds itself names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of cycle: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-seen" },
-    { name = "the step of an artifact reads the imports of a named script that is already an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of sourced: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "given-unwalked" },
-    { name = "the step of an artifact takes no module in the output folder that a named script imports", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of out-imports: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "walk-out" },
+claims = { status = 0, inputs = true }
+
+[[case.rows]]
+name = "rule: for each generated folder of tools and kind, the step of an artifact takes each file that its tools and its scripts read"
+in = "kept"
+false = ["text-tool", "no-inputs", "no-scripts", "no-script-imports", "steps-only", "walk-out"]
+
+[case.rows.claims]
+lacks = ["finds no text"]
+matches = [
+    "the step of an artifact: 0 faults",
+    "the reach of out-imports: [1-9][0-9]*",
+    "the reach of script-imports: [1-9][0-9]*",
+    "the reach of scripts: [1-9][0-9]*",
+    "the reach of tools: [1-9][0-9]*",
+    "the reach of unlinked: [1-9][0-9]*",
 ]

@@ -11,6 +11,8 @@ Each function keeps the contract of `docs/extern/os.h.md`, *The files*.
 If the memory of that path fails, the link is not made, because its kind is not known.
 A link to a folder gets `SYMBOLIC_LINK_FLAG_DIRECTORY`. Each link gets `SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE`, which works in the Developer Mode.
 
+`CreateSymbolicLinkW` refuses an empty `target` itself. A null `path` or `target` gives no kind, so the link is not made.
+
 ## Functions
 
 | Function | Result |

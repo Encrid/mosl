@@ -74,7 +74,7 @@ int os_remove_entry(const wchar_t *whole)
 
 int os_path_remove(const char *path)
 {
-    wchar_t *whole = os_get_whole(path);
+    wchar_t *whole = os_get_named(path);
     DWORD error = ERROR_SUCCESS;
     int removed = -1;
 

@@ -67,6 +67,7 @@ typedef struct {
 } os_launch_t;
 
 struct os_stop {
+    atomic_bool began;
     atomic_bool caught;
     atomic_uintptr_t line;
     atomic_size_t length;
@@ -79,6 +80,10 @@ void os_cond_wait(os_event_t *e, uint64_t nanos);
 int os_open_search(int at, const char *name);
 
 size_t os_get_last_start(const char *path);
+
+char *os_copy_entry(const char *path);
+
+int os_are_links(int from_at, const char *from, int to_at, const char *to);
 
 int os_open_parent(const char *path, const char **name, bool make);
 
@@ -103,6 +108,8 @@ int os_wait_exit(os_process_t *p, uint64_t deadline);
 int os_pidfd_open(pid_t pid);
 
 int os_get_wait(uint64_t deadline);
+
+bool os_has_room(int fd, uint64_t nanos);
 
 char *os_find_program(const char *name);
 

@@ -249,7 +249,7 @@ A kind with no `each` is one step of the graph, and a header is no input of it.
 
 ## [targets.\<target\>]
 
-`.toolchain/toolchain.toml` gives six targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
+`.toolchain/toolchain.toml` gives 5 targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
 `.toolchain/project.toml` can add more keys to a target. Each key of a target is a variable.
 
 ## [build]
@@ -434,6 +434,10 @@ SAMPLE_MAKE_TYPE = ""
 SAMPLE_MAKE_DESC = "_desc"
 ```
 
+## [copied]
+
+The files and the parts of `.toolchain/tools` that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
+
 ## [[style.exception]]
 
 An exception lets one file break one rule of the style.
@@ -484,7 +488,7 @@ An exception lets a project keep a defensive branch that no case can reach, for 
 | `path` | The path of the file. It can contain `*`. |
 | `line` | The line of the branch. |
 | `col` | The column of the branch. |
-| `side` | `true`, `false`, `function`, `case` or `macro`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `side` | `true`, `false`, `function`, `case`, `macro` or `file`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
 | `why` | The reason the branch is unreachable. |
 | `system` | Optional. The system the exemption applies on, for a branch that only one platform has. |
 | `may_reach` | Optional, `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |

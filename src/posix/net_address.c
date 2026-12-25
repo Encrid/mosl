@@ -3,10 +3,22 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
+#include <errno.h>
 #include <poll.h>
 #include <string.h>
 
 #include "os_net.h"
+#include "os_types.h"
+
+#if defined(MOSL_CUT_AGAIN) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_AGAIN cuts a step: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_AGAIN
+constexpr int STOPPED = 0;
+#else
+constexpr int STOPPED = EINTR;
+#endif
 
 void os_net_put(struct sockaddr_in *in, const os_address_t *at)
 {
@@ -22,22 +34,18 @@ void os_net_take(os_address_t *at, const struct sockaddr_in *in)
     at->port = (uint16_t)os_get_port(&in->sin_port);
 }
 
-static int get_wait(uint64_t nanos)
-{
-    uint64_t millis = nanos / (OS_SECOND / 1000);
-
-    if (nanos == OS_FOREVER)
-        return (-1);
-    return (millis > INT32_MAX ? INT32_MAX : (int)millis);
-}
-
 int os_net_poll(const os_socket_t *s, bool write, uint64_t nanos)
 {
     struct pollfd one = { .fd = s->handle, .events = write ? POLLOUT : POLLIN };
     int error = 0;
     socklen_t size = sizeof(error);
-    int ready = poll(&one, 1, get_wait(nanos));
+    uint64_t deadline = os_get_deadline(nanos);
+    int ready = 0;
 
+    do {
+        ready = poll(&one, 1, os_get_wait(deadline));
+    } while ((ready < 0 && errno == STOPPED)
+        || (!ready && os_get_wait(deadline)));
     if (ready < 0)
         return (-1);
     if (!ready)

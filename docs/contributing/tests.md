@@ -28,7 +28,7 @@ The pull request that removes it names the case and the rule.
 
 ### Rules
 
-`tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` holds its 2 tables.
+`tests/rules` is the program of the rules, and `tests/shared/cases/rules.toml` holds 1 case for each rule.
 The program gets a file of seeds, 1 seed on each line. A row is `<folder> <rule> [cut | cut<n>]`.
 The program checks the rule for each seed of the file. `docs/tests/rules.md` gives each rule, its inputs and its cut.
 
@@ -36,28 +36,74 @@ The program checks the rule for each seed of the file. `docs/tests/rules.md` giv
 - At the end, it writes `<rule>: holds for <count> seeds`, or `<rule>: broken in <number> of <count> seeds`.
 - A rule whose results are the same on each system also writes `, digest <digest>`: a hash of its inputs and of its results.
 - With `cut`, the program removes one check of the rule, as `docs/tests/rules.md` tells. This is the false input of the row. The rule must then be broken.
-- A rule with more than 1 cut names each one `cut<n>`, from `cut1`. `cut` is `cut1`. Each cut is the false input of a row of its own.
+- A rule with more than 1 cut names each one `cut<n>`, from `cut1`. `cut` runs each of them. A cut that the rule does not find writes `<rule>: holds for <count> seeds`, so the false input then does not fail.
+- With a cut, and in a test build that sets a cut, the program stops at the first seed that breaks the rule.
 - A rule counts its reach: the seeds that reach each kind of input that `docs/tests/rules.md` names. It writes `<rule>: reach of <kind> in <count> of <count> seeds`.
   A kind that no seed reaches breaks the rule: `<rule>: broken in its reach, <number> kinds in no seed`. A kind with a thin margin gets a forced input in each seed, or in a stated part of the seeds.
 
-The table `rules` is a rule case: its key `seeds` holds the fixed seeds, and its run gets them in `{seeds}`.
+Each of these cases is a rule case: its key `seeds` holds the fixed seeds, and its run gets them in `{seeds}`.
 `python project.py test --group rules --seeds <count>` adds that count of random seeds.
 When the case fails, its verdict names the seeds that fail: write them in `seeds`. `.toolchain/docs/test.py.md`, *Rule cases*, tells the rest.
 
-In `rules.toml`, 4 rows of the table of the processes check the seeds 1 to 16 of `tests/rules/digest.txt`. Each claims the digest of its rule.
+In `rules.toml`, 1 case checks the seeds 1 to 16 of `tests/rules/digest.txt`. It claims the digests of 4 parts.
 
 ### The needs
 
 | Need | The rule that shows it |
 | --- | --- |
 | Portable | A digest is a fixed text of the claims, and each target runs the same claims. So the same seeds give the same results on each system of the CI. |
-| Deterministic | A rule with a digest runs each seed 2 times, each in a new folder. The 2 runs must give the same digest. `test` also runs the table in the reverse order. |
+| Deterministic | A rule with a digest runs each seed 2 times, each in a new folder. The 2 runs must give the same digest. |
 | Scalable | The rule `scale`: the calls of a lookup of a name do not grow with the count of the entries of its folder. |
 | Explicit | The rules `flags` and `sizes`: each refused input gives its stated value, and the call does nothing. |
 
+## The reason of a row
+
+Each case, and each row of a table, is a rule or states its `kind`. `check` refuses a row that does neither.
+
+| `kind` | What the row keeps |
+| --- | --- |
+| `message` | The exact text of a message. |
+| `format` | The format of a file. |
+| `wire` | The bytes of a wire. |
+| `code` | The code of a result. |
+| `whole` | A case of the whole, from end to end. |
+
+A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
+A row takes the `kind` and the `catches` of its table, unless it states its own.
+
+A case that states `seeds` holds seeds. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row holds seeds in these conditions:
+
+1. The `run` of the case or the `in` of the row holds `--seeds <count>`, with a count of 1 or more.
+2. A text of `line` or `matches` holds the word `seeds` or `seed`, and this count.
+
+This text is a claim of the case, of the row, or of a row of the table with the same `in`. An example is `delta: seeds 1 to 8: 8 passed`.
+
+A row that holds seeds is a rule when it also claims `inputs`: *The inputs of a rule*.
+
+A row of a case with `sweep` is a rule too, if it claims `inputs` and the same end for each refused call. Thus it does not claim `order` or `output`, which write the steps one by one.
+A row of the same table that refuses no call is written by hand.
+
+`[test] no_reason` states how many rows with no reason a project still has. `[test] no_inputs` states how many rows hold seeds and do not claim `inputs`. `check` fails if a count is different.
+
+A number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each such row is a fault.
+`.toolchain/docs/reasons.py.md` gives the messages.
+
+## The inputs of a rule
+
+A program can take seeds, print them, and still test the same input each time. The claim `inputs = true` refuses such a program.
+
+The program writes a line `inputs: ` with 1 digest for each seed, for example `inputs: 5f0c91aa 11d27be3`. A digest is a hash of the bytes that the generator made, and not of the seed.
+A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
+
+`test` reads the line in the output of the case, or in the answer of the row. The case fails if the line is not there, or if all of its digests are equal.
+
+A digest is 8 or more digits of `0-9a-f`, and a different word in the line fails the case. A case with `seeds` gives 1 digest for each seed of its file.
+Thus a rule case needs 2 seeds or more. A false variant needs no such line. `test` runs no program a second time for this claim.
+The review checks that the digest comes from the inputs.
+
 ## Test a part
 
-A test is for a part, and it can reach each outcome of the part. Do not write a test for each outcome.
+A test is for a part, and it can reach each branch of the part. Do not write a test for each branch.
 
 1. A test program tests one part. It reads a table, and gives one answer for each row: *Tables*.
 2. The rows come from what the code must do. Write one row for each class of inputs that the code treats in one way. Write one row for each edge between two classes. Do not take the rows from the lines of the code.
@@ -112,6 +158,7 @@ rows = [
 ]
 ```
 
+- `false` can be a list of faults, so 1 rule stays 1 case or 1 row: `.toolchain/docs/test.py.md`, *A list of faults*.
 - A row has a name, its input `in`, its claims, and its false input `false`. A row needs each one.
 - A row can also have `refused`: the refusals that its false input causes, as *Refusals* tells.
 - `test` writes the input of each row on one line of the standard input of the command, in the order of the table. Thus an input is one line.
@@ -158,30 +205,6 @@ With `tables = true` in `[test]`, `test` also stops for a group that breaks one 
 
 A project states `tables = true` when its cases follow *Test a part*.
 
-### The table of the processes
-
-A group keeps its cases of their own process as rows of 1 table, so that it has few cases.
-The table runs `tests/case_rows.py` with `{case}` and `{toolchain}/tools`.
-The input of a row is an inline table of TOML with the keys of 1 case.
-These keys are `run`, `env`, `fail`, `hold`, `folders`, `files`, `stdin`, `script`, `ignore` and `helper`.
-In `folders`, each item is the path of a program. Each text that starts with the case folder gets the folder `<case>/<n>` of its row.
-
-`tests/case_rows.py` runs each row as such a case, in a process of its own, at the same time as the other rows.
-It makes the files and the folders of all rows before it starts the first process.
-It starts the process, the script and the signals with `.toolchain/tools/signals.py`, as `test` does. It sets `C23_FAIL` from `fail` and `hold`.
-
-The answer of a row is the line `status <code>`, then each line of the output of its command that is not empty. A command that does not end in 110 seconds gives `status None`.
-The answer drops the lines `row <n>:` and `row <n> done` of the command, so the command can be a table too.
-In the answer, the folder of the row is the case folder again. So a row answers the same at each place in the table.
-
-The `claims` of a helper hold lines of its own output. For each such line that the helper does not write, the answer gets `case_rows.py: the helper lacks <line>`.
-
-A helper that does not end in 110 seconds gives `case_rows.py: the helper lacks its end`. A helper claims only `line`. For each other key, the answer gets `case_rows.py: the helper claims <key>, not only line`.
-So a row with a helper claims `lacks = ["case_rows.py: the helper "]`. A helper can end with its resources held on purpose, so `--leaks` counts no helper.
-
-A row claims `status <code>` as a line. A status that must not be 0 is `matches = ["(?m)^status -?[1-9][0-9]*$"]`, so a command that does not end fails.
-The table states `sweep` with each function of the `fail` and `hold` of its rows. So it runs on the copy of the code in which calls can fail.
-
 ## Groups
 
 A group is a file of cases in `tests/cases`, or in a folder of `tests/cases`.
@@ -214,9 +237,13 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `claims` | The claims about the command. A case must make one claim or more. |
 | `false` | The false variant of the case. Each case must have one. |
 | `rows` | The rows of a table: *Tables*. A case with `rows` has no `false`, no `stdin` and no `script`. |
+| `crash` | Only in `false`: `true` if the command of the false variant must crash. Without it, a false variant that crashes does not pass: `crashed: the program <name> ended with <status>`. A true run or a helper that ends by a signal claims its `status`. |
 | `process` | The reason why a case with no `rows` has its own process: *Its own process*. |
+| `kind` | The reason why the case or the row is written by hand: *The reason of a row*. A row can state it too. |
+| `catches` | Only with the `kind` `whole`: the fault that no rule of a part can see. *The reason of a row* tells more. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
-| `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
+| `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`.Its worlds of `--break` run one after the other. |
+| `apart` | Only with `rows`: `true` if the table has no second run in the reverse order. |
 
 Each case starts in an empty folder, `{case}`. The command runs in the folder of the project.
 `test` replaces the variables in all the texts of a case, also in the texts of `files`.
@@ -236,6 +263,7 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 | `order` | The output has each text of the list as a line, in this order. The spaces at the start and at the end of a line do not count. |
 | `output` | The output is the same as the text of this file of the project. |
 | `files` | After the command ends, each file contains its text. The key is the path, and the value is the text. |
+| `inputs` | `true`: the output has a line `inputs: ` with 2 digests that differ. *The inputs of a rule* tells more. |
 | `refused` | The output contains each text of the list, and each names a refusal that the case expects: *Refusals*. |
 
 The output is the text that the command writes to its output and to its errors.
@@ -302,7 +330,7 @@ A `helper` has a command `run`, a text `wait`, a text `stdin` and its own `claim
 `test` starts the helper first, and waits for a line of its output that contains the text `wait`.
 Then `test` starts the command of the case.
 When the command of the case ends, `test` writes `stdin` to the helper, and waits for the end of the helper.
-The claims of the helper must also be true.
+The claims of the helper must also be true. A helper cannot claim `inputs`.
 
 An empty `helper` table means that the case has no helper. Thus a false variant can remove the helper.
 
@@ -329,14 +357,18 @@ It runs each case one time. Then it writes a line for each branch that no case r
 - a `case` or a `default` that no case reaches;
 - a function that no case calls.
 
-For each line, find the class of inputs or the edge that the table of the part lacks, and add its row.
+For each line, find the class of inputs or the edge that no rule reaches, and make the generator of a rule reach it.
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
+A header that only tests include gets its probes there. A file of `src` or `include` with a condition and no probe is a fault: `<path>: this file has a condition and no probe`.
+Write a test that includes the header, or remove the file that nothing compiles.
+For a file of a different language, write an exception with the side `file`. Its reason tells what tests the file instead.
+
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
-An outcome counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
-In a wasm module, an outcome counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.
+A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
+In a wasm module, a branch counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.
 `.toolchain/docs/branches.py.md` tells how the probes work.
 
 ## The leaks
@@ -497,8 +529,11 @@ Thus a compile error in the code of a different target shows before CI.
 | `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
 | `writers` | The functions that write the messages of the code, for example `fprintf`. |
 | `masks` | Optional. The count of bits that split the rows of a table into the worlds of `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: `.toolchain/docs/test.py.md`, *The masks of a table*. |
+| `thread_start` | Optional. The seconds in which a thread of `test.py` must start. The default is 60: `.toolchain/docs/watch.py.md`. |
 | `refusal` | Optional. The pattern of a line of output that names a refusal. A case with such a line fails, unless a claim names the refusal: *Refusals*. The default is none. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
+| `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |
+| `no_inputs` | Optional. The number of rows that hold seeds and do not claim `inputs`: *The reason of a row*. With no key, the number is 0. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
 
 A rule adds a claim to each case: the output does not contain the text `lacks`.

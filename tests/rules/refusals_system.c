@@ -77,7 +77,7 @@ static int get_whole(const refusals_try_t *)
 {
     char *text = os_path_whole(".");
 
-    return (free_text(text, text && strlen(text) > 1));
+    return (free_text(text, text && (text[0] == '/' || text[1] == ':')));
 }
 
 static void put_base(const refusals_try_t *)
@@ -180,7 +180,7 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {{"malloc", .on = REFUSALS_EVERY},
         {"GetEnvironmentVariableW", .on = REFUSALS_WINDOWS},
         {"GetFileAttributesW", .on = REFUSALS_WINDOWS},
-        {"GetFullPathNameW", .most = 1},
+        {"GetFullPathNameW"},
         {"realpath", .on = REFUSALS_POSIX}}},
     {"a path of the program", 4, nullptr, get_program,
         {{"malloc", .on = REFUSALS_EVERY},
@@ -191,6 +191,8 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {"realpath", .on = REFUSALS_MACOS}}},
     {"a whole path", 4, nullptr, get_whole,
         {{"malloc", .on = REFUSALS_WINDOWS},
+        {"MultiByteToWideChar", .on = REFUSALS_WINDOWS},
+        {"WideCharToMultiByte", .on = REFUSALS_WINDOWS},
         {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"realpath", .on = REFUSALS_POSIX}}},
     {"a base folder", 4, put_base, get_base,
@@ -221,6 +223,7 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {"pthread_mutex_init", .on = REFUSALS_POSIX}}},
     {"a start of a thread", 6, nullptr, start_thread,
         {{"malloc", .on = REFUSALS_EVERY},
+        {"CreateThread", .on = REFUSALS_WINDOWS},
         {"pthread_attr_setstacksize", .on = REFUSALS_POSIX},
         {"pthread_create", .on = REFUSALS_POSIX}}},
     {"a start of a watch", 8, put_folders, start_watch,
@@ -230,7 +233,7 @@ const refusals_op_t REFUSALS_SYSTEM[] = {
         {"GetFinalPathNameByHandleW", .on = REFUSALS_WINDOWS},
         {"CreateFileW", .on = REFUSALS_WINDOWS},
         {"ReadDirectoryChangesW", .on = REFUSALS_WINDOWS, .most = 2},
-        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .most = 1},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS},
         {"inotify_init1", .on = REFUSALS_LINUX},
         {"inotify_add_watch", .on = REFUSALS_LINUX},
         {"os_path_whole", .on = REFUSALS_POSIX},
