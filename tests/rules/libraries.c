@@ -14,6 +14,7 @@ constexpr unsigned PINS = 70;
 constexpr uint64_t STEPS = 40;
 constexpr size_t COPY_MOST = 1 << 25;
 constexpr int ANSWER = 42;
+constexpr int LEVEL = 100;
 static const char *const NOWHERE[] = {"mosl_no_library", "no/such/library",
     "no\\such\\library"};
 
@@ -31,6 +32,17 @@ typedef struct {
     size_t open;
     bool pinned;
 } library_t;
+
+// A folder below more than 260 characters, the old limit of Windows. It has 3 to
+// 5 levels of 100 characters.
+static void put_deep(rules_run_t *run, char *deep, const char *folder)
+{
+    size_t at = (size_t)snprintf(deep, RULES_PATH, "%s", folder);
+
+    for (uint64_t i = 0; i < 3 + rules_turn(run) % 3; i++)
+        at += (size_t)snprintf(deep + at, RULES_PATH - at, "/%0*d", LEVEL, 0);
+    rules_expect(run, "a make of a deep folder", os_folder_make(deep), 0);
+}
 
 bool rules_copy(const char *from, const char *to)
 {
@@ -165,12 +177,15 @@ void rules_check_libraries(rules_run_t *run)
 {
     library_t libs[COPIES] = {};
     char *folder = os_path_whole(run->folder);
+    char deep[RULES_PATH];
     library_t *l;
     uint64_t op;
 
+    if (folder)
+        put_deep(run, deep, folder);
     for (size_t i = 0; folder && i < COPIES; i++) {
-        snprintf(libs[i].path, RULES_PATH, "%s/lib_%zu%s", folder, i,
-            BUILT_SUFFIX);
+        snprintf(libs[i].path, RULES_PATH, "%s/lib_%zu%s", i % 2 ? deep
+            : folder, i, BUILT_SUFFIX);
         rules_expect(run, "a copy of the library", rules_copy(FIXTURE_PATH,
             libs[i].path),
             1);
@@ -191,8 +206,10 @@ void rules_check_libraries(rules_run_t *run)
     }
     if (folder && !run->cut && rules_turn(run) % 16 == 0)
         check_pins(run, folder);
-    if (folder)
+    if (folder) {
         check_beside(run, folder);
+        check_beside(run, deep);
+    }
     check_bare(run);
     check_nowhere(run);
     free(folder);

@@ -142,6 +142,8 @@ const refusals_op_t REFUSALS_REST[] = {
         {"mprotect", .on = REFUSALS_POSIX}}},
     {"a library", 11, nullptr, use_library,
         {{"LoadLibraryExW", .on = REFUSALS_WINDOWS},
+        {"malloc", .on = REFUSALS_WINDOWS},
+        {"GetFullPathNameW", .on = REFUSALS_WINDOWS, .may = true},
         {"GetProcAddress", .on = REFUSALS_WINDOWS},
         {"GetModuleHandleExW", .on = REFUSALS_WINDOWS},
         {"dlopen", .on = REFUSALS_POSIX},

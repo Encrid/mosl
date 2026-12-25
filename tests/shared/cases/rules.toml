@@ -176,6 +176,7 @@ stdin = "{case} libraries\n"
 claims = { status = 0, inputs = true, line = ["the rule libraries holds"] }
 false = [
     { name = "the cuts of libraries", stdin = "{case} libraries cut\n" },
+    { name = "the second cut steps in src for libraries", systems = ["windows"], run = ["{out}/rules_cut_second{exe}", "{seeds}"], stdin = "{case} libraries\n" },
 ]
 
 [[case]]
