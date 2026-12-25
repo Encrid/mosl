@@ -11,6 +11,7 @@ constexpr size_t ROOM = 1024;
 constexpr size_t FULL_CHUNK = 1 << 16;
 constexpr unsigned FULL_MOST = 1 << 12;
 constexpr unsigned TAKES = 8;
+constexpr unsigned AGAIN = 2;
 constexpr uint64_t LONG_WAIT = 20 * OS_SECOND;
 constexpr uint64_t YEARS = 0x8000'0000 * OS_SECOND;
 constexpr uint64_t NO_WAIT = OS_SECOND / 100;
@@ -93,8 +94,9 @@ static void check_back(rules_run_t *run, os_socket_t *a, os_socket_t *b)
         room, ROOM), (int64_t)len);
 }
 
-// The system can take some writes after the end of the other side. Then a
-// write gives -1, and no signal ends the process.
+// The system can take some writes after the end of the other side. Then each
+// write gives -1, and no signal ends the process. The first one that fails can
+// tell a reset, and only a later one can send the signal of a broken pipe.
 static void check_ended(rules_run_t *run, os_socket_t *client)
 {
     uint64_t end = os_get_now() + LONG_WAIT;
@@ -106,6 +108,9 @@ static void check_ended(rules_run_t *run, os_socket_t *client)
         os_event_wait(pause, OS_SECOND / 1000);
     }
     rules_expect(run, "a write after the end of the other side", got, -1);
+    for (unsigned i = 0; i < AGAIN; i++)
+        rules_expect(run, "a write after a write that failed",
+            os_tcp_write(client, "after", 5), -1);
     os_event_free(pause);
 }
 
