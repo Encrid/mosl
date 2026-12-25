@@ -1,4 +1,4 @@
-code = ["include/**", "src/**", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/package/**", ".toolchain/config/**", ".toolchain/project.toml"]
+code = ["include/**", "src/**", "tests/exports/**", "tests/exports_check.py", "tests/fixture.c", "tests/leaks/**", "tests/package/**", ".toolchain/config/**", ".toolchain/project.toml"]
 
 [[case]]
 name = "a shared library that links os.a exports its own entry and no function of the layer"
