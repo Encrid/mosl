@@ -176,6 +176,7 @@ int rules_out(int argc, char **argv)
         state == STATE_CONSOLE);
     if (state == STATE_CONSOLE)
         return (tell_console(text, len));
+    rules_end_early(nullptr, "write");
     return (os_output_write(text, len) ? 1 : 0);
 }
 

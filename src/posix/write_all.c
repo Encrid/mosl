@@ -10,6 +10,16 @@
 
 #include "os_types.h"
 
+#if defined(MOSL_CUT_WRITE) && !defined(MOSL_TEST_BUILD)
+    #error "MOSL_CUT_WRITE cuts a step: only a test build sets it"
+#endif
+
+#ifdef MOSL_CUT_WRITE
+constexpr int STOPPED = 0;
+#else
+constexpr int STOPPED = EINTR;
+#endif
+
 bool os_is_pipe_waiting(void)
 {
     sigset_t waiting;
@@ -37,7 +47,7 @@ static ssize_t write_once(int fd, int wake, const char *bytes, size_t len)
         return (wrote);
     if (errno == EAGAIN)
         return (wait_room(fd, wake));
-    return (errno == EINTR ? 0 : -1);
+    return (errno == STOPPED ? 0 : -1);
 }
 
 static int write_each(int fd, int wake, const char *bytes, size_t len)
