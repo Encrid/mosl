@@ -18,3 +18,11 @@ gives = { os_unlock = "1" }
 [leaks.kinds.os_socket]
 takes = { os_udp_open = "result", os_tcp_listen = "result", os_tcp_connect = "result", os_tcp_accept = "*2" }
 gives = { os_socket_close = "1" }
+
+[leaks.kinds.os_core]
+takes = { os_core_string = "result", os_core_array = "result" }
+gives = { os_core_release = "2" }
+
+[leaks.kinds.dispatch_queue]
+takes = { dispatch_queue_create = "result" }
+gives = { dispatch_release = "1" }
