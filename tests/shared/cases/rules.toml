@@ -93,6 +93,7 @@ false = [
     { name = "the cuts of process", stdin = "{case} process cut\n" },
     { name = "the cuts of children", stdin = "{case} children cut\n" },
     { name = "the cut steps in src for starts", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} starts\n" },
+    { name = "the second cut steps in src for starts", systems = ["windows"], run = ["{out}/rules_cut_second{exe}", "{seeds}"], stdin = "{case} starts\n" },
     { name = "the cut start in src for starts", systems = ["posix"], run = ["{out}/rules_cut_start{exe}", "{seeds}"], stdin = "{case} starts\n" },
     { name = "the cuts of starts", stdin = "{case} starts cut\n" },
 ]
@@ -120,7 +121,8 @@ claims = { status = 0, inputs = true, line = ["the rule sockets holds"] }
 false = [
     { name = "the cuts of datagrams", stdin = "{case} datagrams cut\n" },
     { name = "the cuts of connections", stdin = "{case} connections cut\n" },
-    { name = "the cut steps in src for rooms", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} rooms\n" },
+    { name = "the cut steps in src for rooms", systems = ["posix"], run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} rooms\n" },
+    { name = "the second cut steps in src for rooms", systems = ["windows"], run = ["{out}/rules_cut_second{exe}", "{seeds}"], stdin = "{case} rooms\n" },
     { name = "the cuts of rooms", stdin = "{case} rooms cut\n" },
 ]
 
