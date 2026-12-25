@@ -28,7 +28,7 @@ void tree_mask(tree_t *t, bool on)
     constexpr unsigned MASKS[] = {022, 077, 0, 027};
     static mode_t kept;
 
-    t->mask = MASKS[rules_turn(t->run) % 4];
+    t->mask = MASKS[rules_turn(t->run) / 4 % 4];
     if (on)
         kept = umask((mode_t)t->mask);
     else
