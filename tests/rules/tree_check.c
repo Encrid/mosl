@@ -9,6 +9,11 @@
 #else
     #include <fcntl.h>
     #include <sys/stat.h>
+    #include <unistd.h>
+#endif
+#ifdef __linux__
+    #include <errno.h>
+    #include <sys/xattr.h>
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +23,42 @@
 
 constexpr uint64_t KEPT = 777;
 constexpr size_t NAME_PAST = 300;
+
+#ifndef _WIN32
+// An access list of Linux: its version, then for the user, the group and the
+// others the kind, the rights and no name. A file system with no such lists
+// refuses it.
+static void set_list([[maybe_unused]] const tree_t *t)
+{
+    #ifdef __linux__
+    uint16_t rights = (uint16_t)(rules_turn(t->run) / 4 % 4 * 2);
+    uint16_t list[] = {2, 0, 1, 7, 0xffff, 0xffff, 4, 5, 0xffff, 0xffff, 32,
+        rights, 0xffff, 0xffff};
+
+    if (rules_turn(t->run) % 4 != 1)
+        return;
+    rules_expect(t->run, "an access list of the base", !setxattr(t->base,
+        "system.posix_acl_default", list, sizeof(list), 0)
+        || errno == ENOTSUP, 1);
+    #endif
+}
+
+static unsigned get_shown(const tree_t *t)
+{
+    char path[TREE_PATH + 8];
+    struct stat st = {};
+    int fd;
+
+    snprintf(path, sizeof(path), "%s/shown", t->base);
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0777);
+    rules_expect(t->run, "a new file of the base", fd >= 0 && !fstat(fd, &st),
+        1);
+    if (fd >= 0)
+        close(fd);
+    unlink(path);
+    return (~st.st_mode & 0777);
+}
+#endif
 
 void tree_mask(tree_t *t, bool on)
 {
@@ -29,10 +70,13 @@ void tree_mask(tree_t *t, bool on)
     static mode_t kept;
 
     t->mask = MASKS[rules_turn(t->run) / 4 % 4];
-    if (on)
-        kept = umask((mode_t)t->mask);
-    else
+    if (!on) {
         umask(kept);
+        return;
+    }
+    kept = umask((mode_t)t->mask);
+    set_list(t);
+    t->mask = get_shown(t);
 #endif
 }
 
