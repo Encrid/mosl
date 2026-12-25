@@ -47,6 +47,13 @@ constexpr uint64_t MS = OS_SECOND / 1000;
 constexpr bool WINDOWS = false;
 #endif
 
+// The call that waits for the end of a child.
+#ifdef __APPLE__
+static const char *const END_CALL = "kevent";
+#else
+static const char *const END_CALL = "poll";
+#endif
+
 typedef struct {
     rules_run_t *run;
     char self[RULES_PATH];
@@ -256,6 +263,23 @@ static bool is_ready(os_process_t *p)
     return (p && os_process_read(p, OS_FOREVER, &bytes, &len) == OS_OUTPUT);
 }
 
+// With `on`, the timer of rules_ring interrupts the other thread of the program,
+// and not this one.
+#ifdef _WIN32
+static void pass_ring(bool)
+{
+}
+#else
+static void pass_ring(bool on)
+{
+    sigset_t ring;
+
+    sigemptyset(&ring);
+    sigaddset(&ring, SIGALRM);
+    pthread_sigmask(on ? SIG_BLOCK : SIG_UNBLOCK, &ring, nullptr);
+}
+#endif
+
 // A kill from this thread ends a read, a write or a wait of a different
 // thread, and no time ends it before. The child reads and writes nothing.
 // With `shares`, a process that the child started keeps its output open, and
@@ -275,6 +299,7 @@ static void check_killed(const edges_t *e, act_t act, bool shares)
         RULES_STACK) : nullptr;
 
     rules_expect(e->run, "a start of a thread that waits", t != nullptr, 1);
+    pass_ring(true);
     while (t && !atomic_load(&job.began))
         continue;
     if (pause)
@@ -283,6 +308,7 @@ static void check_killed(const edges_t *e, act_t act, bool shares)
         os_process_kill(job.p);
     if (t)
         os_thread_join(t);
+    pass_ring(false);
     rules_expect(e->run, WHAT[act], job.result, act == ACT_WRITE ? -1 : 0);
     os_process_free(job.p);
     os_process_free(nullptr);
@@ -320,7 +346,7 @@ static void check_short(const edges_t *e)
             os_get_now() - start < nanos, 0);
         end_early(e, i % 2, 0);
         if (i % 2)
-            rules_end_early("WaitForSingleObject", nullptr);
+            rules_end_early("WaitForSingleObject", END_CALL);
         start = os_get_now();
         rules_expect(e->run, "a wait that ends by its time",
             os_process_wait(p, nanos, &status), 1);
