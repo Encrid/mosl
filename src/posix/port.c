@@ -8,13 +8,14 @@
 #include <unistd.h>
 
 #include "os.h"
+#include "os_net.h"
 #include "../common/os_common.h"
 
 int os_get_free_port(void)
 {
     struct sockaddr_in at = {};
     socklen_t size = sizeof(at);
-    int s = socket(AF_INET, SOCK_STREAM, 0);
+    int s = socket(AF_INET, SOCK_STREAM | OS_SOCKET_FLAGS, 0);
     int port = -1;
 
     at.sin_family = AF_INET;
