@@ -98,6 +98,8 @@ def scoped(settings, root, paths, into):
         if path == PROJECT and checked_only(root, into):
             continue
         mine = [group['name'] for group in found if tests(settings, root, found, group, path)]
+        if not mine and path.startswith(CODE) and not (root / path).exists():
+            mine = wholes
         if not mine and path.startswith(CODE):
             die('%s: no case group tests this file' % path)
         if not mine and (path.startswith(BUILT) or path in FILES):
