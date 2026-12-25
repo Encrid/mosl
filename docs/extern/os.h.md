@@ -277,7 +277,8 @@ The path of a folder can end with a separator. It can also be a root: `/` on Lin
 While `os_folder_read_file` holds a file open, another program can write the file, delete it, or move a file onto its path.
 On Windows, the layer opens the file with `FILE_SHARE_READ`, `FILE_SHARE_WRITE` and `FILE_SHARE_DELETE` for that. The read then gives the bytes of the file that it opened.
 
-A library loads by its path, so `os_lib_open` keeps the limit of the loader of each system. That limit is 4096 bytes on Linux, 1024 on macOS, and 260 characters on Windows.
+A library loads by its path, so `os_lib_open` keeps the limit of the loader of each system. That limit is 4096 bytes on Linux, 1024 on macOS, and about 32,767 characters on Windows.
+On Windows, a library past 260 characters loads by the form `\\?\`, and `GetModuleFileNameW` then gives its name in that form. Windows also finds the libraries beside it.
 
 ## The libraries
 

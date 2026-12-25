@@ -72,7 +72,7 @@ Each part checks the statements of `docs/extern/os.h.md` that the table names.
 | `system` | The rows of `os_folder_base`, `os_get_processor_count` and `os_get_free_port`. | 16 states of the variables of the base folder: not there, empty, relative or whole. On Windows, the path that the registry keeps for the user. 4 sets of processors, each also with a refused call. 2 free ports, each with a listener. | The kind 0 in place of a good kind. |
 | `output` | The row of `os_output_write`. | A text of up to 256 KiB to a pipe. On Linux and macOS, a signal ends its first write. Then 1 of 5 states: a console, a closed output, no output, a closed output with caught signals, or with a signal that waits. | The child writes the text of another number. On Linux and macOS also the build `rules_cut`. |
 | `forms` | The form of a whole path of `docs/intern/windows/whole_form.c.md`. It runs only on Windows. | 64 paths of a drive, a network, a prefix or a device, with up to 3 names. A twin makes the form from the parts, and never reads the text. | 1 bit of the form of the twin. |
-| `libraries` | The rows of `os_lib_open`, `os_lib_get_symbol`, `os_lib_close` and `os_lib_pin`. | 40 opens, closes and pins of 5 copies of a library. In each seed that 16 divides, also 2 pins of 70 copies. A library that needs another one, before and after the other one is beside it. A bare name of a library of the system, for an open and a pin. Names that no library has. | Each pin must be refused. |
+| `libraries` | The rows of `os_lib_open`, `os_lib_get_symbol`, `os_lib_close` and `os_lib_pin`. | 40 opens, closes and pins of 5 copies of a library, 2 of them below a path of more than 260 characters. In each seed that 16 divides, also 2 pins of 70 copies. A library that needs another one, before and after the other one is beside it, below a short and a long path. A bare name of a library of the system, for an open and a pin. Names that no library has. | Each pin must be refused. On Windows also the build `rules_cut_second`. |
 | `stacks` | The rows of `os_thread_start` and `os_thread_stack_left`, and the ends of a commit. | A thread of a generated stack and the first thread use the stack down to 4096 bytes. A thread with a stack of 1 to 4096 bytes runs. On Windows, a larger guarantee lowers the count by as much. A child touches a byte of the last 64 KiB of a commit, and a byte past it. | The byte past the commit is in it. |
 | `replace` | The row of `os_path_move`: a reader of the old file ends its read. | 40 versions of a file of up to 256 KiB, each with 1 byte value, move onto a file that 3 threads read. Each thread counts the moves before and after its read, so it knows which versions are right. | 1 byte in the middle of each version differs, as a read that mixes 2 versions. |
 | `holders` | `docs/extern/os.h.md`, *The locks*, between processes. | Locks, unlocks and ends of 3 processes on 2 files with names of UTF-8. A process that the ended one started still runs, and the file of the lock can be removed. The path of each odd seed is longer than the system takes. | The build `rules_cut_steps`. |
@@ -153,12 +153,13 @@ The test build `rules_cut_steps` sets these cuts:
 | `MOSL_CUT_LINE` | `signals` | On Windows, the flag comes with no line. On Linux and macOS, a program that ends at the flag ends before its line. |
 
 A run stops at the first broken seed. So 2 cuts in 1 build that break the same rule can hide each other.
-The test build `rules_cut_second` thus sets the cuts whose rule breaks also with a cut of `rules_cut_steps`:
+The test build `rules_cut_second` thus sets the cuts whose rule breaks also with a cut of `rules_cut_steps`, and 1 more:
 
 | Cut | Rule | The fault |
 | --- | --- | --- |
 | `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_DENIED` | `tree` | On Windows, a make of a folder on a link gives -1 when the user cannot open the target. |
+| `MOSL_CUT_LIMIT` | `libraries` | On Windows, no library opens past 260 characters. |
 | `MOSL_CUT_GIVEN` | `starts` | On Linux, a socket is open to a child process until a second call closes it. On macOS, it stays open to it. |
 
 The test build `rules_cut` sets `MOSL_CUT_WRAP` for `wrap`, and `MOSL_CUT_WRITE` for `output`. With `MOSL_CUT_WRITE`, a signal ends a write on Linux and macOS with -1.
