@@ -4,7 +4,6 @@
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
 #include <errno.h>
-#include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +19,7 @@ constexpr bool FLAG_FIRST = true;
 #else
 constexpr bool FLAG_FIRST = false;
 #endif
-constexpr int LINE_WAIT = 100;
+constexpr uint64_t LINE_WAIT = OS_SECOND / 10;
 
 static struct os_stop *get_stop(void)
 {
@@ -32,7 +31,6 @@ static struct os_stop *get_stop(void)
 static void catch_stop([[maybe_unused]] int number)
 {
     struct os_stop *stop = get_stop();
-    struct pollfd output = {.fd = STDOUT_FILENO, .events = POLLOUT};
     [[maybe_unused]] ssize_t written;
     int kept = errno;
 
@@ -40,8 +38,7 @@ static void catch_stop([[maybe_unused]] int number)
         _Exit(1);
     if (FLAG_FIRST)
         atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
-    if (poll(&output, !FLAG_FIRST, LINE_WAIT) <= 0
-        || output.revents & POLLNVAL)
+    if (!os_has_room(FLAG_FIRST ? -1 : STDOUT_FILENO, LINE_WAIT))
         atomic_store_explicit(&stop->caught, true, memory_order_seq_cst);
     written = write(STDOUT_FILENO,
         (const char *)atomic_load_explicit(&stop->line, memory_order_seq_cst),

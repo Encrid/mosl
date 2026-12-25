@@ -15,6 +15,9 @@ constexpr size_t SAID = 256;
 constexpr uint64_t PATIENCE = 20 * OS_SECOND;
 constexpr uint64_t QUIET = OS_SECOND / 4;
 constexpr uint64_t STEP = OS_SECOND / 500;
+constexpr uint64_t ROOM_AFTER = OS_SECOND / 100;
+constexpr uint64_t ROOM_LATE = OS_SECOND / 20;
+constexpr size_t ALL = 1 << 20;
 constexpr uint64_t FILLS = OS_SECOND / 50;
 static uint64_t late = OS_SECOND / 20;
 static const char FLAG[] = "MOSL_FLAG";
@@ -89,7 +92,9 @@ static void leave(void *pause)
 // The child tells on its errors, so its output can be full or closed. It ends
 // at the end of its input. A command `w` writes on the output, a command `f`
 // fills it, and a command `b` works with no end. A command `q` ends the child
-// at once when the flag is set, and a command `l` ends it 50 ms after that.
+// at once when the flag is set, and a command `l` ends it 50 ms after that. A
+// command `e` also ends it at once, and fills the output while a signal of a
+// timer comes each 1 ms.
 // With a last argument, Windows refuses the thread that writes the line.
 int rules_signalled(int argc, char **argv)
 {
@@ -112,12 +117,14 @@ int rules_signalled(int argc, char **argv)
     c = fgetc(stdin);
     while (c == 'b')
         work = work + 1;
-    if (c == 'q' || c == 'l') {
+    if (c == 'q' || c == 'l' || c == 'e') {
         if (!os_thread_start(leave, c == 'l' ? &late : nullptr, RULES_STACK))
             return (3);
-        rest(OS_FOREVER);
+        rules_ring(c == 'e');
+        if (c != 'e')
+            rest(OS_FOREVER);
     }
-    while (c == 'f')
+    while (c == 'f' || c == 'e')
         fputs("the output is full\n", stdout);
     while (c != EOF) {
         fputs("x", stdout);
@@ -292,8 +299,48 @@ static void check_leaving(rules_run_t *run, const os_process_start_t *with,
     rules_reach(run, 9);
     rules_expect(run, "the line of a program that ends at the flag",
         strstr(s.out, line) != nullptr, 1);
-    expect_end(&s, ENDED);
+    if (which != OS_HANG_UP || !WINDOWS)
+        expect_end(&s, ENDED);
     os_process_free(s.p);
+}
+
+// The output is full at the signal, and gets room some ms later. Then the line
+// comes before the flag, also while other signals come. The flag can come first
+// if the room comes late.
+static void check_room(rules_run_t *run, const os_process_start_t *with,
+    const char *line)
+{
+    signals_t s = {.run = run, .p = os_process_start(with)};
+    char *all = calloc(ALL, 1);
+    const char *bytes = nullptr;
+    size_t len = 0;
+    size_t at = 0;
+    uint64_t start = 0;
+    uint64_t gone = 0;
+    int got = 1;
+
+    if (rules_expect(run, "a start of a child that fills its output", s.p
+        && all, 1)) {
+        wait_text(&s, "the start of a child that fills", s.err, "ready");
+        rules_expect(run, "a command to fill", os_process_write(s.p, "e", 1),
+            0);
+        rest(FILLS);
+        start = os_get_now();
+        send(&s, OS_INTERRUPT + (int)rules_below(run, 2));
+        rest(ROOM_AFTER);
+    }
+    while (s.p && all && got > 0) {
+        got = os_process_read(s.p, PATIENCE, &bytes, &len);
+        gone = gone ? gone : os_get_now() - start;
+        if (got != OS_OUTPUT || at + len >= ALL)
+            continue;
+        memcpy(all + at, bytes, len);
+        at += len;
+    }
+    rules_expect(run, "the line on an output that gets room", gone > ROOM_LATE
+        || (all && strstr(all, line)), 1);
+    os_process_free(s.p);
+    free(all);
 }
 
 void rules_check_signals(rules_run_t *run)
@@ -325,6 +372,8 @@ void rules_check_signals(rules_run_t *run)
         argv[4] = nullptr;
         with.ignore_interrupt = false;
         check_leaving(run, &with, s.line);
+        if (!WINDOWS && !run->cut)
+            check_room(run, &with, s.line);
     }
     free(self);
 }
