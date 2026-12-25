@@ -14,6 +14,8 @@ constexpr size_t VARIABLES = 4;
 constexpr size_t ROOM = 4096;
 constexpr size_t PART = 200;
 constexpr size_t INPUT_LONG = 1 << 20;
+constexpr unsigned MIX = 31;
+static const char LAST[] = "last;";
 constexpr uint64_t BRIEF = OS_SECOND / 1000;
 #ifdef _WIN32
 constexpr int64_t KILLED = 1;
@@ -38,6 +40,7 @@ typedef struct {
     const char *unset[2];
     texts_t want;
     size_t input;
+    unsigned mixed;
 } child_t;
 
 static void add(texts_t *t, bool err, const char *bytes, size_t len)
@@ -122,18 +125,27 @@ static void write_input(child_t *c, os_process_t *p)
 {
     char *bytes = calloc(c->input + 1, 1);
 
+    if (bytes)
+        rules_fill(c->run, bytes, c->input);
+    c->mixed = 0;
+    for (size_t i = 0; bytes && i < c->input; i++)
+        c->mixed = c->mixed * MIX + (unsigned char)bytes[i];
+    // A signal ends the first wait for room in the pipe, and not the write.
+    rules_end_early(nullptr, "poll");
     rules_expect(c->run, "a write of the input", bytes
         ? os_process_write(p, bytes, c->input) : -1, 0);
+    rules_plan("");
     free(bytes);
     os_process_close(p, OS_INPUT);
 }
 
-static void check_texts(child_t *c, const texts_t *got)
+static void check_texts(child_t *c, const texts_t *got, bool apart)
 {
     char count[32];
 
-    snprintf(count, sizeof(count), "%zu;", c->input);
+    snprintf(count, sizeof(count), "%zu %u;", c->input, c->mixed);
     add(&c->want, false, count, strlen(count));
+    add(&c->want, apart, LAST, strlen(LAST));
     rules_expect(c->run, "the length of the output", (int64_t)got->out_len,
         (int64_t)c->want.out_len);
     rules_expect(c->run, "the bytes of the output",
@@ -185,7 +197,7 @@ static void check_script(child_t *c)
     write_input(c, p);
     read_all(p, &got, &end);
     rules_expect(c->run, "the end of the streams", end, 0);
-    check_texts(c, &got);
+    check_texts(c, &got, apart);
     check_ended(c, p, 0);
 }
 
@@ -264,13 +276,18 @@ static void check_refused(child_t *c)
     refuse_start(c, "a start in a folder that is not there", c->self, none);
 }
 
+// The end of the output comes some time before the end of the errors.
 int rules_script(int argc, char **argv)
 {
     const char *value;
+    os_event_t *pause = os_event_create();
     size_t got = 0;
+    unsigned mixed = 0;
 
-    while (fgetc(stdin) != EOF)
+    for (int byte = fgetc(stdin); byte != EOF; byte = fgetc(stdin)) {
+        mixed = mixed * MIX + (unsigned)byte;
         got++;
+    }
     for (int i = 3; i < argc; i++) {
         FILE *to = strchr("ef", argv[i][0]) ? stderr : stdout;
 
@@ -282,7 +299,13 @@ int rules_script(int argc, char **argv)
         value = getenv(NAMES[i]);
         printf("%s;", value ? value : "none");
     }
-    printf("%zu;", got);
+    printf("%zu %u;", got, mixed);
+    fclose(stdout);
+    if (!pause)
+        return (1);
+    os_event_wait(pause, BRIEF);
+    os_event_free(pause);
+    fputs(LAST, stderr);
     return (0);
 }
 

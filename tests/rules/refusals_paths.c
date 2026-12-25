@@ -3,18 +3,23 @@
 **
 ** Under the GNU Affero General Public License, version 3 only: see license.
 */
-#include <stdio.h>
 #ifdef _WIN32
     #define WIN32_LEAN_AND_MEAN
     #include <windows.h>
 #else
+    #include <dlfcn.h>
+    #include <limits.h>
     #include <sys/stat.h>
 #endif
+#include <stdio.h>
+#include <string.h>
 
 #include "refusals.h"
 
 #ifdef _WIN32
 constexpr DWORD TOLD = 0x20000000;
+#else
+constexpr size_t SYNCED = 2;
 #endif
 
 static void make_read_only(const char *path)
@@ -44,7 +49,7 @@ static void put_source(const refusals_try_t *t)
 // system leaves to programs: system_fail.toml. Nothing else shows if a
 // durable move asks the system to write through.
 #ifdef _WIN32
-static bool is_asked_right(uint32_t flags)
+static bool is_asked_right(const char *, const char *, uint32_t flags, int)
 {
     DWORD told = GetLastError();
     DWORD want = MOVEFILE_REPLACE_EXISTING;
@@ -53,10 +58,59 @@ static bool is_asked_right(uint32_t flags)
         want |= MOVEFILE_WRITE_THROUGH;
     return (!(told & TOLD) || told == (TOLD | want));
 }
-#else
-static bool is_asked_right(uint32_t)
+
+static void sync_forget(void)
 {
-    return (true);
+}
+#else
+typedef int (*sync_call_t)(int);
+
+static ino_t synced[SYNCED];
+static size_t sync_count;
+
+// The program takes the place of `fsync` of the system, and keeps the entry of
+// each file that a call of the layer flushes.
+int fsync(int file)
+{
+    void *found = dlsym(RTLD_NEXT, "fsync");
+    struct stat st = {};
+    sync_call_t call;
+
+    if (!fstat(file, &st))
+        synced[sync_count++ % SYNCED] = st.st_ino;
+    memcpy(&call, &found, sizeof(call));
+    return (call(file));
+}
+
+static void sync_forget(void)
+{
+    sync_count = 0;
+}
+
+static bool is_synced(const char *path)
+{
+    char folder[REFUSALS_PATH];
+    struct stat st = {};
+
+    snprintf(folder, sizeof(folder), "%.*s", (int)(strrchr(path, '/') - path),
+        path);
+    if (strlen(folder) >= PATH_MAX)
+        return (true);
+    if (stat(folder, &st))
+        return (false);
+    for (size_t i = 0; i < SYNCED && i < sync_count; i++) {
+        if (synced[i] == st.st_ino)
+            return (true);
+    }
+    return (false);
+}
+
+// Nothing else shows if a durable move flushes the folder of each name.
+static bool is_asked_right(const char *from, const char *to, uint32_t flags,
+    int moved)
+{
+    return (moved || !(flags & OS_MOVE_DURABLE)
+        || (is_synced(from) && is_synced(to)));
 }
 #endif
 
@@ -69,8 +123,9 @@ static int move(const refusals_try_t *t, const char *name, uint32_t flags)
 
     refusals_join(from, t, "from");
     refusals_join(to, t, name);
+    sync_forget();
     moved = os_path_move(from, to, flags);
-    right = is_asked_right(flags);
+    right = is_asked_right(from, to, flags, moved);
     refusals_end();
     if (!right)
         return (REFUSALS_WRONG);

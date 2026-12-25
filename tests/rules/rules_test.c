@@ -5,6 +5,10 @@
 */
 #ifdef _WIN32
     #include <windows.h>
+#else
+    #include <signal.h>
+    #include <sys/wait.h>
+    #include <unistd.h>
 #endif
 #include <errno.h>
 #include <inttypes.h>
@@ -247,9 +251,52 @@ void rules_fill(rules_run_t *run, char *bytes, size_t len)
         bytes[i] = (char)rules_next(run);
 }
 
+// What a seed can leave in the process: a file that is open, a child that did
+// not end or that nobody waited for, and a signal that is held back.
+typedef struct {
+    int file;
+    int child;
+    int held;
+} left_t;
+
+#ifdef _WIN32
+static left_t get_left(void)
+{
+    return ((left_t){});
+}
+#else
+static left_t get_left(void)
+{
+    left_t left = {.file = dup(STDERR_FILENO)};
+    sigset_t held;
+
+    close(left.file);
+    left.child = waitpid(-1, nullptr, WNOHANG) >= 0;
+    sigemptyset(&held);
+    pthread_sigmask(SIG_BLOCK, nullptr, &held);
+    for (int i = 1; i < 32; i++)
+        left.held += sigismember(&held, i) == 1;
+    return (left);
+}
+#endif
+
+static void check_left(rules_run_t *run, left_t before)
+{
+    left_t now = get_left();
+
+    if (now.file != before.file)
+        rules_expect(run, "the files that stay open", now.file, before.file);
+    if (now.child != before.child)
+        rules_expect(run, "a child that stays", now.child, before.child);
+    if (now.held != before.held)
+        rules_expect(run, "the signals that stay held back", now.held,
+            before.held);
+}
+
 static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
     const char *base, const char *mark)
 {
+    left_t before = get_left();
     char folder[RULES_PATH];
 
     // A cut that breaks a rule leaves files. So each cut has its own folder.
@@ -264,6 +311,7 @@ static uint64_t check_once(const rules_rule_t *rule, rules_run_t *run,
         rules_expect(run, "a folder of the seed", -1, 0);
     else
         rule->check(run);
+    check_left(run, before);
     run->folder = nullptr;
     return (run->digest);
 }
