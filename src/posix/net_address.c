@@ -15,9 +15,9 @@
 #endif
 
 #ifdef MOSL_CUT_AGAIN
-constexpr bool AGAIN = false;
+constexpr int STOPPED = 0;
 #else
-constexpr bool AGAIN = true;
+constexpr int STOPPED = EINTR;
 #endif
 
 void os_net_put(struct sockaddr_in *in, const os_address_t *at)
@@ -44,8 +44,8 @@ int os_net_poll(const os_socket_t *s, bool write, uint64_t nanos)
 
     do {
         ready = poll(&one, 1, os_get_wait(deadline));
-    } while (AGAIN && ((ready < 0 && errno == EINTR)
-        || (!ready && os_get_wait(deadline))));
+    } while ((ready < 0 && errno == STOPPED)
+        || (!ready && os_get_wait(deadline)));
     if (ready < 0)
         return (-1);
     if (!ready)
