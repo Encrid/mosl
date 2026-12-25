@@ -42,6 +42,7 @@ SLOTS = [1]
 OPENS = ('if', 'ifdef', 'ifndef')
 BETWEEN = re.compile(r'[\s,]*')
 DIRECTIVE = re.compile(rb'[ \t]*#[ \t]*(\w+)')
+GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
 POINTER = re.compile(r'(.+?)\(\s*\*\s*\)\s*\((.*)\)')
 NULLABILITY = re.compile(r'\b_(?:Nonnull|Nullable_result|Nullable|Null_unspecified)\b'
                          r'|__attribute__\(\((?:cdecl|stdcall|fastcall|thiscall)\)\)')
@@ -450,6 +451,8 @@ def spelled(text):
 def declaration(node, typedefs):
     whole = plain(node.get('type', {}))
     returned = whole.split('(', 1)[0].strip()
+    if GIVES_POINTER.match(whole):
+        returned += ' (*)'
     parameters = [one.get('type', {}) for one in node.get('inner', [])
                   if isinstance(one, dict) and one.get('kind') == 'ParmVarDecl']
     return (typedefs.get(returned, returned), [plain(one) for one in parameters], '...' in whole,
