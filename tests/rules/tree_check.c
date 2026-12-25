@@ -230,8 +230,32 @@ void tree_check(tree_t *t, int slot)
     check_folder(t, slot, n);
 }
 
-// A make through a link to a folder works while the target is there. When the
-// target is gone, the link hangs, and no folder is there.
+// Takes each right on a folder from each user, or gives all of them back. The
+// owner can always do it.
+#ifdef _WIN32
+static bool deny(const char *path, bool denied)
+{
+    ACL none = {};
+    SECURITY_DESCRIPTOR rights = {};
+    wchar_t wide[TREE_PATH];
+
+    return (InitializeAcl(&none, sizeof(none), ACL_REVISION)
+        && InitializeSecurityDescriptor(&rights, SECURITY_DESCRIPTOR_REVISION)
+        && SetSecurityDescriptorDacl(&rights, TRUE, denied ? &none : nullptr,
+            FALSE)
+        && MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, TREE_PATH)
+        && SetFileSecurityW(wide, DACL_SECURITY_INFORMATION, &rights));
+}
+#else
+static bool deny(const char *path, bool denied)
+{
+    return (!chmod(path, denied ? 0 : 0700));
+}
+#endif
+
+// A make through a link to a folder works while the target is there, also when
+// the user has no right on it. When the target is gone, the link hangs, and no
+// folder is there.
 static void check_hanging(const tree_t *t)
 {
     static char target[TREE_PATH];
@@ -245,6 +269,13 @@ static void check_hanging(const tree_t *t)
     rules_expect(t->run, "a make of a target", os_folder_make(target), 0);
     rules_expect(t->run, "a link to a folder", os_link_make(link, name), 0);
     rules_expect(t->run, "a make on a link", os_folder_make(link), 0);
+    if (!t->deep) {
+        rules_expect(t->run, "a target with no right", deny(target, true), 1);
+        rules_expect(t->run, "a make on a link to a target with no right",
+            os_folder_make(link), 0);
+        rules_expect(t->run, "a target with all rights", deny(target, false),
+            1);
+    }
     rules_expect(t->run, "a remove of the target", os_path_remove(target), 0);
     rules_expect(t->run, "a make on a link that hangs", os_folder_make(link),
         -1);

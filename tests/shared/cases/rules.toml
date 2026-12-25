@@ -16,6 +16,7 @@ false = [
     { name = "the cut listed in src for files", systems = ["posix"], run = ["{out}/rules_cut_listed{exe}", "{seeds}"], stdin = "{case} files\n" },
     { name = "the cut parent in src for files", systems = ["posix"], run = ["{out}/rules_cut_parent{exe}", "{seeds}"], stdin = "{case} files\n" },
     { name = "the cut steps in src for tree", systems = ["windows"], run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} tree\n" },
+    { name = "the second cut steps in src for tree", systems = ["windows"], run = ["{out}/rules_cut_second{exe}", "{seeds}"], stdin = "{case} tree\n" },
     { name = "the cuts of tree", systems = ["posix"], stdin = "{case} tree cut\n" },
 ]
 
