@@ -7,6 +7,7 @@
     #include <io.h>
     #include <windows.h>
 #else
+    #include <fcntl.h>
     #include <signal.h>
     #include <sys/time.h>
     #include <unistd.h>
@@ -412,6 +413,63 @@ static void drop_stream(int stream)
 }
 #endif
 
+#ifdef _WIN32
+static void check_given(const edges_t *)
+{
+}
+#else
+constexpr int FILES_MOST = 256;
+
+// The open files that a new process would get.
+static int count_given(void)
+{
+    int given = 0;
+    int flags;
+
+    for (int i = 0; i < FILES_MOST; i++) {
+        flags = fcntl(i, F_GETFD);
+        given += flags >= 0 && !(flags & FD_CLOEXEC);
+    }
+    return (given);
+}
+
+// A child that got a socket would keep its port and its connection after the
+// caller closes them.
+static void check_given(const edges_t *e)
+{
+    const char *argv[] = {e->self, "child", "stall", nullptr};
+    int before = count_given();
+    os_process_t *p = os_process_start(&(os_process_start_t){.argv = argv});
+    os_folder_t *folder = os_folder_open(e->folder);
+    os_watch_t *watch = os_watch_start(e->folder, 1);
+    os_socket_t *listener = os_tcp_listen(&RULES_LOOPBACK, 1);
+    os_socket_t *client = nullptr;
+    os_socket_t *server = nullptr;
+    os_lock_t *lock = nullptr;
+    os_address_t at = {};
+    char path[RULES_PATH];
+
+    rules_join(path, e->folder, "given.lock");
+    if (listener && !os_socket_get_address(listener, &at))
+        client = os_tcp_connect(&at);
+    if (client && !os_socket_wait(listener, LEFT_MOST)
+        && os_tcp_accept(listener, &server))
+        server = nullptr;
+    rules_expect(e->run, "a lock beside a child", os_lock(path, &lock), 0);
+    rules_expect(e->run, "a use of each kind of file", p && folder && watch
+        && server, 1);
+    rules_expect(e->run, "the files that a new process gets", count_given(),
+        before);
+    os_unlock(lock);
+    os_socket_close(server);
+    os_socket_close(client);
+    os_socket_close(listener);
+    os_watch_stop(watch);
+    os_folder_close(folder);
+    os_process_free(p);
+}
+#endif
+
 // A start works while the caller has none of its first streams, and a start
 // that fails keeps the streams of the caller.
 static void check_streams(const edges_t *e)
@@ -545,6 +603,7 @@ void rules_check_starts(rules_run_t *run)
     if (rules_turn(run) % PARTS == 0) {
         check_names(&e);
         check_case(&e);
+        check_given(&e);
     } else if (rules_turn(run) % PARTS == 1)
         check_crowd(&e);
     else if (rules_turn(run) % PARTS == 2)
