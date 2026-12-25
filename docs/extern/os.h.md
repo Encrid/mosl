@@ -407,10 +407,14 @@ So a program that keeps its lines in a buffer must flush each line as it writes 
 Else the line of the signal can come before older lines. On Windows, `_IOLBF` gives a full buffer, so a line buffer does not do it.
 
 The flag is set after the line is written. Thus a program that ends as soon as it sees the flag still gives the line.
-In 2 cases, the flag comes before the line, and a program that ends at the flag can lose the line:
+In 3 cases, the flag comes before the line, and a program that ends at the flag can lose the line:
 
 - The output is full. The line then waits for the output, and the flag comes about 100 ms after the signal.
 - Windows refuses the thread that writes the line. If the output is also full, a second signal then waits for it too.
+- macOS cannot tell if the output has room, as for some devices.
+
+On Linux and macOS, the system tells of room for 512 bytes. A longer line can wait for a reader, and the flag then waits with it.
+A shorter line does so only if a different thread fills the output at that moment.
 
 On Linux and macOS, these signals are `SIGINT`, `SIGTERM` and `SIGHUP`.
 A signal that the parent made the process ignore stays ignored, for example `SIGHUP` under `nohup`.
