@@ -19,6 +19,23 @@
 constexpr uint64_t KEPT = 777;
 constexpr size_t NAME_PAST = 300;
 
+void tree_mask(tree_t *t, bool on)
+{
+#ifdef _WIN32
+    (void)on;
+    t->mask = 0;
+#else
+    constexpr unsigned MASKS[] = {022, 077, 0, 027};
+    static mode_t kept;
+
+    t->mask = MASKS[rules_turn(t->run) % 4];
+    if (on)
+        kept = umask((mode_t)t->mask);
+    else
+        umask(kept);
+#endif
+}
+
 void tree_lock(const char *path, bool locked, unsigned mode, bool folder)
 {
 #ifdef _WIN32
@@ -71,6 +88,20 @@ static int get_entry(const tree_node_t *n)
     return (n->executable ? EXECUTABLE : TREE_FILE);
 }
 
+#ifdef _WIN32
+static bool is_mode_right(const char *, const tree_node_t *)
+{
+    return (true);
+}
+#else
+static bool is_mode_right(const char *path, const tree_node_t *n)
+{
+    struct stat st = {};
+
+    return (!stat(path, &st) && (st.st_mode & 07777) == n->mode);
+}
+#endif
+
 static void check_info(tree_t *t, const char *path, const tree_node_t *n)
 {
     os_file_info_t info = {.size = KEPT, .flags = KEPT};
@@ -87,6 +118,9 @@ static void check_info(tree_t *t, const char *path, const tree_node_t *n)
     rules_expect(t->run, "the size of the info", (int64_t)info.size,
         (int64_t)size);
     rules_expect(t->run, "the flags of the info", info.flags, flags);
+    if (n && n->kind == TREE_FILE && !t->deep)
+        rules_expect(t->run, "the mode of the file", is_mode_right(path, n),
+            1);
     if (!n || !n->timed)
         return;
     rules_expect(t->run, "the seconds of the time", info.write_seconds,

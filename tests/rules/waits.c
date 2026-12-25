@@ -141,22 +141,33 @@ static void check_sleep(rules_run_t *, setter_t *)
 }
 #else
 constexpr uint64_t SLEEP = 4 * WAIT_MOST;
+constexpr unsigned SLEEPS = 3;
 
-static void check_sleep(rules_run_t *run, setter_t *s)
+// The thread starts after the first wait, because a set ends only 1 wait.
+static bool is_asleep(rules_run_t *run, setter_t *s)
 {
+    clock_t start = clock();
     os_thread_t *t;
-    clock_t start;
 
-    s->after = SLEEP;
+    os_event_wait(s->e, WAIT_MOST);
     t = os_thread_start(set_late, s, RULES_STACK);
     if (!rules_expect(run, "a thread that sets late", t != nullptr, 1))
-        return;
-    start = clock();
-    os_event_wait(s->e, WAIT_MOST);
+        return (false);
     os_event_wait(s->e, FAR);
-    rules_expect(run, "waits that use the processor", (uint64_t)(clock()
-        - start) * (OS_SECOND / CLOCKS_PER_SEC) > SLEEP / 6, 0);
+    start = clock() - start;
     os_thread_join(t);
+    return ((uint64_t)start * (OS_SECOND / CLOCKS_PER_SEC) <= SLEEP / 6);
+}
+
+// A slow machine can use more time in 1 try, but not in each one.
+static void check_sleep(rules_run_t *run, setter_t *s)
+{
+    bool asleep = false;
+
+    s->after = SLEEP;
+    for (unsigned i = 0; i < SLEEPS && !asleep && !run->broken; i++)
+        asleep = is_asleep(run, s);
+    rules_expect(run, "waits that leave the processor free", asleep, 1);
 }
 #endif
 

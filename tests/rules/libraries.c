@@ -10,6 +10,7 @@
 #include "rules.h"
 
 constexpr size_t COPIES = 5;
+constexpr unsigned PINS = 70;
 constexpr uint64_t STEPS = 40;
 constexpr size_t COPY_MOST = 1 << 25;
 constexpr int ANSWER = 42;
@@ -73,6 +74,26 @@ static void do_pin(rules_run_t *run, library_t *l)
     rules_expect(run, "a pin", os_lib_pin(l->path), good && !run->cut ? 0
         : -1);
     l->pinned = good;
+}
+
+// A process can pin any number of libraries, and each pin stays.
+static void check_pins(rules_run_t *run, const char *folder)
+{
+    char path[RULES_PATH];
+    void *lib = nullptr;
+
+    for (unsigned i = 0; i < 2 * PINS && !run->broken; i++) {
+        snprintf(path, sizeof(path), "%s/pin_%u%s", folder, i % PINS,
+            BUILT_SUFFIX);
+        if (i < PINS) {
+            rules_expect(run, "a copy of a library to pin",
+                rules_copy(FIXTURE_PATH, path), 1);
+            lib = os_lib_open(path);
+        }
+        rules_expect(run, "a pin of 1 of many libraries", os_lib_pin(path), 0);
+        if (i < PINS && lib)
+            os_lib_close(lib);
+    }
 }
 
 // On Windows, a library finds the library that it needs in its own folder,
@@ -168,6 +189,8 @@ void rules_check_libraries(rules_run_t *run)
         while (libs[i].open)
             os_lib_close(libs[i].handles[--libs[i].open]);
     }
+    if (folder && !run->cut && rules_turn(run) % 16 == 0)
+        check_pins(run, folder);
     if (folder)
         check_beside(run, folder);
     check_bare(run);

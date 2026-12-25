@@ -48,7 +48,7 @@ line = 52
 col = 9
 side = "true"
 system = "windows"
-why = "The stop event ends a pending write only when the WriteFile of the row r13 comes before the teardown of the killed child closes its pipe. That order of the teardown against the WriteFile is outside the code, and docs/extern/os.h.md gives no way to see it. docs/tests/process.md, r13, tells it."
+why = "The stop event ends a pending write only when the WriteFile of the part `starts` comes before the teardown of the killed child closes its pipe. That order of the teardown against the WriteFile is outside the code, and docs/extern/os.h.md gives no way to see it."
 may_reach = true
 
 [[branches.exception]]

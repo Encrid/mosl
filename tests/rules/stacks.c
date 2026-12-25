@@ -6,6 +6,8 @@
 #ifdef _WIN32
     #define WIN32_LEAN_AND_MEAN
     #include <windows.h>
+#else
+    #include <sys/resource.h>
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,9 @@ constexpr size_t LAST = 4096;
 constexpr size_t SLACK = 65536;
 constexpr size_t MAIN_MOST = 1 << 30;
 constexpr size_t STACK_UNIT = 65536;
+#ifndef _WIN32
+constexpr rlim_t MAIN_LIMIT = 8 << 20;
+#endif
 constexpr size_t RESERVED = 1 << 20;
 constexpr unsigned TRIES = 4;
 constexpr int64_t USED = 5;
@@ -156,6 +161,23 @@ static int64_t run_child(rules_run_t *run, size_t size, const size_t *at)
 
 // The commit ends at a multiple of 64 KiB, which each system takes as whole
 // pages.
+// A child gets the limit of this process, so its first stack has an end.
+#ifdef _WIN32
+static void limit_stack(void)
+{
+}
+#else
+static void limit_stack(void)
+{
+    struct rlimit limit = {};
+
+    if (getrlimit(RLIMIT_STACK, &limit) || limit.rlim_cur <= MAIN_LIMIT)
+        return;
+    limit.rlim_cur = MAIN_LIMIT;
+    setrlimit(RLIMIT_STACK, &limit);
+}
+#endif
+
 void rules_check_stacks(rules_run_t *run)
 {
     size_t size = (4 + rules_below(run, 61)) * STACK_UNIT;
@@ -164,6 +186,7 @@ void rules_check_stacks(rules_run_t *run)
     size_t in = commit - 1 - rules_below(run, STACK_UNIT);
     size_t past = run->cut ? in : commit + rules_below(run, STACK_UNIT);
 
+    limit_stack();
     rules_took(run, size);
     rules_took(run, in);
     rules_took(run, past);
