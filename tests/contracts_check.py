@@ -42,7 +42,7 @@ def is_guarded(zig, root, path, cut, more):
 
 def guards(zig, root, *more):
     root = Path(root)
-    cuts = [(path, cut) for path in sorted((root / 'src').rglob('*.c'))
+    cuts = [(path, cut) for path in sorted((root / 'src').rglob('*.[ch]'))
         for cut in sorted(set(CUT.findall(path.read_text(encoding='utf-8'))))]
     bare = ['%s in %s' % (cut, path.name) for path, cut in cuts
         if not is_guarded(zig, root, path, cut, more)]

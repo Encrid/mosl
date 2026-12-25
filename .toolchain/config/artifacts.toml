@@ -83,10 +83,10 @@ flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 name = "rules_cut_second"
 kind = "program"
 test = true
-sources = ["tests/rules/*.c", "src/{system}/net_*.c", "src/{system}/folder.c", "src/{system}/event.c"]
+sources = ["tests/rules/*.c", "src/{system}/net_*.c", "src/{system}/tcp.c", "src/{system}/folder.c", "src/{system}/event.c"]
 link = ["{out}/os.a"]
 include = ["include", "tests/rules", "{toolchain}/runtime"]
-defines = ["{paths}", "MOSL_CUT_EARLY", "MOSL_CUT_DENIED", "MOSL_TEST_BUILD"]
+defines = ["{paths}", "MOSL_CUT_EARLY", "MOSL_CUT_DENIED", "MOSL_CUT_GIVEN", "MOSL_TEST_BUILD"]
 flags = ["{quiet}", "{system_defines}", "{system_libraries}"]
 
 [[artifact]]

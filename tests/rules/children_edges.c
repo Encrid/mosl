@@ -11,6 +11,13 @@
     #include <signal.h>
     #include <unistd.h>
 #endif
+#ifdef __linux__
+    #include <linux/filter.h>
+    #include <linux/seccomp.h>
+    #include <stddef.h>
+    #include <sys/prctl.h>
+    #include <sys/syscall.h>
+#endif
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -452,6 +459,73 @@ static int count_given(void)
     return (given);
 }
 
+typedef struct {
+    int before;
+    int after;
+    bool sealed;
+    bool made;
+} given_t;
+
+// On Linux, the system then refuses each later change of the flags of a file on
+// this thread, so a file must have them from its start. The numbers at the end
+// of a jump are the lines that it skips.
+static bool refuse_late_flags(void)
+{
+#ifdef __linux__
+    struct sock_filter lines[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_fcntl, 0, 3),
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
+            offsetof(struct seccomp_data, args[1])),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, F_SETFD, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog filter = {sizeof(lines) / sizeof(lines[0]), lines};
+
+    return (!prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)
+        && !prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &filter));
+#else
+    return (true);
+#endif
+}
+
+static void use_sockets(void *context)
+{
+    given_t *given = context;
+    os_socket_t *listener = nullptr;
+    os_socket_t *client = nullptr;
+    os_socket_t *server = nullptr;
+    os_address_t at = {};
+
+    given->sealed = refuse_late_flags();
+    given->before = count_given();
+    listener = os_tcp_listen(&RULES_LOOPBACK, 1);
+    if (listener && !os_socket_get_address(listener, &at))
+        client = os_tcp_connect(&at);
+    given->made = client && !os_socket_wait(listener, LEFT_MOST)
+        && !os_tcp_accept(listener, &server);
+    given->after = count_given();
+    os_socket_close(server);
+    os_socket_close(client);
+    os_socket_close(listener);
+}
+
+// A different thread can start a process between 2 calls of the thread that
+// makes a socket. A thread of its own takes the refusal with it.
+static void check_sockets(const edges_t *e)
+{
+    given_t given = {};
+    os_thread_t *thread = os_thread_start(use_sockets, &given, RULES_STACK);
+
+    if (thread)
+        os_thread_join(thread);
+    rules_expect(e->run, "a refusal of late flags", given.sealed, 1);
+    rules_expect(e->run, "a use of each kind of socket", given.made, 1);
+    rules_expect(e->run, "the sockets that a new process gets", given.after,
+        given.before);
+}
+
 // A child that got a socket would keep its port and its connection after the
 // caller closes them.
 static void check_given(const edges_t *e)
@@ -468,6 +542,7 @@ static void check_given(const edges_t *e)
     os_address_t at = {};
     char path[RULES_PATH];
 
+    check_sockets(e);
     rules_join(path, e->folder, "given.lock");
     if (listener && !os_socket_get_address(listener, &at))
         client = os_tcp_connect(&at);
