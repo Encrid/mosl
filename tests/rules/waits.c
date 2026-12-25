@@ -143,14 +143,16 @@ static void check_sleep(rules_run_t *, setter_t *)
 constexpr uint64_t SLEEP = 4 * WAIT_MOST;
 constexpr unsigned SLEEPS = 3;
 
+// The thread starts after the first wait, because a set ends only 1 wait.
 static bool is_asleep(rules_run_t *run, setter_t *s)
 {
-    os_thread_t *t = os_thread_start(set_late, s, RULES_STACK);
     clock_t start = clock();
+    os_thread_t *t;
 
+    os_event_wait(s->e, WAIT_MOST);
+    t = os_thread_start(set_late, s, RULES_STACK);
     if (!rules_expect(run, "a thread that sets late", t != nullptr, 1))
         return (false);
-    os_event_wait(s->e, WAIT_MOST);
     os_event_wait(s->e, FAR);
     start = clock() - start;
     os_thread_join(t);
