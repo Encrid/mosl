@@ -10,7 +10,11 @@
 #include "rules.h"
 
 constexpr uint64_t WAIT_MOST = 30 * OS_SECOND;
+#ifdef __linux__
+constexpr uint64_t BURST_LEAST = 8000;
+#else
 constexpr uint64_t BURST_LEAST = 500;
+#endif
 constexpr uint64_t BURST_MOST = 16'000;
 constexpr size_t LONG_NAME = 180;
 constexpr unsigned TOP_TAKES = 3;
@@ -192,7 +196,8 @@ static void change(const edges_t *t, uint64_t count)
 }
 
 // Changes that nobody takes fill the room of the system, which is not the same
-// on each one. So each try makes 2 times the changes of the one before. Then a
+// on each one. So each try makes 2 times the changes of the one before. On Linux
+// the first try fills it, so no event of a folder comes before. Then a
 // take gives 2, and the watch goes on, also in a folder that is new since then.
 static void check_dropped(edges_t *t)
 {
