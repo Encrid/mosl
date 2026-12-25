@@ -582,6 +582,7 @@ void rules_check_starts(rules_run_t *run)
         check_names(&e);
         check_case(&e);
         check_given(&e);
+        rules_check_signs(run, e.self);
     } else if (rules_turn(run) % PARTS == 1)
         check_crowd(&e);
     else if (rules_turn(run) % PARTS == 2)

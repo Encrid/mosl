@@ -458,8 +458,9 @@ static int check_rule(const rules_rule_t *rule, char *folder, unsigned cut,
     tell_inputs(inputs, counts[0]);
     counts[1] += !told_refused(&run);
     none = told_reach(rule, reached, counts[0]);
+    none = stops ? 0 : none;
     tell_counts(rule, counts, total, none);
-    *held += !counts[1] && (stops || !none);
+    *held += !counts[1] && !none;
     return (0);
 }
 

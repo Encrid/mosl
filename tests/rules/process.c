@@ -41,7 +41,7 @@ static const child_mode_t MODES[] = {
     {"script", rules_script}, {"out", rules_out}, {"signal", rules_signalled},
     {"holder", rules_holder}, {"deep", rules_deep}, {"said", rules_said},
     {"shown", rules_shown}, {"stall", rules_stall},
-    {"brief", rules_brief},
+    {"brief", rules_brief}, {"signs", rules_signs},
 };
 
 int rules_child(int argc, char **argv)

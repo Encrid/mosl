@@ -1,4 +1,4 @@
-code = ["include/**", "src/**", "tests/contracts_check.py", "tests/fixture_needs.c", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml"]
+code = ["include/**", "src/**", "tests/contracts_check.py", "tests/fixture_needs.c", "tests/fixture_two.c", "tests/rules/**", ".toolchain/config/**", ".toolchain/project.toml"]
 
 [[case]]
 name = "rule: any generated steps on a tree of files, folders and links agree with a model of the tree, for each name of UTF-8 and each flag"
