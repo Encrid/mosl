@@ -86,9 +86,12 @@ static bool is_known(const tree_t *t, int slot)
     return (true);
 }
 
+// Through a link, a new folder can have its child below the last level of the
+// model. The model does not know that child, so it leaves out such a make.
 static void do_make(tree_t *t, int slot)
 {
     char path[TREE_PATH];
+    tree_node_t kept[TREE_SLOTS];
     int place = tree_place(t, slot);
     bool good;
 
@@ -97,7 +100,12 @@ static void do_make(tree_t *t, int slot)
     if (place >= 0 && t->nodes[place].kind != TREE_NONE)
         rules_reach(t->run, tree_kind(t, tree_follow(t, place)) == TREE_FOLDER
             ? 3 : 4);
+    memcpy(kept, t->nodes, sizeof(kept));
     good = make_places(t, slot);
+    if (!is_known(t, slot)) {
+        memcpy(t->nodes, kept, sizeof(kept));
+        return;
+    }
     tree_path(t, path, slot);
     tree_grant(t, true);
     rules_expect(t->run, "a make of a folder", os_folder_make(path),
