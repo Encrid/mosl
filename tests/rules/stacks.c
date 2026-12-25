@@ -159,8 +159,6 @@ static int64_t run_child(rules_run_t *run, size_t size, const size_t *at)
     return (status);
 }
 
-// The commit ends at a multiple of 64 KiB, which each system takes as whole
-// pages.
 // A child gets the limit of this process, so its first stack has an end.
 #ifdef _WIN32
 static void limit_stack(void)
@@ -178,6 +176,8 @@ static void limit_stack(void)
 }
 #endif
 
+// The commit ends at a multiple of 64 KiB, which each system takes as whole
+// pages.
 void rules_check_stacks(rules_run_t *run)
 {
     size_t size = (4 + rules_below(run, 61)) * STACK_UNIT;
