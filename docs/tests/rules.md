@@ -148,7 +148,7 @@ The test build `rules_cut_steps` sets these cuts:
 | `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_AGAIN` | `rooms` | On Linux and macOS, a signal ends a wait on a socket with -1. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
-| `MOSL_CUT_LINE` | `signals` | A program that ends at the flag ends before its line. |
+| `MOSL_CUT_LINE` | `signals` | On Windows, the flag comes with no line. On Linux and macOS, a program that ends at the flag ends before its line. |
 
 The test build `rules_cut_start` sets `MOSL_CUT_SIGNALS`. On Linux and macOS, a caught signal then cuts the start, and a start that fails gives a process.
 

@@ -54,6 +54,9 @@ static void take_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
         0);
     rules_expect(run, "a wait of many years for a datagram that came",
         os_socket_wait(b, YEARS + rules_below(run, YEARS)), 0);
+    if (!run->broken)
+        rules_expect(run, "a wait with no bound for a datagram",
+            os_socket_wait(b, OS_FOREVER), 0);
     rules_expect(run, "a receive in a short room", os_udp_receive(b, nullptr,
         room, size), fits && !run->cut ? (int64_t)len : -1);
     if (fits)
