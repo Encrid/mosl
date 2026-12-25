@@ -109,6 +109,7 @@ stdin = "{case} output\n"
 claims = { status = 0, inputs = true, line = ["the rule output holds"] }
 false = [
     { name = "the cuts of output", stdin = "{case} output cut\n" },
+    { name = "the cut write in src for output", systems = ["posix"], run = ["{out}/rules_cut{exe}", "{seeds}"], stdin = "{case} output\n" },
 ]
 
 [[case]]

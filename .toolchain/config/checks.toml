@@ -35,14 +35,6 @@ paths = ["docs/contributing/coding_style.md", "docs/contributing/coding_style_cx
 why = "Each coding guide states each of its rules in full, for a reader of one language."
 
 [[branches.exception]]
-path = "src/posix/write_all.c"
-line = 40
-col = 13
-side = "true"
-system = "posix"
-why = "write gives EINTR only when a signal interrupts it, and no case of the layer sends a signal during a write."
-
-[[branches.exception]]
 path = "src/windows/process_pipes.c"
 line = 52
 col = 9
