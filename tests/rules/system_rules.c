@@ -27,13 +27,28 @@ constexpr unsigned PORTS = 2;
 static const char *const VALUES[] = {nullptr, "", "data/x", "/mosl a/x"};
 
 #ifdef _WIN32
+// The user can move the 2 folders. Windows then keeps the path in the registry.
+static bool find_moved(char *want, uint32_t kind)
+{
+    wchar_t wide[RULES_PATH];
+    DWORD size = sizeof(wide);
+
+    return (!RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows"
+        L"\\CurrentVersion\\Explorer\\User Shell Folders",
+        kind == OS_FOLDER_USER ? L"{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}"
+        : L"Local AppData", RRF_RT_REG_SZ, nullptr, wide, &size)
+        && WideCharToMultiByte(CP_UTF8, 0, wide, -1, want, RULES_PATH, nullptr,
+            nullptr));
+}
+
 static bool want_base(char *want, uint32_t kind, uint64_t, uint64_t)
 {
     char *top = os_env_get(kind == OS_FOLDER_USER ? "USERPROFILE"
         : "LOCALAPPDATA");
 
-    snprintf(want, RULES_PATH, "%s%s", top ? top : "",
-        kind == OS_FOLDER_USER ? "\\Saved Games" : "");
+    if (!find_moved(want, kind))
+        snprintf(want, RULES_PATH, "%s%s", top ? top : "",
+            kind == OS_FOLDER_USER ? "\\Saved Games" : "");
     free(top);
     return (true);
 }
