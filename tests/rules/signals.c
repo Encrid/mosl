@@ -16,6 +16,8 @@ constexpr uint64_t PATIENCE = 20 * OS_SECOND;
 constexpr uint64_t QUIET = OS_SECOND / 4;
 constexpr uint64_t STEP = OS_SECOND / 500;
 constexpr uint64_t ROOM_AFTER = OS_SECOND / 100;
+// More than the 100 ms that the handler waits for room.
+constexpr uint64_t ROOM_PAST = 3 * OS_SECOND / 20;
 constexpr uint64_t ROOM_LATE = OS_SECOND / 20;
 constexpr size_t ALL = 1 << 20;
 constexpr uint64_t FILLS = OS_SECOND / 50;
@@ -94,7 +96,7 @@ static void leave(void *pause)
 // fills it, and a command `b` works with no end. A command `q` ends the child
 // at once when the flag is set, and a command `l` ends it 50 ms after that. A
 // command `e` also ends it at once, and fills the output while a signal of a
-// timer comes each 1 ms.
+// timer comes each 1 ms. A command `g` does the same, and never ends the child.
 // With a last argument, Windows refuses the thread that writes the line.
 int rules_signalled(int argc, char **argv)
 {
@@ -120,11 +122,11 @@ int rules_signalled(int argc, char **argv)
     if (c == 'q' || c == 'l' || c == 'e') {
         if (!os_thread_start(leave, c == 'l' ? &late : nullptr, RULES_STACK))
             return (3);
-        rules_ring(c == 'e');
         if (c != 'e')
             rest(OS_FOREVER);
     }
-    while (c == 'f' || c == 'e')
+    rules_ring(c == 'e' || c == 'g');
+    while (c == 'f' || c == 'e' || c == 'g')
         fputs("the output is full\n", stdout);
     while (c != EOF) {
         fputs("x", stdout);
@@ -306,7 +308,8 @@ static void check_leaving(rules_run_t *run, const os_process_start_t *with,
 
 // The output is full at the signal, and gets room some ms later. Then the line
 // comes before the flag, also while other signals come. The flag can come first
-// if the room comes late.
+// if the room comes late. In 1 seed of 2, it does, and the child does not end at the flag: the
+// write of the line then waits for the room, and the line comes.
 static void check_room(rules_run_t *run, const os_process_start_t *with,
     const char *line)
 {
@@ -317,19 +320,20 @@ static void check_room(rules_run_t *run, const os_process_start_t *with,
     size_t at = 0;
     uint64_t start = 0;
     uint64_t gone = 0;
+    bool past = rules_turn(run) % 2;
     int got = 1;
 
     if (rules_expect(run, "a start of a child that fills its output", s.p
         && all, 1)) {
         wait_text(&s, "the start of a child that fills", s.err, "ready");
-        rules_expect(run, "a command to fill", os_process_write(s.p, "e", 1),
-            0);
+        rules_expect(run, "a command to fill", os_process_write(s.p, past
+            ? "g" : "e", 1), 0);
         rest(FILLS);
         start = os_get_now();
         send(&s, OS_INTERRUPT + (int)rules_below(run, 2));
-        rest(ROOM_AFTER);
+        rest(past ? ROOM_PAST : ROOM_AFTER);
     }
-    while (s.p && all && got > 0) {
+    while (s.p && all && got > 0 && !(past && strstr(all, line))) {
         got = os_process_read(s.p, PATIENCE, &bytes, &len);
         gone = gone ? gone : os_get_now() - start;
         if (got != OS_OUTPUT || at + len >= ALL)
@@ -337,8 +341,10 @@ static void check_room(rules_run_t *run, const os_process_start_t *with,
         memcpy(all + at, bytes, len);
         at += len;
     }
-    rules_expect(run, "the line on an output that gets room", gone > ROOM_LATE
-        || (all && strstr(all, line)), 1);
+    rules_expect(run, "the line on an output that gets room", (!past
+        && gone > ROOM_LATE) || (all && strstr(all, line)), 1);
+    if (s.p)
+        os_process_kill(s.p);
     os_process_free(s.p);
     free(all);
 }
