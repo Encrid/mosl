@@ -65,6 +65,7 @@ claims = { status = 0, inputs = true, line = ["the rule locks holds"] }
 false = [
     { name = "the cuts of lock", stdin = "{case} lock cut\n" },
     { name = "the cut steps in src for holders", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} holders\n" },
+    { name = "the cuts of holders", stdin = "{case} holders cut\n" },
 ]
 
 [[case]]
@@ -77,6 +78,7 @@ stdin = "{case} signals\n"
 claims = { status = 0, inputs = true, line = ["the rule signals holds"] }
 false = [
     { name = "the cut steps in src for signals", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} signals\n" },
+    { name = "the cuts of signals", stdin = "{case} signals cut\n" },
 ]
 
 [[case]]
@@ -92,6 +94,7 @@ false = [
     { name = "the cuts of children", stdin = "{case} children cut\n" },
     { name = "the cut steps in src for starts", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} starts\n" },
     { name = "the cut start in src for starts", systems = ["posix"], run = ["{out}/rules_cut_start{exe}", "{seeds}"], stdin = "{case} starts\n" },
+    { name = "the cuts of starts", stdin = "{case} starts cut\n" },
 ]
 
 [[case]]
@@ -118,6 +121,7 @@ false = [
     { name = "the cuts of datagrams", stdin = "{case} datagrams cut\n" },
     { name = "the cuts of connections", stdin = "{case} connections cut\n" },
     { name = "the cut steps in src for rooms", run = ["{out}/rules_cut_steps{exe}", "{seeds}"], stdin = "{case} rooms\n" },
+    { name = "the cuts of rooms", stdin = "{case} rooms cut\n" },
 ]
 
 [[case]]
@@ -201,7 +205,7 @@ name = "rule: each refused call of the system or of the memory makes the functio
 run = ["{out}/rules{exe}", "{seeds}"]
 seeds = [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 process = "command"
-sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle", "CloseHandle", "CreateDirectoryW", "CreateEventA", "CreateEventW", "CreateHardLinkW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "CreateSymbolicLinkW", "CreateThread", "DeleteFileW", "FlushFileBuffers", "GetActiveProcessorCount", "GetEnvironmentStringsW", "GetEnvironmentVariableW", "GetExitCodeProcess", "GetFinalPathNameByHandleW", "GetFullPathNameW", "MultiByteToWideChar", "WideCharToMultiByte", "GetModuleFileNameW", "GetOverlappedResult", "GetProcAddress", "GetProcessAffinityMask", "InitializeProcThreadAttributeList", "LoadLibraryW", "MoveFileExW", "ReadDirectoryChangesW", "RemoveDirectoryW", "SHGetKnownFolderPath", "SetCurrentDirectoryW", "SetFileAttributesW", "WSAIoctl", "WSAStartup", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "_NSGetExecutablePath", "_fdopen", "_open_osfhandle", "accept", "bind", "chdir", "close", "connect", "fchmod", "fchmodat", "ferror", "fork", "fsync", "getsockname", "getsockopt", "inotify_add_watch", "inotify_init1", "ioctlsocket", "kevent", "kill", "kqueue", "linkat", "listen", "mkdirat", "os_core_array", "os_core_create", "os_core_start", "os_core_string", "os_folder_open", "os_lib_get_symbol", "os_lib_open", "os_mutex_create", "os_path_whole", "os_pidfd_open", "os_read_stream", "pipe", "pipe2", "poll", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init", "readlink", "realloc", "realpath", "recv", "recvfrom", "recvmsg", "sched_getaffinity", "select", "send", "sendto", "setsockopt", "socket", "strdup", "symlinkat", "sysconf", "waitid", "write", "VirtualAlloc", "mmap", "mprotect", "LoadLibraryExW", "GetModuleHandleExW", "dlopen", "dlsym", "FindNextFileW", "SetConsoleCtrlHandler", "signal", "pthread_getattr_np", "GetStdHandle"]
+sweep = ["malloc", "calloc", "CreateFileW", "FindFirstFileExW", "GetFileInformationByHandle", "GetFileAttributesW", "ReadFile", "fstatat", "fstat", "read", "fdopendir", "_locking", "flock", "readdir", "renameat", "unlinkat", "SetFileInformationByHandle", "CloseHandle", "CreateDirectoryW", "CreateEventA", "CreateEventW", "CreateHardLinkW", "CreateNamedPipeW", "CreatePipe", "CreateProcessW", "CreateSymbolicLinkW", "CreateThread", "DeleteFileW", "FlushFileBuffers", "GetActiveProcessorCount", "GetEnvironmentStringsW", "GetEnvironmentVariableW", "GetExitCodeProcess", "GetFinalPathNameByHandleW", "GetFullPathNameW", "MultiByteToWideChar", "WideCharToMultiByte", "GetModuleFileNameW", "GetOverlappedResult", "GetProcAddress", "GetProcessAffinityMask", "InitializeProcThreadAttributeList", "LoadLibraryW", "MoveFileExW", "ReadDirectoryChangesW", "RemoveDirectoryW", "SHGetKnownFolderPath", "SetCurrentDirectoryW", "SetFileAttributesW", "WSAIoctl", "WSAStartup", "WaitForMultipleObjects", "WaitForSingleObject", "WriteFile", "_NSGetExecutablePath", "_fdopen", "_open_osfhandle", "accept", "accept4", "bind", "chdir", "close", "connect", "fchmod", "fchmodat", "ferror", "fork", "fsync", "getsockname", "getsockopt", "inotify_add_watch", "inotify_init1", "ioctlsocket", "kevent", "kill", "kqueue", "linkat", "listen", "mkdirat", "os_core_array", "os_core_create", "os_core_start", "os_core_string", "os_folder_open", "os_lib_get_symbol", "os_lib_open", "os_mutex_create", "os_path_whole", "os_pidfd_open", "os_read_stream", "pipe", "pipe2", "poll", "pthread_attr_setstacksize", "pthread_cond_init", "pthread_create", "pthread_mutex_init", "readlink", "realloc", "realpath", "recv", "recvfrom", "recvmsg", "sched_getaffinity", "select", "send", "sendto", "setsockopt", "socket", "strdup", "symlinkat", "sysconf", "waitid", "write", "VirtualAlloc", "mmap", "mprotect", "LoadLibraryExW", "GetModuleHandleExW", "dlopen", "dlsym", "FindNextFileW", "SetConsoleCtrlHandler", "signal", "pthread_getattr_np", "GetStdHandle"]
 stdin = "{case} refusals\n"
 claims = { status = 0, inputs = true, line = ["the rule refusals holds"] }
 false = [
