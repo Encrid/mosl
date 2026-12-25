@@ -29,6 +29,7 @@ The handler gives `errno` its old value back, because the thread can be between 
 
 The write of the line waits when the output is full. So `catch_stop` first waits with `os_has_room` for room, for at most `LINE_WAIT`, 100 ms.
 With no room, or if macOS cannot tell it, `catch_stop` sets the flag before the write: `docs/intern/posix/output.c.md`, *The room*.
+A signal with a handler of the program can stop the write before its first byte. `catch_stop` then writes the line again.
 
 The define `MOSL_CUT_LINE` sets the flag first and then waits 100 ms before each write. Without that wait, a test would see the lost line only in some runs.
 Its guard is in this file.
