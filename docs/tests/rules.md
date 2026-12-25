@@ -76,9 +76,9 @@ Each part checks the statements of `docs/extern/os.h.md` that the table names.
 | `stacks` | The rows of `os_thread_start` and `os_thread_stack_left`, and the ends of a commit. | A thread of a generated stack and the first thread use the stack down to 4096 bytes. A thread with a stack of 1 to 4096 bytes runs. On Windows, a larger guarantee lowers the count by as much. A child touches a byte of the last 64 KiB of a commit, and a byte past it. | The byte past the commit is in it. |
 | `replace` | The row of `os_path_move`: a reader of the old file ends its read. | 40 versions of a file of up to 256 KiB, each with 1 byte value, move onto a file that 3 threads read. Each thread counts the moves before and after its read, so it knows which versions are right. | 1 byte in the middle of each version differs, as a read that mixes 2 versions. |
 | `holders` | `docs/extern/os.h.md`, *The locks*, between processes. | Locks, unlocks and ends of 3 processes on 2 files with names of UTF-8. A process that the ended one started still runs, and the file of the lock can be removed. The path of each odd seed is longer than the system takes. | The build `rules_cut_steps`. |
-| `rooms` | `docs/extern/os.h.md`, *The sockets*. | A datagram that fits its room or not. A wait with no datagram, which ends early in 1 draw of 2: Windows ends it, or a signal does. A datagram to a port with no socket, then a datagram back. A full connection, 3 writes on a connection that the other side ended, and a port with no listener. | The build `rules_cut_steps`. |
+| `rooms` | `docs/extern/os.h.md`, *The sockets*. | A datagram that fits its room or not. A wait with no datagram, which ends early in 1 draw of 2: Windows ends it, or a signal does. A datagram to a port with no socket, then a datagram back. A full connection, 3 writes on a connection that the other side ended, and a port with no listener. | On Linux and macOS, the build `rules_cut_steps`. On Windows, the build `rules_cut_second`. |
 | `edges` | The rows of `os_watch_start` and `os_watch_take`. | 2 to 48 folders from before the watch, of which 1 goes. A folder of 1 to 3 levels that comes, gets a new name, a folder at the last level, and goes. No name comes past the depth or in the folder that went, but a folder whose name only starts the same stays watched. Files that come and go, and nobody takes the changes: 500 of them, then 2 times as many, at most 6 times. On Linux, the first count fills the queue. Each try also makes a folder, and a file in it must come later. | The take after the changes that do not fit must give 0. |
-| `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name, by a path, with no program or no folder, from threads at one time, or with no stream of the caller. A kill ends a read, a write and a wait with no bound or with a time past a multiple of 2^32 ms. On Windows, a wait on a process or on an event asks the system for its time in whole ms. Reads and waits of 0 to 4 ms, and a write to a full input. On Linux and macOS, a caught signal comes each 1 ms. A new process gets no open file of the layer, and none of the generated signals that the caller blocks or ignores. | The build `rules_cut_steps`. On Linux and macOS also the build `rules_cut_start`. |
+| `starts` | `docs/extern/os.h.md`, *The processes*. | Starts by a name, by a path, with no program or no folder, from threads at one time, or with no stream of the caller. A kill ends a read, a write and a wait with no bound or with a time past a multiple of 2^32 ms. On Windows, a wait on a process or on an event asks the system for its time in whole ms. Reads and waits of 0 to 4 ms, and a write to a full input. On Linux and macOS, a caught signal comes each 1 ms. A new process gets no open file of the layer, and none of the generated signals that the caller blocks or ignores. | The build `rules_cut_steps`. On Windows also the build `rules_cut_second`. On Linux and macOS also the build `rules_cut_start`. |
 | `signals` | The rows of `os_signal_catch`, `os_signal_is_caught` and `os_process_signal`. | An interrupt, a termination or a hang-up to a child that works, hangs, or has a full output, or an output that a side closed. In 1 draw of 2, a second signal. For each seed with a rest below 4 by 16, first an interrupt that the start ignores. Then a second child ends at the flag. On Linux and macOS, a third child has a full output that gets room after 10 ms or 150 ms, while other signals come. In 1 draw of 3, `CreateThread` or `poll` fails in the child. | No second signal comes, and the child must end with 1. |
 
 ## The special paths of the tree
@@ -148,10 +148,16 @@ The test build `rules_cut_steps` sets these cuts:
 | --- | --- | --- |
 | `MOSL_CUT_DEADLINE` | `starts` | A time that wraps the clock ends a read and a wait at once. |
 | `MOSL_CUT_LOCK` | `holders` | `os_lock` takes no path past the limit of the system on Windows. On Linux and macOS, it asks for a shared lock. |
-| `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 | `MOSL_CUT_AGAIN` | `rooms` | On Linux and macOS, a signal ends a wait on a socket with -1. |
 | `MOSL_CUT_HANGS` | `tree` | On Windows, a make of a folder on a link to nothing gives 0. |
 | `MOSL_CUT_LINE` | `signals` | On Windows, the flag comes with no line. On Linux and macOS, a program that ends at the flag ends before its line. |
+
+A run stops at the first broken seed. So 2 cuts in 1 build that break the same rule can hide each other.
+The test build `rules_cut_second` thus sets the cuts whose rule breaks also with a cut of `rules_cut_steps`:
+
+| Cut | Rule | The fault |
+| --- | --- | --- |
+| `MOSL_CUT_EARLY` | `rooms`, `starts` | On Windows, a wait that the system ends early ends the call. |
 
 The test build `rules_cut_start` sets `MOSL_CUT_SIGNALS`. On Linux and macOS, a caught signal then cuts the start, and a start that fails gives a process.
 
