@@ -65,6 +65,36 @@ static bool is_short(os_event_t *e, uint64_t nanos)
     return (os_get_now() - start < nanos);
 }
 
+// A wait leaves the processor to other threads.
+#ifdef _WIN32
+static void check_sleep(rules_run_t *, os_event_t *)
+{
+}
+#else
+constexpr unsigned SLEEPS = 4;
+
+static void check_sleep(rules_run_t *run, os_event_t *e)
+{
+    clock_t start = clock();
+
+    for (unsigned i = 0; i < SLEEPS; i++)
+        os_event_wait(e, WAIT_MOST);
+    rules_expect(run, "waits that use the processor", (uint64_t)(clock()
+        - start) * (OS_SECOND / CLOCKS_PER_SEC) > SLEEPS * WAIT_MOST / 2, 0);
+}
+#endif
+
+// The memory of an event with a set can go to a new event, which has none.
+static os_event_t *create_after_set(void)
+{
+    os_event_t *e = os_event_create();
+
+    if (e)
+        os_event_set(e);
+    os_event_free(e);
+    return (os_event_create());
+}
+
 int rules_brief(int argc, char **argv)
 {
     os_event_t *e = os_event_create();
@@ -148,7 +178,7 @@ static void check_sets(rules_run_t *run, setter_t *s)
 
 void rules_check_waits(rules_run_t *run)
 {
-    setter_t s = {.e = os_event_create(), .pause = os_event_create()};
+    setter_t s = {.e = create_after_set(), .pause = os_event_create()};
     uint64_t count = 1 + rules_below(run, 4);
 
     behind = (int64_t)rules_below(run, 3) * (int64_t)HOUR - (int64_t)HOUR;
@@ -156,6 +186,7 @@ void rules_check_waits(rules_run_t *run)
         for (uint64_t i = 0; i < count; i++)
             rules_expect(run, "a wait that ends before its nanoseconds",
                 is_short(s.e, rules_below(run, WAIT_MOST)), 0);
+        check_sleep(run, s.e);
         check_sets(run, &s);
         check_step(run);
         check_first(run);

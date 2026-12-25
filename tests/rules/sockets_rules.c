@@ -52,6 +52,8 @@ static void send_one(rules_run_t *run, os_socket_t *a, os_socket_t *b,
     rules_expect(run, "the bytes", got == (int64_t)len
         && !memcmp(room, bytes, len), 1);
     rules_expect(run, "the sender", same_address(&from, &at_a), 1);
+    rules_expect(run, "the address of a socket", memcmp(at_a.ip,
+        RULES_LOOPBACK.ip, sizeof(at_a.ip)), 0);
     free(room);
 }
 

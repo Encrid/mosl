@@ -140,6 +140,8 @@ void rules_check_memory(rules_run_t *run)
         (int64_t)count_kept(base, 0, commit, salt), (int64_t)commit);
     check_grow(run, base, commit, reserve, salt);
     os_release(base, reserve);
+    rules_expect(run, "the open pages after the release", count_open(base, 0,
+        reserve), 0);
 }
 
 static int take(rules_run_t *run, const char *path, os_lock_t **lock,
